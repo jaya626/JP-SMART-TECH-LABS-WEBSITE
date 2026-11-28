@@ -6,7 +6,6 @@ import "./CategoryGrid.css";
 const categories = [
   {
     id: "custom-enclosures",
-    number: "01",
     name: "Custom Enclosures",
     description:
       "Precision-designed enclosures for electronic components and equipment.",
@@ -14,7 +13,6 @@ const categories = [
   },
   {
     id: "mounting-brackets",
-    number: "02",
     name: "Mounting Brackets",
     description:
       "Reliable mounting solutions engineered for secure installation and support.",
@@ -22,7 +20,6 @@ const categories = [
   },
   {
     id: "sensor-housings",
-    number: "03",
     name: "Sensor Housings",
     description:
       "Protective housing solutions for sensors and industrial applications.",
@@ -30,7 +27,6 @@ const categories = [
   },
   {
     id: "gear-kits",
-    number: "04",
     name: "Gear Kits",
     description:
       "Precision gear components and kits for mechanical applications.",
@@ -89,9 +85,11 @@ function CategoryGrid() {
     if (!container) return;
 
     const card = container.querySelector(".category-card");
-    const gap = parseFloat(
-      window.getComputedStyle(container).columnGap
-    ) || 24;
+
+    const gap =
+      parseFloat(
+        window.getComputedStyle(container).columnGap
+      ) || 20;
 
     const cardWidth = card
       ? card.getBoundingClientRect().width
@@ -107,7 +105,7 @@ function CategoryGrid() {
     <section className="category-section" id="categories">
       <div className="category-section-container">
 
-        {/* SECTION HEADING */}
+        {/* Section Heading */}
         <div className="category-section-heading">
           <div className="category-heading-content">
             <span className="category-eyebrow">
@@ -124,7 +122,6 @@ function CategoryGrid() {
             </p>
           </div>
 
-          {/* HEADING ACTIONS */}
           <div className="category-heading-actions">
             <span className="category-total">
               {String(categories.length).padStart(2, "0")} CATEGORIES
@@ -154,7 +151,7 @@ function CategoryGrid() {
           </div>
         </div>
 
-        {/* CATEGORY CARDS */}
+        {/* Category Cards */}
         <div className="category-scroll-wrapper">
           <div className="category-grid" ref={scrollRef}>
             {categories.map((category) => (
@@ -162,6 +159,7 @@ function CategoryGrid() {
                 className="category-card"
                 key={category.id}
               >
+                {/* Large Category Image */}
                 <Link
                   to={`/shop?category=${category.id}`}
                   className="category-card-image"
@@ -172,16 +170,9 @@ function CategoryGrid() {
                     alt={category.name}
                     loading="lazy"
                   />
-
-                  <span className="category-card-number">
-                    {category.number}
-                  </span>
-
-                  <span className="category-card-arrow">
-                    ↗
-                  </span>
                 </Link>
 
+                {/* Category Details */}
                 <div className="category-card-content">
                   <h3>{category.name}</h3>
 
@@ -191,7 +182,8 @@ function CategoryGrid() {
                     to={`/shop?category=${category.id}`}
                     className="category-card-link"
                   >
-                    Explore Category <span>→</span>
+                    Explore Category
+                    <span>↗</span>
                   </Link>
                 </div>
               </article>
