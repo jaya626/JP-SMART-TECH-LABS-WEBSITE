@@ -1,10 +1,11 @@
-﻿
+
 import { Routes, Route } from "react-router-dom";
 
 // Pages
 import HomePage from "./pages/HomePage";
 import ProductsPage from "./pages/ProductsPage";
 import ServicesPage from "./pages/ServicesPage";
+import MaterialsPage from "./pages/MaterialsPage";
 import ServiceDetailPage from "./pages/ServiceDetailPage";
 import ContactPage from "./pages/ContactPage";
 import ProductDetailsPage from "./pages/ProductDetailsPage";
@@ -53,6 +54,7 @@ function App() {
 
       {/* Services */}
       <Route path="/services" element={<ServicesPage />} />
+<Route path="/materials" element={<MaterialsPage />} />
 
       <Route
         path="/services/:serviceSlug"
