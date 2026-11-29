@@ -1,3 +1,4 @@
+﻿import TermsConditionsPage from './pages/TermsConditionsPage';
 
 import { Routes, Route } from "react-router-dom";
 
@@ -63,8 +64,10 @@ function App() {
 
       {/* Contact */}
       <Route path="/contact" element={<ContactPage />} />
-    </Routes>
+      <Route path="/terms-and-conditions" element={<TermsConditionsPage />} />`r`n</Routes>
   );
 }
 
 export default App;
+
+
