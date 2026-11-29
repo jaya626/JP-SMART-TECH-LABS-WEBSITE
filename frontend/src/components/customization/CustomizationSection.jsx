@@ -17,6 +17,7 @@ function CustomizationSection() {
   const [uploadedFile, setUploadedFile] = useState(null);
   const [modelInfo, setModelInfo] = useState(null);
   const [selectedColor, setSelectedColor] = useState("red");
+  const [showPrice, setShowPrice] = useState(false);
 
   const {
     settings,
@@ -32,128 +33,148 @@ function CustomizationSection() {
   const handleFileAccepted = (fileData) => {
     setUploadedFile(fileData);
     setModelInfo(null);
+    setShowPrice(false);
+  };
+
+  const handleCart = () => {
+    handleAddToCart();
   };
 
   return (
-    <section
-      className="customization-section"
-      id="customization"
-    >
+    <section className="customization-section" id="customization">
       <div className="customization-container">
 
+        {/* PAGE TITLE */}
+        <header className="customization-title-panel">
+          <span className="customization-eyebrow">
+            DESIGN YOUR OWN
+          </span>
+
+          <h2>
+            Customization <span>Studio</span>
+          </h2>
+
+          <p>
+            Upload your design, configure your print and preview it in 3D.
+          </p>
+        </header>
+
+        {/* MAIN WORKSPACE */}
         <div className="customization-workspace">
 
-          {/* =================================
-              LEFT COLUMN
-              UPLOAD 30% / PRICE 70%
-          ================================= */}
-
+          {/* LEFT SIDE */}
           <div className="customization-left-column">
 
-            {/* 01 - UPLOAD */}
-
-            <div className="customization-upload-panel">
-
+            {/* UPLOAD */}
+            <section className="customization-upload-panel">
               <div className="customization-panel-heading">
-                <span className="customization-step">
-                  01
-                </span>
-
+                <span className="customization-step">01</span>
                 <div>
                   <h3>Upload Your Model</h3>
                   <p>Upload your STL design file.</p>
                 </div>
               </div>
 
-              <STLUploader
-                onFileAccepted={handleFileAccepted}
-              />
+              <STLUploader onFileAccepted={handleFileAccepted} />
+            </section>
 
+            {/* PRINT OPTIONS */}
+            <section className="customization-options-panel">
+              <PrintOptionsPanel
+                settings={settings}
+                updateSetting={updateSetting}
+                selectedColor={selectedColor}
+                onColorChange={setSelectedColor}
+                hasModel={hasModel}
+                estimatedWeight={quote.weight}
+                onViewPrice={() => setShowPrice(true)}
+                onAddToCart={handleCart}
+              />
+            </section>
+
+          </div>
+
+          {/* RIGHT SIDE - SIMULATION */}
+          <section className="customization-viewer-panel">
+            <div className="customization-simulation-heading">
+              <span className="customization-step">02</span>
+              <div>
+                <h3>3D Simulation</h3>
+                <p>Preview and inspect your model.</p>
+              </div>
             </div>
 
-            {/* 03 - PRICE SUMMARY */}
+            <ModelViewer
+              file={uploadedFile}
+              color={selectedColor}
+              onModelInfo={setModelInfo}
+            />
+          </section>
+
+        </div>
+      </div>
+
+      {/* PRICE SUMMARY MODAL */}
+      {showPrice && (
+        <div
+          className="price-modal-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setShowPrice(false);
+            }
+          }}
+        >
+          <div
+            className="price-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="price-modal-title"
+          >
+            <div className="price-modal-header">
+              <div>
+                <span className="print-price-eyebrow">
+                  YOUR CONFIGURATION
+                </span>
+                <h3 id="price-modal-title">Price Summary</h3>
+              </div>
+
+              <button
+                type="button"
+                className="price-modal-close"
+                onClick={() => setShowPrice(false)}
+                aria-label="Close price summary"
+              >
+                ×
+              </button>
+            </div>
 
             <PriceSummaryPanel
               hasModel={hasModel}
               quote={quote}
               settings={settings}
-              onAddToCart={handleAddToCart}
             />
 
-          </div>
+            <div className="price-modal-actions">
+              <button
+                type="button"
+                className="price-modal-secondary"
+                onClick={() => setShowPrice(false)}
+              >
+                Continue Editing
+              </button>
 
-          {/* =================================
-              CENTRE COLUMN
-              TITLE 20% / SIMULATION 80%
-          ================================= */}
-
-          <div className="customization-center-column">
-
-            {/* TITLE */}
-
-            <div className="customization-title-panel">
-
-              <span className="customization-eyebrow">
-                DESIGN YOUR OWN
-              </span>
-
-              <h2>
-                Customization <span>Studio</span>
-              </h2>
-
-              <p>
-                Preview, customize and configure your 3D model.
-              </p>
-
+              <button
+                type="button"
+                className="price-modal-cart"
+                disabled={!hasModel}
+                onClick={handleCart}
+              >
+                Add to Cart
+              </button>
             </div>
-
-            {/* 02 - SIMULATION */}
-
-            <div className="customization-viewer-panel">
-
-              <div className="customization-simulation-heading">
-
-                <span className="customization-step">
-                  02
-                </span>
-
-                <div>
-                  <h3>3D Simulation</h3>
-                  <p>Preview and inspect your model.</p>
-                </div>
-
-              </div>
-
-              <ModelViewer
-                file={uploadedFile}
-                color={selectedColor}
-                onModelInfo={setModelInfo}
-              />
-
-            </div>
-
           </div>
-
-          {/* =================================
-              RIGHT COLUMN
-              PRINT OPTIONS 100%
-          ================================= */}
-
-          <div className="customization-right-column">
-
-            <PrintOptionsPanel
-              settings={settings}
-              updateSetting={updateSetting}
-              selectedColor={selectedColor}
-              onColorChange={setSelectedColor}
-              hasModel={hasModel}
-            />
-
-          </div>
-
         </div>
-
-      </div>
+      )}
     </section>
   );
 }

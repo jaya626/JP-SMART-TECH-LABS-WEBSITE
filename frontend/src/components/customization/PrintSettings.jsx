@@ -1,10 +1,7 @@
 
 import { useState } from "react";
 
-/* =========================================
-   MATERIALS
-========================================= */
-
+/* MATERIALS */
 const MATERIALS = {
   PLA: { rate: 4, density: 1.24 },
   ABS: { rate: 4.5, density: 1.04 },
@@ -14,10 +11,7 @@ const MATERIALS = {
   Resin: { rate: 10, density: 1.10 },
 };
 
-/* =========================================
-   COLORS
-========================================= */
-
+/* COLORS */
 const COLORS = [
   { name: "red", label: "Red", hex: "#E53935" },
   { name: "white", label: "White", hex: "#FFFFFF" },
@@ -25,29 +19,19 @@ const COLORS = [
   { name: "black", label: "Black", hex: "#171717" },
 ];
 
-/* =========================================
-   INFILL OPTIONS
-========================================= */
-
+/* INFILL */
 const INFILLS = [20, 40, 60, 100];
 
-/* =========================================
-   LAYER OPTIONS
-========================================= */
-
+/* LAYER OPTIONS */
 const LAYERS = [
   { value: 0.12, label: "High", speed: 6 },
   { value: 0.20, label: "Standard", speed: 11 },
   { value: 0.28, label: "Draft", speed: 16 },
 ];
 
-/* =========================================
-   PRICE CALCULATION
-========================================= */
-
+/* PRICE CALCULATION */
 function calculateQuote(volume, settings) {
   const material = MATERIALS[settings.material];
-
   const shellFraction = 0.25;
 
   const infillFactor =
@@ -63,7 +47,6 @@ function calculateQuote(volume, settings) {
   );
 
   const printHours = weight / layer.speed;
-
   const materialCost = weight * material.rate;
   const machineCost = printHours * 60;
 
@@ -96,16 +79,11 @@ function calculateQuote(volume, settings) {
     bulkDiscount,
     setupFee,
     discount,
+    subtotal,
   };
 }
 
-/* =========================================
-   SHARED PRINT SETTINGS HOOK
-
-   Keeps the options and price panels
-   synchronized.
-========================================= */
-
+/* SHARED SETTINGS HOOK */
 export function usePrintSettings({
   volume = 0,
   selectedColor = "red",
@@ -136,7 +114,6 @@ export function usePrintSettings({
     };
 
     setSettings(nextSettings);
-
     onSettingsChange?.(nextSettings);
 
     const nextQuote = calculateQuote(
@@ -167,23 +144,22 @@ export function usePrintSettings({
   };
 }
 
-/* =========================================
-   04 - PRINT OPTIONS PANEL
-========================================= */
-
+/* PRINT OPTIONS PANEL */
 export function PrintOptionsPanel({
   settings,
   updateSetting,
   selectedColor,
   onColorChange,
   hasModel,
+  estimatedWeight,
+  onViewPrice,
+  onAddToCart,
 }) {
   return (
     <div className="print-options-panel">
 
       <div className="print-panel-heading">
-        <span className="customization-step">04</span>
-
+        <span className="customization-step">03</span>
         <div>
           <h3>Choose Print Options</h3>
           <p>Configure your printing preferences.</p>
@@ -192,40 +168,34 @@ export function PrintOptionsPanel({
 
       {!hasModel && (
         <div className="print-model-warning">
-          Upload a valid STL model to calculate your quote.
+          Upload a valid STL model to calculate its weight and price.
         </div>
       )}
 
       {/* MATERIAL */}
-
       <div className="print-field">
         <label>Material</label>
 
         <div className="material-options">
-          {Object.entries(MATERIALS).map(
-            ([name, material]) => (
-              <button
-                type="button"
-                key={name}
-                className={
-                  settings.material === name
-                    ? "material-option active"
-                    : "material-option"
-                }
-                onClick={() =>
-                  updateSetting("material", name)
-                }
-              >
-                <strong>{name}</strong>
-                <span>₹{material.rate}/g</span>
-              </button>
-            )
-          )}
+          {Object.entries(MATERIALS).map(([name, material]) => (
+            <button
+              type="button"
+              key={name}
+              className={
+                settings.material === name
+                  ? "material-option active"
+                  : "material-option"
+              }
+              onClick={() => updateSetting("material", name)}
+            >
+              <strong>{name}</strong>
+              <span>₹{material.rate}/g</span>
+            </button>
+          ))}
         </div>
       </div>
 
       {/* COLOR */}
-
       <div className="print-field">
         <label>Choose Color</label>
 
@@ -239,9 +209,7 @@ export function PrintOptionsPanel({
                   ? "color-option active"
                   : "color-option"
               }
-              onClick={() =>
-                onColorChange?.(item.name)
-              }
+              onClick={() => onColorChange?.(item.name)}
               aria-label={`Select ${item.label}`}
               title={item.label}
             >
@@ -249,17 +217,13 @@ export function PrintOptionsPanel({
                 className="color-swatch"
                 style={{ backgroundColor: item.hex }}
               />
-
-              <span className="color-name">
-                {item.label}
-              </span>
+              <span className="color-name">{item.label}</span>
             </button>
           ))}
         </div>
       </div>
 
       {/* INFILL */}
-
       <div className="print-field">
         <label>Infill Density</label>
 
@@ -273,9 +237,7 @@ export function PrintOptionsPanel({
                   ? "choice-option active"
                   : "choice-option"
               }
-              onClick={() =>
-                updateSetting("infill", value)
-              }
+              onClick={() => updateSetting("infill", value)}
             >
               {value}%
             </button>
@@ -284,7 +246,6 @@ export function PrintOptionsPanel({
       </div>
 
       {/* LAYER */}
-
       <div className="print-field">
         <label>Layer Resolution</label>
 
@@ -298,24 +259,31 @@ export function PrintOptionsPanel({
                   ? "layer-option active"
                   : "layer-option"
               }
-              onClick={() =>
-                updateSetting("layer", layer.value)
-              }
+              onClick={() => updateSetting("layer", layer.value)}
             >
-              <strong>
-                {layer.value.toFixed(2)} mm
-              </strong>
-
+              <strong>{layer.value.toFixed(2)} mm</strong>
               <span>{layer.label}</span>
             </button>
           ))}
         </div>
       </div>
 
+      {/* WEIGHT */}
+      <div className="print-weight-card">
+        <div>
+          <span>ESTIMATED PART WEIGHT</span>
+          <p>Based on selected material and infill</p>
+        </div>
+
+        <strong>
+          {hasModel
+            ? `${estimatedWeight.toFixed(2)} g`
+            : "—"}
+        </strong>
+      </div>
+
       {/* QUANTITY + REQUIREMENTS */}
-
       <div className="print-field-row">
-
         <div className="print-field quantity-field">
           <label>Quantity</label>
 
@@ -368,73 +336,111 @@ export function PrintOptionsPanel({
             maxLength={500}
           />
         </div>
+      </div>
 
+      {/* ACTION BUTTONS */}
+      <div className="print-options-actions">
+        <button
+          type="button"
+          className="print-view-price"
+          onClick={onViewPrice}
+          disabled={!hasModel}
+        >
+          <span>₹</span> View Price
+        </button>
+
+        <button
+          type="button"
+          className="print-options-cart"
+          onClick={onAddToCart}
+          disabled={!hasModel}
+        >
+          Add to Cart <span>→</span>
+        </button>
       </div>
 
     </div>
   );
 }
 
-/* =========================================
-   03 - PRICE SUMMARY PANEL
-========================================= */
-
+/* PRICE SUMMARY */
 export function PriceSummaryPanel({
   hasModel,
   quote,
   settings,
-  onAddToCart,
 }) {
-  const money = (value) => `₹${value.toFixed(2)}`;
+  const money = (value) =>
+    `₹${Number(value || 0).toFixed(2)}`;
 
   return (
-    <aside className="print-price-panel">
-
-      <span className="print-price-eyebrow">
-        03 · ESTIMATED QUOTE
-      </span>
-
-      <h3>Price Summary</h3>
-
-      <div className="price-summary-row">
-        <span>Part Weight</span>
-
-        <strong>
-          {hasModel
-            ? `${quote.weight.toFixed(2)} g`
-            : "—"}
-        </strong>
-      </div>
-
-      <div className="price-summary-row">
-        <span>Approx. Price</span>
-
-        <strong className="price-highlight">
-          {hasModel ? money(quote.total) : "₹ —"}
-        </strong>
-      </div>
+    <div className="print-price-panel">
 
       <div className="price-summary-row">
         <span>Material</span>
         <strong>{settings.material}</strong>
       </div>
 
+      <div className="price-summary-row">
+        <span>Part Weight</span>
+        <strong>
+          {hasModel ? `${quote.weight.toFixed(2)} g` : "—"}
+        </strong>
+      </div>
+
+      <div className="price-summary-row">
+        <span>Material Cost</span>
+        <strong>
+          {hasModel ? money(quote.materialCost) : "—"}
+        </strong>
+      </div>
+
+      <div className="price-summary-row">
+        <span>Machine Cost</span>
+        <strong>
+          {hasModel ? money(quote.machineCost) : "—"}
+        </strong>
+      </div>
+
+      <div className="price-summary-row">
+        <span>Quantity</span>
+        <strong>{settings.quantity}</strong>
+      </div>
+
+      <div className="price-summary-row">
+        <span>Subtotal</span>
+        <strong>
+          {hasModel ? money(quote.subtotal) : "—"}
+        </strong>
+      </div>
+
+      <div className="price-summary-row">
+        <span>Bulk Discount</span>
+        <strong>
+          {hasModel
+            ? `− ${money(quote.bulkDiscount)}`
+            : "—"}
+        </strong>
+      </div>
+
+      <div className="price-summary-row">
+        <span>Setup Fee</span>
+        <strong>
+          {hasModel ? money(quote.setupFee) : "—"}
+        </strong>
+      </div>
+
+      <div className="price-summary-total">
+        <span>Estimated Total</span>
+        <strong>
+          {hasModel ? money(quote.total) : "₹ —"}
+        </strong>
+      </div>
+
       <p className="price-summary-note">
-        Estimated price only. Final pricing may vary
+        This is an estimated price. Final pricing may vary
         after production review.
       </p>
 
-      <div className="print-action-buttons">
-        <button
-          type="button"
-          className="print-add-cart"
-          disabled={!hasModel}
-          onClick={onAddToCart}
-        >
-          Add to Cart
-        </button>
-      </div>
-
-    </aside>
+    </div>
   );
 }

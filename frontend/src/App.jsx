@@ -7,6 +7,7 @@ import ServicesPage from "./pages/ServicesPage";
 import ServiceDetailPage from "./pages/ServiceDetailPage";
 import ContactPage from "./pages/ContactPage";
 import ProductDetailsPage from "./pages/ProductDetailsPage";
+import CartPage from "./pages/CartPage";
 
 function App() {
   return (
@@ -16,9 +17,12 @@ function App() {
       {/* Shop */}
       <Route path="/shop" element={<ProductsPage />} />
       <Route
-  path="/product/:productId"
-  element={<ProductDetailsPage />}
-/>
+       path="/product/:productId"
+       element={<ProductDetailsPage />}
+       />
+
+       <Route path="/cart" element={<CartPage />} />
+       
 
       {/* Services */}
       <Route path="/services" element={<ServicesPage />} />

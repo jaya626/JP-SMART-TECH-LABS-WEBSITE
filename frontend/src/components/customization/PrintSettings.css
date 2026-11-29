@@ -482,3 +482,306 @@
     min-height: 44px;
   }
 }
+
+/* =========================================
+   CUSTOMIZATION STUDIO - NEW LAYOUT
+========================================= */
+
+/* PRINT OPTIONS */
+
+.customization-options-panel .print-options-panel {
+  width: 100%;
+}
+
+.customization-options-panel .print-field {
+  margin-bottom: 16px;
+}
+
+.customization-options-panel .print-field > label {
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+
+/* MATERIAL OPTIONS */
+
+.customization-options-panel .material-option {
+  min-height: 48px;
+  border-radius: 10px;
+}
+
+.customization-options-panel .material-option strong {
+  font-size: 12px;
+}
+
+.customization-options-panel .material-option span {
+  font-size: 10px;
+}
+
+/* COLOR OPTIONS */
+
+.customization-options-panel .color-option {
+  min-height: 42px;
+  border-radius: 10px;
+}
+
+.customization-options-panel .color-swatch {
+  width: 17px;
+  height: 17px;
+  flex-basis: 17px;
+}
+
+.customization-options-panel .color-name {
+  font-size: 10px;
+}
+
+/* INFILL */
+
+.customization-options-panel .choice-option {
+  min-height: 39px;
+  font-size: 11px;
+}
+
+/* LAYER */
+
+.customization-options-panel .layer-option {
+  min-height: 49px;
+}
+
+.customization-options-panel .layer-option strong {
+  font-size: 11px;
+}
+
+.customization-options-panel .layer-option span {
+  font-size: 10px;
+}
+
+/* WEIGHT DISPLAY */
+
+.print-weight-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 4px 0 17px;
+  padding: 14px 15px;
+  background: #F8F3FA;
+  border: 1px solid #E4D8EA;
+  border-radius: 12px;
+}
+
+.print-weight-card > div {
+  min-width: 0;
+}
+
+.print-weight-card span {
+  display: block;
+  color: #542177;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: 0.7px;
+}
+
+.print-weight-card p {
+  margin: 4px 0 0;
+  color: #706779;
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.print-weight-card > strong {
+  flex-shrink: 0;
+  color: #542177;
+  font-size: 19px;
+  font-weight: 850;
+}
+
+/* QUANTITY AND REQUIREMENTS */
+
+.customization-options-panel .print-field-row {
+  grid-template-columns:
+    minmax(115px, 0.7fr)
+    minmax(0, 1.3fr);
+  gap: 14px;
+}
+
+.customization-options-panel .quantity-control {
+  min-height: 45px;
+}
+
+.customization-options-panel .print-field textarea {
+  min-height: 45px;
+  height: 45px;
+  font-size: 11px;
+}
+
+/* ACTION BUTTONS */
+
+.print-options-actions {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.print-options-actions button {
+  min-width: 0;
+  min-height: 46px;
+  padding: 10px 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border-radius: 25px;
+  font-size: 12px;
+  font-weight: 850;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.print-view-price {
+  color: #542177;
+  background: #FFFFFF;
+  border: 1px solid #542177;
+}
+
+.print-view-price span {
+  font-size: 16px;
+}
+
+.print-options-cart {
+  color: #FFFFFF;
+  background: #542177;
+  border: 1px solid #542177;
+}
+
+.print-options-cart span {
+  font-size: 17px;
+}
+
+.print-options-actions button:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 12px rgba(84, 33, 119, 0.13);
+}
+
+.print-view-price:hover:not(:disabled) {
+  background: #F8F3FA;
+}
+
+.print-options-cart:hover:not(:disabled) {
+  background: #6A2B91;
+}
+
+.print-options-actions button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+/* PRICE MODAL SUMMARY */
+
+.price-modal .print-price-panel {
+  width: 100%;
+  padding: 0;
+  color: #30283A;
+  background: #FFFFFF;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+}
+
+.price-modal .price-summary-row {
+  padding: 11px 0;
+  border-bottom: 1px solid #EEE7F1;
+  font-size: 12px;
+}
+
+.price-modal .price-summary-row span {
+  color: #706779;
+}
+
+.price-modal .price-summary-row strong {
+  color: #30283A;
+  font-size: 12px;
+}
+
+.price-summary-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 15px;
+  background: #F4EAF8;
+  border: 1px solid #E4D8EA;
+  border-radius: 12px;
+}
+
+.price-summary-total span {
+  color: #542177;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.price-summary-total strong {
+  color: #542177;
+  font-size: 23px;
+  font-weight: 900;
+}
+
+.price-modal .price-summary-note {
+  margin: 12px 0 0;
+  color: #706779;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+/* TABLET */
+
+@media (max-width: 1000px) {
+  .customization-options-panel .print-field-row {
+    grid-template-columns:
+      minmax(100px, 0.7fr)
+      minmax(0, 1.3fr);
+  }
+}
+
+/* MOBILE */
+
+@media (max-width: 700px) {
+  .customization-options-panel .print-field-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .customization-options-panel .quantity-control {
+    width: fit-content;
+    min-width: 135px;
+  }
+
+  .print-options-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .print-options-actions button {
+    min-height: 46px;
+  }
+}
+
+@media (max-width: 380px) {
+  .customization-options-panel {
+    padding: 12px;
+  }
+
+  .print-weight-card {
+    padding: 11px;
+  }
+
+  .print-weight-card > strong {
+    font-size: 16px;
+  }
+
+  .customization-options-panel .material-options {
+    gap: 5px;
+  }
+}

@@ -1,0 +1,807 @@
+
+/* ==========================================
+   JP SMART TECH LABS
+   SHOPPING CART PAGE
+========================================== */
+
+/* ==========================================
+   PAGE
+========================================== */
+
+.jp-cart-page {
+  width: 100%;
+  min-height: 75vh;
+
+  padding: 115px 0 75px;
+
+  background: var(--jp-background);
+}
+
+.jp-cart-container {
+  width: min(92%, 1250px);
+  margin: 0 auto;
+}
+
+/* ==========================================
+   CART HEADER
+========================================== */
+
+.jp-cart-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+
+  gap: 20px;
+
+  margin-bottom: 32px;
+}
+
+.jp-cart-eyebrow {
+  color: var(--jp-purple);
+
+  font-size: 11px;
+  font-weight: 800;
+
+  letter-spacing: 1.8px;
+}
+
+.jp-cart-heading h1 {
+  margin: 7px 0;
+
+  color: var(--jp-purple);
+
+  font-size: 34px;
+  font-weight: 800;
+}
+
+.jp-cart-heading p {
+  color: var(--jp-muted);
+  font-size: 13px;
+}
+
+.jp-continue-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  padding-bottom: 5px;
+
+  color: var(--jp-purple);
+
+  font-size: 12px;
+  font-weight: 700;
+
+  white-space: nowrap;
+  transition: var(--jp-transition);
+}
+
+.jp-continue-top:hover {
+  color: var(--jp-orange-hover);
+}
+
+/* ==========================================
+   MAIN CART LAYOUT
+========================================== */
+
+.jp-cart-layout {
+  display: grid;
+
+  grid-template-columns:
+    minmax(0, 1fr)
+    315px;
+
+  align-items: start;
+  gap: 23px;
+}
+
+/* ==========================================
+   LEFT CART ITEMS
+========================================== */
+
+.jp-cart-items {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+
+  min-width: 0;
+}
+
+.jp-cart-product {
+  display: grid;
+
+  grid-template-columns:
+    103px
+    minmax(0, 1fr)
+    auto;
+
+  align-items: center;
+  gap: 18px;
+
+  min-height: 137px;
+  padding: 15px 17px;
+
+  background: var(--jp-white);
+
+  border: 1px solid var(--jp-border);
+  border-radius: 14px;
+
+  box-shadow: var(--jp-shadow-sm);
+
+  transition: var(--jp-transition);
+}
+
+.jp-cart-product:hover {
+  border-color: var(--jp-border-strong);
+}
+
+/* PRODUCT IMAGE */
+
+.jp-cart-image {
+  width: 103px;
+  height: 103px;
+
+  display: grid;
+  place-items: center;
+
+  overflow: hidden;
+
+  background: var(--jp-surface-purple);
+
+  border: 1px solid var(--jp-border);
+  border-radius: 10px;
+}
+
+.jp-cart-image img {
+  width: 100%;
+  height: 100%;
+
+  object-fit: contain;
+}
+
+.jp-cart-image span {
+  color: var(--jp-purple);
+
+  font-size: 27px;
+  font-weight: 800;
+}
+
+/* PRODUCT INFORMATION */
+
+.jp-cart-product-info {
+  min-width: 0;
+}
+
+.jp-cart-category {
+  display: block;
+
+  color: var(--jp-orange-hover);
+
+  font-size: 10px;
+  font-weight: 800;
+
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.jp-cart-product-info h3 {
+  margin: 5px 0;
+
+  color: var(--jp-purple);
+
+  font-size: 16px;
+  font-weight: 700;
+
+  overflow-wrap: anywhere;
+}
+
+.jp-cart-unit-price {
+  color: var(--jp-purple);
+  font-size: 14px;
+}
+
+/* ==========================================
+   QUANTITY CONTROLS
+========================================== */
+
+.jp-cart-controls {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+
+  margin-top: 12px;
+}
+
+.jp-quantity {
+  display: flex;
+  align-items: center;
+
+  height: 30px;
+
+  overflow: hidden;
+
+  border: 1px solid var(--jp-border-strong);
+  border-radius: 7px;
+}
+
+.jp-quantity button {
+  width: 28px;
+  height: 100%;
+
+  display: grid;
+  place-items: center;
+
+  color: var(--jp-purple);
+  background: var(--jp-surface-purple);
+
+  border: none;
+
+  transition: var(--jp-transition);
+}
+
+.jp-quantity button:hover:not(:disabled) {
+  background: var(--jp-orange);
+}
+
+.jp-quantity button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.jp-quantity span {
+  min-width: 32px;
+
+  color: var(--jp-text);
+
+  font-size: 12px;
+  text-align: center;
+}
+
+/* REMOVE BUTTON */
+
+.jp-remove-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+
+  padding: 0;
+
+  color: var(--jp-error);
+  background: transparent;
+
+  border: none;
+
+  font-size: 11px;
+  font-weight: 600;
+
+  cursor: pointer;
+}
+
+.jp-remove-item:hover {
+  opacity: 0.7;
+}
+
+/* PRODUCT TOTAL */
+
+.jp-cart-line-total {
+  color: var(--jp-purple);
+
+  font-size: 15px;
+  font-weight: 800;
+
+  white-space: nowrap;
+}
+
+/* CONTINUE SHOPPING */
+
+.jp-continue-bottom {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+
+  width: fit-content;
+
+  margin-top: 12px;
+
+  color: var(--jp-purple);
+
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.jp-continue-bottom:hover {
+  color: var(--jp-orange-hover);
+}
+
+/* ==========================================
+   ORDER SUMMARY
+========================================== */
+
+.jp-order-summary {
+  position: sticky;
+  top: 100px;
+
+  padding: 23px 22px;
+
+  color: var(--jp-white);
+  background: var(--jp-purple);
+
+  border-radius: 15px;
+
+  box-shadow: var(--jp-shadow-md);
+}
+
+/* SUMMARY HEADER */
+
+.jp-summary-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 8px;
+
+  margin-bottom: 24px;
+}
+
+.jp-summary-header h2 {
+  color: white;
+
+  font-size: 21px;
+  font-weight: 800;
+}
+
+.jp-summary-header span {
+  color: rgba(255,255,255,0.7);
+
+  font-size: 10px;
+}
+
+/* SUMMARY ROW */
+
+.jp-summary-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 10px;
+
+  margin-bottom: 17px;
+
+  font-size: 12px;
+}
+
+.jp-summary-row span {
+  color: rgba(255,255,255,0.85);
+}
+
+.jp-summary-row strong {
+  color: white;
+  text-align: right;
+}
+
+.jp-summary-row .jp-shipping-text {
+  max-width: 145px;
+
+  color: var(--jp-orange);
+
+  font-size: 10px;
+  font-weight: 700;
+}
+
+/* DIVIDER */
+
+.jp-summary-divider {
+  width: 100%;
+  height: 1px;
+
+  margin: 17px 0;
+
+  background: rgba(255,255,255,0.2);
+}
+
+/* ==========================================
+   COUPON
+========================================== */
+
+.jp-coupon label {
+  display: block;
+
+  margin-bottom: 10px;
+
+  color: white;
+
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.jp-coupon-input {
+  display: flex;
+  gap: 7px;
+}
+
+.jp-coupon-input input {
+  width: 100%;
+  min-width: 0;
+  height: 35px;
+
+  padding: 0 10px;
+
+  color: var(--jp-text);
+  background: white;
+
+  border: none;
+  border-radius: 6px;
+
+  font-size: 11px;
+}
+
+.jp-coupon-input button {
+  padding: 0 14px;
+
+  color: var(--jp-purple);
+  background: var(--jp-orange);
+
+  border: none;
+  border-radius: 6px;
+
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.jp-coupon-input input:disabled,
+.jp-coupon-input button:disabled {
+  opacity: 1;
+  cursor: not-allowed;
+}
+
+.jp-coupon small {
+  display: block;
+
+  margin-top: 7px;
+
+  color: rgba(255,255,255,0.65);
+
+  font-size: 9px;
+  line-height: 1.5;
+}
+
+/* ==========================================
+   TOTAL
+========================================== */
+
+.jp-summary-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  margin-bottom: 20px;
+
+  color: white;
+
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.jp-summary-total strong {
+  color: var(--jp-orange);
+  font-size: 19px;
+}
+
+/* ==========================================
+   CHECKOUT BUTTON
+========================================== */
+
+.jp-cart-checkout {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 100%;
+  min-height: 43px;
+
+  padding: 12px;
+
+  color: var(--jp-purple);
+  background: var(--jp-orange);
+
+  border: none;
+  border-radius: 8px;
+
+  font-size: 12px;
+  font-weight: 800;
+
+  text-align: center;
+
+  transition: var(--jp-transition);
+}
+
+.jp-cart-checkout:hover {
+  color: var(--jp-purple);
+
+  background: var(--jp-orange-hover);
+
+  transform: translateY(-2px);
+}
+
+/* ASSURANCE */
+
+.jp-cart-assurance {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  gap: 6px;
+
+  margin-top: 15px;
+
+  color: rgba(255,255,255,0.8);
+
+  font-size: 9px;
+}
+
+/* ==========================================
+   EMPTY CART
+========================================== */
+
+.jp-empty-cart {
+  width: min(100%, 600px);
+  min-height: 356px;
+
+  margin: 15px auto 0;
+  padding: 42px 35px;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  text-align: center;
+
+  background: var(--jp-white);
+
+  border: 1px solid var(--jp-border);
+  border-radius: 17px;
+
+  box-shadow: var(--jp-shadow-sm);
+}
+
+/* EMPTY ICON */
+
+.jp-empty-icon {
+  width: 76px;
+  height: 76px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  margin-bottom: 20px;
+
+  color: var(--jp-purple);
+  background: var(--jp-surface-purple);
+
+  border-radius: 50%;
+}
+
+/* EMPTY HEADING */
+
+.jp-empty-cart h2 {
+  margin-bottom: 10px;
+
+  color: var(--jp-purple);
+
+  font-family: Georgia, "Times New Roman", serif;
+
+  font-size: 30px;
+  font-weight: 700;
+}
+
+/* EMPTY DESCRIPTION */
+
+.jp-empty-cart p {
+  max-width: 430px;
+
+  margin-bottom: 25px;
+
+  color: var(--jp-muted);
+
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+/* EMPTY CART BUTTON */
+
+.jp-empty-cart-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  min-width: 158px;
+  min-height: 45px;
+
+  padding: 12px 24px;
+
+  color: var(--jp-purple);
+  background: var(--jp-orange);
+
+  border: none;
+  border-radius: 8px;
+
+  font-size: 13px;
+  font-weight: 800;
+
+  transition: var(--jp-transition);
+}
+
+.jp-empty-cart-btn:hover {
+  background: var(--jp-orange-hover);
+  transform: translateY(-2px);
+}
+
+/* ==========================================
+   TABLET
+========================================== */
+
+@media (max-width: 1000px) {
+
+  .jp-cart-container {
+    width: 94%;
+  }
+
+  .jp-cart-layout {
+    grid-template-columns:
+      minmax(0, 1fr)
+      290px;
+
+    gap: 16px;
+  }
+
+  .jp-cart-product {
+    grid-template-columns:
+      85px
+      minmax(0, 1fr);
+
+    gap: 13px;
+  }
+
+  .jp-cart-image {
+    width: 85px;
+    height: 90px;
+  }
+
+  .jp-cart-line-total {
+    display: none;
+  }
+
+}
+
+/* ==========================================
+   MOBILE AND SMALL TABLET
+========================================== */
+
+@media (max-width: 760px) {
+
+  .jp-cart-page {
+    padding: 100px 0 55px;
+  }
+
+  .jp-cart-layout {
+    grid-template-columns: 1fr;
+    gap: 22px;
+  }
+
+  .jp-order-summary {
+    position: static;
+    width: 100%;
+  }
+
+  .jp-cart-header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .jp-cart-heading h1 {
+    font-size: 29px;
+  }
+
+}
+
+/* ==========================================
+   SMALL MOBILE
+========================================== */
+
+@media (max-width: 480px) {
+
+  .jp-cart-page {
+    padding-top: 95px;
+  }
+
+  .jp-cart-container {
+    width: 94%;
+  }
+
+  .jp-cart-heading h1 {
+    font-size: 26px;
+  }
+
+  .jp-cart-heading p {
+    font-size: 12px;
+  }
+
+  .jp-cart-product {
+    grid-template-columns: 72px minmax(0, 1fr);
+
+    gap: 11px;
+
+    padding: 12px;
+  }
+
+  .jp-cart-image {
+    width: 72px;
+    height: 78px;
+  }
+
+  .jp-cart-product-info h3 {
+    font-size: 13px;
+  }
+
+  .jp-cart-controls {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .jp-order-summary {
+    padding: 20px 17px;
+  }
+
+  .jp-summary-header h2 {
+    font-size: 19px;
+  }
+
+  /* EMPTY CART */
+
+  .jp-empty-cart {
+    width: 100%;
+    min-height: 310px;
+
+    padding: 30px 18px;
+  }
+
+  .jp-empty-icon {
+    width: 68px;
+    height: 68px;
+  }
+
+  .jp-empty-cart h2 {
+    font-size: 24px;
+  }
+
+  .jp-empty-cart p {
+    font-size: 12px;
+  }
+
+}
+
+/* ==========================================
+   EXTRA SMALL DEVICES
+========================================== */
+
+@media (max-width: 350px) {
+
+  .jp-cart-heading h1 {
+    font-size: 23px;
+  }
+
+  .jp-cart-controls {
+    gap: 7px;
+  }
+
+  .jp-remove-item {
+    font-size: 10px;
+  }
+
+  .jp-coupon-input button {
+    padding: 0 9px;
+  }
+
+}

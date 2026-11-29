@@ -1,13 +1,8 @@
 
-/* =====================================================
+/* =========================================
    JP SMART TECH LABS
    CUSTOMIZATION STUDIO
-   Main layout and component styling
-===================================================== */
-
-/* =====================================================
-   01. ROOT SECTION
-===================================================== */
+========================================= */
 
 .customization-section {
   --custom-primary: #542177;
@@ -19,15 +14,10 @@
   --custom-border: #E8DCEB;
 
   width: 100%;
-  height: calc(100svh - 100px);
-  min-height: 560px;
-
-  padding: 10px 20px;
-
+  min-height: calc(100svh - 100px);
+  padding: 22px 24px 32px;
   background: var(--custom-background);
-
   box-sizing: border-box;
-  overflow: hidden;
 }
 
 .customization-section *,
@@ -38,81 +28,99 @@
 
 .customization-container {
   width: min(1500px, 100%);
-  height: 100%;
-
   margin: 0 auto;
 }
 
-/* =====================================================
-   02. MAIN THREE-COLUMN LAYOUT
-===================================================== */
+/* =========================================
+   TITLE
+========================================= */
+
+.customization-title-panel {
+  width: 100%;
+  margin-bottom: 18px;
+  text-align: center;
+}
+
+.customization-eyebrow {
+  color: var(--custom-accent);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+.customization-title-panel h2 {
+  margin: 5px 0;
+  color: var(--custom-primary);
+  font-size: clamp(26px, 3vw, 38px);
+  font-weight: 850;
+  line-height: 1.2;
+}
+
+.customization-title-panel h2 span {
+  color: var(--custom-accent);
+}
+
+.customization-title-panel p {
+  margin: 6px 0 0;
+  color: var(--custom-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* =========================================
+   MAIN WORKSPACE
+   Both columns stretch to equal height
+========================================= */
 
 .customization-workspace {
   display: grid;
-
-  grid-template-columns:
-    minmax(190px, 0.8fr)
-    minmax(380px, 1.55fr)
-    minmax(280px, 1fr);
-
-  gap: 12px;
-
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-
+  grid-template-columns: minmax(340px, 0.85fr) minmax(0, 1.5fr);
+  grid-template-areas: "controls viewer";
   align-items: stretch;
+  gap: 18px;
+  width: 100%;
 }
 
-/* =====================================================
-   03. LEFT COLUMN
-   Upload 30% / Price Summary 70%
-===================================================== */
+/* LEFT CONFIGURATION COLUMN */
 
 .customization-left-column {
+  grid-area: controls;
   display: grid;
-
-  grid-template-rows:
-    minmax(0, 30fr)
-    minmax(0, 70fr);
-
-  gap: 12px;
-
-  width: 100%;
+  grid-template-rows: auto auto;
+  align-content: stretch;
+  gap: 14px;
   min-width: 0;
-  min-height: 0;
 }
 
-/* =====================================================
-   04. COMMON PANEL HEADINGS
-===================================================== */
+/* =========================================
+   COMMON HEADINGS
+========================================= */
 
 .customization-panel-heading,
 .customization-simulation-heading,
 .print-panel-heading {
   display: flex;
   align-items: center;
-
-  gap: 9px;
-
+  gap: 11px;
   min-width: 0;
 }
 
-.customization-step {
-  width: 30px;
-  height: 30px;
-  flex: 0 0 30px;
+.customization-panel-heading,
+.customization-simulation-heading {
+  margin-bottom: 14px;
+}
 
+.customization-step {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-
-  color: var(--custom-white);
+  color: #FFFFFF;
   background: var(--custom-primary);
-
-  border-radius: 9px;
-
-  font-size: 11px;
+  border-radius: 10px;
+  font-size: 12px;
   font-weight: 800;
 }
 
@@ -120,95 +128,57 @@
 .customization-simulation-heading h3,
 .print-panel-heading h3 {
   margin: 0;
-
   color: var(--custom-primary);
-
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 800;
 }
 
 .customization-panel-heading p,
 .customization-simulation-heading p,
 .print-panel-heading p {
-  margin: 3px 0 0;
-
+  margin: 4px 0 0;
   color: var(--custom-muted);
-
-  font-size: 9px;
-  line-height: 1.4;
+  font-size: 11px;
+  line-height: 1.5;
 }
 
-/* =====================================================
-   05. 01 - UPLOAD PANEL
-===================================================== */
+/* =========================================
+   COMMON PANELS
+========================================= */
+
+.customization-upload-panel,
+.customization-options-panel,
+.customization-viewer-panel {
+  min-width: 0;
+  background: #FFFFFF;
+  border: 1px solid var(--custom-border);
+  border-radius: 18px;
+  box-shadow: 0 5px 20px rgba(84, 33, 119, 0.06);
+}
+
+/* =========================================
+   UPLOAD PANEL
+========================================= */
 
 .customization-upload-panel {
-  grid-row: 1;
-
-  display: flex;
-  flex-direction: column;
-
-  width: 100%;
-  height: 100%;
-  min-width: 0;
-  min-height: 0;
-
-  padding: 15px;
-
-  background: var(--custom-white);
-
-  border: 1px solid var(--custom-border);
-  border-radius: 16px;
-
-  overflow: hidden;
+  padding: 18px;
 }
 
 .customization-upload-panel .customization-panel-heading {
-  flex-shrink: 0;
-
-  margin-bottom: 12px;
+  margin-bottom: 14px;
 }
-
-/* Uploader wrapper */
 
 .customization-upload-panel .stl-uploader {
-  flex: 1;
-
-  display: flex;
-  flex-direction: column;
-
   width: 100%;
-  min-width: 0;
-  min-height: 0;
 }
 
-/* Drop zone */
-
 .customization-upload-panel .stl-upload-area {
-  flex: 1;
-
-  width: 100%;
-  min-height: 0;
-
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-
-  padding: 12px;
-
+  min-height: 115px;
+  padding: 18px;
   background: #FFFAFF;
-
   border: 1.5px dashed #CDA9E2;
-  border-radius: 12px;
-
-  text-align: center;
-
-  cursor: pointer;
-
-  transition:
-    background 0.2s ease,
-    border-color 0.2s ease;
+  border-radius: 13px;
+  transition: 0.2s ease;
 }
 
 .customization-upload-panel .stl-upload-area:hover {
@@ -222,496 +192,223 @@
   border-style: solid;
 }
 
-.customization-upload-panel .stl-upload-icon {
-  margin-bottom: 8px;
-}
+/* =========================================
+   PRINT OPTIONS PANEL
+========================================= */
 
-.customization-upload-panel .stl-upload-button {
-  margin-top: 5px;
-}
-
-/* Uploaded file */
-
-.customization-upload-panel .stl-file-success {
-  width: 100%;
+.customization-options-panel {
   min-width: 0;
+  padding: 19px;
 }
 
-/* Upload errors */
-
-.customization-upload-panel .stl-upload-error {
-  margin-top: 7px;
-  color: #DC2626;
-  font-size: 10px;
+.customization-options-panel .print-panel-heading {
+  margin-bottom: 16px;
 }
 
-/* =====================================================
-   06. 03 - PRICE SUMMARY
-===================================================== */
-
-.customization-left-column > .print-price-panel {
-  grid-row: 2;
-
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-start;
-
-  width: 100%;
-  height: 100%;
-  min-width: 0;
-  min-height: 0;
-
-  padding: 14px;
-
-  color: var(--custom-white);
-  background: var(--custom-primary);
-
-  border: 1px solid var(--custom-primary);
-  border-radius: 16px;
-
-  overflow-y: auto;
-  overflow-x: hidden;
-}
-
-.print-price-eyebrow {
-  display: block;
-
-  color: #FFC477;
-
-  font-size: 9px;
-  font-weight: 800;
-
-  letter-spacing: 1px;
-}
-
-.print-price-panel h3 {
-  margin: 5px 0 10px;
-
-  color: var(--custom-white);
-
-  font-size: 17px;
-  font-weight: 800;
-}
-
-.price-summary-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-
-  gap: 8px;
-
-  padding: 9px 0;
-
-  border-bottom: 1px solid rgba(255, 255, 255, 0.17);
-
-  font-size: 11px;
-}
-
-.price-summary-row span {
-  color: #E7D9F0;
-}
-
-.price-summary-row strong {
-  color: var(--custom-white);
-
-  font-size: 11px;
-  text-align: right;
-}
-
-.price-summary-row .price-highlight {
-  color: var(--custom-accent);
-
-  font-size: 16px;
-  font-weight: 850;
-}
-
-.price-summary-note {
-  margin: 9px 0;
-
-  color: #E7D9F0;
-
-  font-size: 9px;
-  line-height: 1.5;
-}
-
-.print-action-buttons {
-  display: flex;
-  flex-direction: column;
-
-  width: 100%;
-
-  margin-top: 10px;
-}
-
-.print-add-cart {
-  width: 100%;
-  min-height: 36px;
-
-  padding: 9px 12px;
-
-  color: var(--custom-primary);
-  background: var(--custom-white);
-
-  border: none;
-  border-radius: 25px;
-
-  font-size: 10px;
-  font-weight: 800;
-
-  cursor: pointer;
-
-  transition:
-    background 0.2s ease,
-    transform 0.2s ease;
-}
-
-.print-add-cart:hover:not(:disabled) {
-  background: #FFF0D9;
-  transform: translateY(-1px);
-}
-
-.print-add-cart:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-/* =====================================================
-   07. CENTRE COLUMN
-   Title 20% / Simulation 80%
-===================================================== */
-
-.customization-center-column {
-  display: grid;
-
-  grid-template-rows:
-    minmax(0, 20fr)
-    minmax(0, 80fr);
-
-  gap: 12px;
-
-  width: 100%;
-  min-width: 0;
-  min-height: 0;
-}
-
-/* =====================================================
-   08. TITLE
-   Transparent - no card
-===================================================== */
-
-.customization-title-panel {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-
-  width: 100%;
-  min-width: 0;
-  min-height: 0;
-
-  padding: 5px 10px;
-
-  background: transparent !important;
-
-  border: none !important;
-  border-radius: 0 !important;
-
-  box-shadow: none !important;
-
-  text-align: center;
-}
-
-.customization-eyebrow {
-  color: var(--custom-accent);
-
-  font-size: 9px;
-  font-weight: 800;
-
-  letter-spacing: 1.7px;
-}
-
-.customization-title-panel h2 {
-  margin: 4px 0;
-
-  color: var(--custom-primary);
-
-  font-size: clamp(21px, 2.2vw, 30px);
-  font-weight: 850;
-
-  line-height: 1.15;
-}
-
-.customization-title-panel h2 span {
-  color: var(--custom-accent);
-}
-
-.customization-title-panel p {
-  margin: 3px 0 0;
-
-  color: var(--custom-muted);
-
-  font-size: 10px;
-  line-height: 1.4;
-}
-
-/* =====================================================
-   09. 02 - SIMULATION PANEL
-===================================================== */
+/* =========================================
+   VIEWER PANEL
+   Stretches to match left column height
+========================================= */
 
 .customization-viewer-panel {
+  grid-area: viewer;
   display: flex;
   flex-direction: column;
-
+  align-self: stretch;
   width: 100%;
-  height: 100%;
-
   min-width: 0;
-  min-height: 0;
-
-  padding: 13px;
-
-  background: var(--custom-white);
-
-  border: 1px solid var(--custom-border);
-  border-radius: 16px;
-
+  min-height: 100%;
+  height: 100%;
+  padding: 16px;
   overflow: hidden;
 }
 
 .customization-simulation-heading {
-  flex-shrink: 0;
-
-  margin-bottom: 10px;
+  flex: 0 0 auto;
+  margin-bottom: 12px;
 }
 
-/* Model viewer containers */
+/* =========================================
+   MODEL VIEWER
+========================================= */
 
 .model-viewer-container,
 .model-viewer-layout {
-  flex: 1;
-
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
   width: 100%;
   min-width: 0;
   min-height: 0;
+  gap: 12px;
 }
 
-.model-viewer-layout {
-  display: flex;
-  flex-direction: column;
-
-  gap: 9px;
-}
-
-/* =====================================================
-   10. 3D VIEWPORT
-===================================================== */
+/* 3D VIEWPORT */
 
 .model-viewer-viewport {
   position: relative;
-
   flex: 1 1 auto;
-
   width: 100%;
-  min-height: 150px;
-
+  min-width: 0;
+  min-height: 260px;
   overflow: hidden;
-
   background: #111827;
-
-  border-radius: 13px;
+  border-radius: 15px;
 }
 
 .model-viewer-canvas {
   position: absolute;
   inset: 0;
-
   width: 100%;
   height: 100%;
 }
 
 .model-viewer-canvas canvas {
   display: block;
-
   width: 100%;
   height: 100%;
 }
 
-/* =====================================================
-   11. VIEWER TOOLBAR
-===================================================== */
+/* =========================================
+   VIEWER TOOLBAR
+========================================= */
 
 .model-viewer-toolbar {
   position: absolute;
   z-index: 5;
-
-  top: 10px;
-  left: 10px;
-  right: 10px;
-
+  top: 12px;
+  left: 12px;
+  right: 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-
+  gap: 10px;
   pointer-events: none;
 }
 
 .model-viewer-status {
   display: inline-flex;
   align-items: center;
-
-  gap: 6px;
-
-  padding: 7px 10px;
-
-  color: var(--custom-white);
+  gap: 7px;
+  padding: 8px 12px;
+  color: #FFFFFF;
   background: rgba(17, 24, 39, 0.85);
-
   border-radius: 20px;
-
-  font-size: 9px;
+  font-size: 10px;
   font-weight: 800;
 }
 
 .model-viewer-status-dot {
   width: 7px;
   height: 7px;
-
   background: #22C55E;
-
   border-radius: 50%;
 }
 
 .model-viewer-controls {
   display: flex;
-  gap: 5px;
-
+  gap: 6px;
   pointer-events: auto;
 }
 
 .model-viewer-controls button {
-  width: 32px;
-  height: 32px;
-
+  width: 35px;
+  height: 35px;
   display: flex;
   align-items: center;
   justify-content: center;
-
-  color: var(--custom-white);
+  color: #FFFFFF;
   background: rgba(17, 24, 39, 0.85);
-
   border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 8px;
-
-  font-size: 16px;
-
+  border-radius: 9px;
+  font-size: 17px;
   cursor: pointer;
+  transition: 0.2s ease;
 }
 
 .model-viewer-controls button:hover {
   background: var(--custom-primary);
 }
 
-/* =====================================================
-   12. VIEWER EMPTY STATE
-===================================================== */
+/* =========================================
+   EMPTY MODEL STATE
+========================================= */
 
 .model-viewer-empty {
   position: absolute;
   z-index: 2;
-
   inset: 0;
-
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-
-  padding: 15px;
-
+  padding: 20px;
   text-align: center;
-
   pointer-events: none;
 }
 
 .model-viewer-empty-icon {
-  width: 48px;
-  height: 48px;
-
-  margin-bottom: 9px;
-
+  width: 58px;
+  height: 58px;
+  margin-bottom: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
-
-  color: var(--custom-white);
+  color: #FFFFFF;
   background: rgba(255, 255, 255, 0.1);
-
-  border-radius: 13px;
-
-  font-size: 27px;
+  border-radius: 16px;
+  font-size: 32px;
 }
 
 .model-viewer-empty h3 {
-  color: var(--custom-white);
-  font-size: 13px;
+  margin: 0;
+  color: #FFFFFF;
+  font-size: 16px;
 }
 
 .model-viewer-empty p {
-  max-width: 250px;
-
-  margin-top: 5px;
-
+  max-width: 270px;
+  margin: 8px 0 0;
   color: #CBD5E1;
-
-  font-size: 10px;
-  line-height: 1.5;
+  font-size: 12px;
+  line-height: 1.6;
 }
 
-/* =====================================================
-   13. VIEWER LOADING AND ERROR
-===================================================== */
+/* =========================================
+   LOADING AND ERROR
+========================================= */
 
 .model-viewer-overlay {
   position: absolute;
   z-index: 6;
-
   inset: 0;
-
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-
-  padding: 15px;
-
-  color: var(--custom-white);
+  padding: 20px;
+  color: #FFFFFF;
   background: rgba(17, 24, 39, 0.93);
-
   text-align: center;
 }
 
 .model-viewer-overlay h3 {
-  margin-top: 10px;
-  font-size: 14px;
+  margin: 12px 0 0;
+  font-size: 16px;
 }
 
 .model-viewer-overlay p {
-  margin-top: 5px;
-
+  margin: 6px 0 0;
   color: #CBD5E1;
-
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .model-viewer-loader {
-  width: 30px;
-  height: 30px;
-
+  width: 34px;
+  height: 34px;
   border: 3px solid rgba(255, 255, 255, 0.2);
   border-top-color: var(--custom-accent);
-
   border-radius: 50%;
-
   animation: viewer-spin 0.8s linear infinite;
 }
 
@@ -722,71 +419,51 @@
 }
 
 .model-viewer-error-icon {
-  width: 32px;
-  height: 32px;
-
+  width: 36px;
+  height: 36px;
   display: flex;
   align-items: center;
   justify-content: center;
-
-  color: var(--custom-white);
+  color: #FFFFFF;
   background: #DC2626;
-
   border-radius: 50%;
 }
 
-/* =====================================================
-   14. VIEWER HINT
-===================================================== */
+/* =========================================
+   VIEWER HINT
+========================================= */
 
 .model-viewer-hint {
   position: absolute;
   z-index: 4;
-
-  bottom: 8px;
+  bottom: 10px;
   left: 50%;
-
   width: max-content;
-  max-width: calc(100% - 16px);
-
-  padding: 5px 9px;
-
+  max-width: calc(100% - 20px);
+  padding: 7px 12px;
   color: #CBD5E1;
   background: rgba(17, 24, 39, 0.75);
-
   border-radius: 20px;
-
-  font-size: 8px;
+  font-size: 10px;
   text-align: center;
   white-space: nowrap;
-
   transform: translateX(-50%);
-
   pointer-events: none;
 }
 
-/* =====================================================
-   15. GEOMETRY DETAILS
-===================================================== */
+/* =========================================
+   MODEL GEOMETRY DETAILS
+========================================= */
 
 .model-viewer-info {
   flex: 0 0 auto;
-
   display: grid;
-
-  grid-template-columns:
-    repeat(5, minmax(0, 1fr));
-
-  align-items: center;
-
-  gap: 7px;
-
-  padding: 10px;
-
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  padding: 11px;
   background: #F8F3FA;
-
   border: 1px solid var(--custom-border);
-  border-radius: 10px;
+  border-radius: 12px;
 }
 
 .model-viewer-info-heading {
@@ -808,10 +485,8 @@
 .model-viewer-volume span,
 .model-viewer-triangles span {
   display: block;
-
   color: var(--custom-muted);
-
-  font-size: 8px;
+  font-size: 9px;
   font-weight: 700;
 }
 
@@ -819,267 +494,293 @@
 .model-viewer-volume strong,
 .model-viewer-triangles strong {
   display: block;
-
-  margin-top: 4px;
-
+  margin-top: 5px;
   color: var(--custom-primary);
-
-  font-size: 10px;
-
+  font-size: 11px;
   overflow-wrap: anywhere;
 }
 
 .model-viewer-volume small {
-  font-size: 8px;
+  font-size: 9px;
 }
 
 .model-viewer-info-empty {
   grid-column: 1 / -1;
-
-  padding: 7px;
-
+  padding: 8px;
   color: var(--custom-muted);
-
-  font-size: 10px;
+  font-size: 11px;
   text-align: center;
 }
 
-/* =====================================================
-   16. RIGHT COLUMN
-   CHOOSE PRINT OPTIONS 100%
-===================================================== */
+/* =========================================
+   PRICE MODAL
+========================================= */
 
-.customization-right-column {
-  width: 100%;
-  height: 100%;
-
-  min-width: 0;
-  min-height: 0;
+.price-modal-backdrop {
+  position: fixed;
+  z-index: 9999;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(26, 15, 34, 0.62);
+  backdrop-filter: blur(5px);
 }
 
-.customization-right-column > .print-options-panel {
-  width: 100%;
-  height: 100%;
-
-  min-width: 0;
-  min-height: 0;
-
+.price-modal {
+  width: min(480px, 100%);
+  max-height: min(85vh, 760px);
+  padding: 24px;
   overflow-y: auto;
-  overflow-x: hidden;
-
-  scrollbar-width: thin;
-  scrollbar-color: #CBB4D9 transparent;
+  background: #FFFFFF;
+  border: 1px solid #E8DCEB;
+  border-radius: 20px;
+  box-shadow: 0 20px 70px rgba(0, 0, 0, 0.2);
+  animation: price-modal-enter 0.22s ease;
 }
 
-/* =====================================================
-   17. TABLET RESPONSIVENESS
-===================================================== */
-
-@media (max-width: 1100px) {
-
-  .customization-section {
-    height: auto;
-    min-height: 0;
-
-    padding: 18px 14px;
-
-    overflow: visible;
+@keyframes price-modal-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
   }
 
-  .customization-container {
-    height: auto;
-  }
-
-  .customization-workspace {
-    height: auto;
-
-    grid-template-columns:
-      repeat(2, minmax(0, 1fr));
-
-    align-items: stretch;
-  }
-
-  .customization-left-column {
-    min-height: 560px;
-  }
-
-  .customization-center-column {
-    min-height: 650px;
-  }
-
-  .customization-right-column {
-    grid-column: 1 / -1;
-
-    height: auto;
-  }
-
-  .customization-right-column > .print-options-panel {
-    height: auto;
-
-    overflow: visible;
-  }
-
-  .customization-left-column > .print-price-panel {
-    height: 100%;
-  }
-
-  .model-viewer-viewport {
-    min-height: 250px;
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }
 
-/* =====================================================
-   18. MOBILE RESPONSIVENESS
-===================================================== */
+.price-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
 
-@media (max-width: 700px) {
+.price-modal-header h3 {
+  margin: 5px 0 0;
+  color: var(--custom-primary);
+  font-size: 22px;
+  font-weight: 850;
+}
 
+.price-modal-close {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--custom-primary);
+  background: #F8F3FA;
+  border: 1px solid var(--custom-border);
+  border-radius: 50%;
+  font-size: 24px;
+  cursor: pointer;
+}
+
+.price-modal-close:hover {
+  color: #FFFFFF;
+  background: var(--custom-primary);
+}
+
+.price-modal-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.price-modal-actions button {
+  min-height: 44px;
+  padding: 10px;
+  border-radius: 25px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.price-modal-secondary {
+  color: var(--custom-primary);
+  background: #FFFFFF;
+  border: 1px solid #DCC9E9;
+}
+
+.price-modal-cart {
+  color: #FFFFFF;
+  background: var(--custom-primary);
+  border: 1px solid var(--custom-primary);
+}
+
+.price-modal-actions button:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+.price-modal-actions button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* =========================================
+   TABLET
+========================================= */
+
+@media (max-width: 1000px) {
   .customization-section {
-    height: auto;
-    min-height: 0;
-
-    padding: 14px 10px;
-
-    overflow: visible;
-  }
-
-  .customization-container {
-    height: auto;
+    padding: 22px 16px;
   }
 
   .customization-workspace {
-    grid-template-columns:
-      minmax(0, 1fr);
-
-    height: auto;
-
-    gap: 10px;
+    grid-template-columns: minmax(280px, 0.9fr) minmax(0, 1.1fr);
+    gap: 14px;
   }
-
-  /* LEFT COLUMN */
 
   .customization-left-column {
-    grid-template-rows: auto auto;
-
-    min-height: 0;
+    gap: 12px;
   }
 
-  .customization-upload-panel {
-    min-height: 190px;
-  }
-
-  .customization-left-column > .print-price-panel {
-    height: auto;
-    min-height: 0;
-  }
-
-  /* CENTRE COLUMN */
-
-  .customization-center-column {
-    grid-template-rows: auto auto;
-
-    min-height: 0;
-  }
-
-  .customization-title-panel {
-    min-height: 90px;
-    padding: 8px 4px;
-  }
-
-  .customization-title-panel h2 {
-    font-size: 25px;
+  .customization-upload-panel,
+  .customization-options-panel {
+    padding: 15px;
   }
 
   .customization-viewer-panel {
+    padding: 14px;
+  }
+
+  .model-viewer-info {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* =========================================
+   MOBILE AND SMALL TABLETS
+========================================= */
+
+@media (max-width: 760px) {
+  .customization-section {
+    min-height: 0;
+    padding: 18px 12px 28px;
+  }
+
+  .customization-title-panel {
+    margin-bottom: 16px;
+  }
+
+  .customization-title-panel h2 {
+    font-size: 27px;
+  }
+
+  .customization-title-panel p {
+    max-width: 330px;
+    margin: 7px auto 0;
+    font-size: 11px;
+    line-height: 1.5;
+  }
+
+  .customization-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "viewer"
+      "controls";
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .customization-left-column {
+    grid-template-rows: auto auto;
+    gap: 12px;
+  }
+
+  .customization-upload-panel,
+  .customization-options-panel {
+    padding: 15px;
+  }
+
+  .customization-viewer-panel {
+    min-height: 0;
     height: auto;
-    min-height: 480px;
+    padding: 14px;
+  }
+
+  .model-viewer-container,
+  .model-viewer-layout {
+    flex: 0 0 auto;
   }
 
   .model-viewer-viewport {
-    min-height: 300px;
+    flex: 0 0 auto;
+    width: 100%;
+    height: clamp(250px, 65vw, 380px);
+    min-height: 250px;
   }
-
-  /* RIGHT COLUMN */
-
-  .customization-right-column {
-    grid-column: auto;
-
-    height: auto;
-  }
-
-  .customization-right-column > .print-options-panel {
-    height: auto;
-
-    overflow: visible;
-  }
-
-  /* GEOMETRY DETAILS */
 
   .model-viewer-info {
-    grid-template-columns:
-      repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .model-viewer-info-heading {
     display: flex;
-
     grid-column: 1 / -1;
-
     color: var(--custom-primary);
-    font-size: 10px;
+    font-size: 11px;
+    font-weight: 800;
   }
 
   .model-viewer-dimensions {
     display: grid;
-
     grid-column: 1 / -1;
-
-    grid-template-columns:
-      repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .model-viewer-info-empty {
-    grid-column: 1 / -1;
+  .price-modal {
+    padding: 19px;
   }
 }
 
-/* =====================================================
-   19. SMALL MOBILE
-===================================================== */
+/* =========================================
+   SMALL MOBILE
+========================================= */
 
 @media (max-width: 380px) {
-
-  .customization-title-panel h2 {
-    font-size: 22px;
+  .customization-section {
+    padding: 15px 10px 24px;
   }
 
-  .customization-viewer-panel {
-    min-height: 430px;
+  .customization-title-panel h2 {
+    font-size: 23px;
   }
 
   .model-viewer-viewport {
-    min-height: 260px;
+    height: 240px;
+    min-height: 240px;
   }
 
   .model-viewer-controls button {
-    width: 27px;
-    height: 27px;
+    width: 29px;
+    height: 29px;
   }
 
-  .customization-upload-panel,
-  .customization-viewer-panel {
-    padding: 11px;
+  .price-modal-actions {
+    grid-template-columns: 1fr;
   }
 }
 
-/* =====================================================
-   20. ACCESSIBILITY
-===================================================== */
+/* =========================================
+   ACCESSIBILITY
+========================================= */
 
 @media (prefers-reduced-motion: reduce) {
-
   .model-viewer-loader {
     animation-duration: 2s;
+  }
+
+  .price-modal {
+    animation: none;
   }
 
   .customization-section *,
@@ -1087,5 +788,43 @@
   .customization-section *::after {
     scroll-behavior: auto;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* =========================================
+   INCREASE GEOMETRY DETAILS HEIGHT ONLY
+   Keep 3D simulation unchanged
+========================================= */
+
+.model-viewer-info {
+  min-height: 125px;
+  padding: 24px 16px;
+  align-items: center;
+}
+
+.model-viewer-dimension,
+.model-viewer-volume,
+.model-viewer-triangles {
+  padding: 10px 6px;
+}
+
+.model-viewer-dimension span,
+.model-viewer-volume span,
+.model-viewer-triangles span {
+  font-size: 10px;
+}
+
+.model-viewer-dimension strong,
+.model-viewer-volume strong,
+.model-viewer-triangles strong {
+  margin-top: 9px;
+  font-size: 12px;
+}
+
+/* Mobile */
+@media (max-width: 760px) {
+  .model-viewer-info {
+    min-height: 140px;
+    padding: 20px 12px;
   }
 }
