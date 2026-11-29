@@ -1,0 +1,135 @@
+
+.failed-card {
+  border-top: 4px solid #c84b50;
+}
+
+.failed-icon {
+  width: 88px;
+  height: 88px;
+  margin: 0 auto 25px;
+}
+
+.failed-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.failed-icon circle {
+  fill: #fff0ef;
+  stroke: #d65358;
+  stroke-width: 2;
+}
+
+.failed-icon path {
+  fill: none;
+  stroke: #d65358;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 50;
+  stroke-dashoffset: 50;
+  animation: failed-cross 0.6s ease forwards 0.2s;
+}
+
+.failed-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 23px;
+  padding: 11px 19px;
+  border-radius: 30px;
+  background: #fff0ef;
+  color: #bd4147;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.failed-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #d65358;
+}
+
+.failed-text {
+  color: #c84b50 !important;
+}
+
+.failed-reason {
+  margin-top: 20px;
+  padding: 17px;
+  text-align: left;
+  border: 1px solid #f1d8d6;
+  border-radius: 12px;
+  background: #fff8f7;
+}
+
+.failed-reason strong {
+  color: #a53d43;
+  font-size: 13px;
+}
+
+.failed-reason p {
+  margin: 8px 0 0;
+  color: #796a6a;
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.failed-primary-btn,
+.failed-secondary-btn {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 48px;
+  padding: 12px 20px;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: 0.25s ease;
+}
+
+.failed-primary-btn {
+  background: #6336a5;
+  color: #ffffff;
+}
+
+.failed-primary-btn:hover {
+  background: #482477;
+  transform: translateY(-2px);
+}
+
+.failed-secondary-btn {
+  border: 1px solid #e4dbea;
+  color: #6336a5;
+  background: #ffffff;
+}
+
+.failed-secondary-btn:hover {
+  background: #f5f0fa;
+}
+
+.failed-home-link {
+  color: #81758c;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.failed-home-link:hover {
+  color: #6336a5;
+  text-decoration: underline;
+}
+
+@keyframes failed-cross {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .failed-card {
+    padding: 35px 20px;
+  }
+}
