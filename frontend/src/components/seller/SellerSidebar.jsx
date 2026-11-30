@@ -1,0 +1,204 @@
+
+import { NavLink } from "react-router-dom";
+import {
+  LayoutDashboard,
+  Package,
+  Shapes,
+  TicketPercent,
+  MessageSquare,
+  ShoppingBag,
+  Boxes,
+  ChartNoAxesCombined,
+  Wallet,
+  Settings,
+  Star,
+  Store,
+  Printer,
+  X,
+  LogOut,
+} from "lucide-react";
+
+const SellerSidebar = ({ isOpen, closeSidebar }) => {
+  const menuItems = [
+    {
+      name: "Dashboard Overview",
+      path: "/seller/dashboard",
+      icon: LayoutDashboard,
+    },
+    {
+      name: "My Products",
+      path: "/seller/products",
+      icon: Package,
+    },
+    {
+      name: "Categories",
+      path: "/seller/categories",
+      icon: Shapes,
+    },
+    {
+      name: "Coupon Code",
+      path: "/seller/coupons",
+      icon: TicketPercent,
+    },
+    {
+      name: "Inbox",
+      path: "/seller/inbox",
+      icon: MessageSquare,
+    },
+    {
+      name: "Order Management",
+      path: "/seller/orders",
+      icon: ShoppingBag,
+    },
+    {
+      name: "Inventory Management",
+      path: "/seller/inventory",
+      icon: Boxes,
+    },
+    {
+      name: "Sales & Analytics",
+      path: "/seller/analytics",
+      icon: ChartNoAxesCombined,
+    },
+    {
+      name: "Payments & Payouts",
+      path: "/seller/payments",
+      icon: Wallet,
+    },
+    {
+      name: "Account Settings",
+      path: "/seller/settings",
+      icon: Settings,
+    },
+    {
+      name: "Reviews",
+      path: "/seller/reviews",
+      icon: Star,
+    },
+  ];
+
+  return (
+    <>
+      {/* MOBILE OVERLAY */}
+      {isOpen && (
+        <div
+          className="seller-sidebar-overlay"
+          onClick={closeSidebar}
+        />
+      )}
+
+      <aside
+        className={`seller-sidebar ${
+          isOpen ? "sidebar-open" : ""
+        }`}
+      >
+        {/* HEADER */}
+
+        <div className="seller-sidebar-header">
+          <div className="seller-brand">
+            <div className="seller-brand-icon">JP</div>
+
+            <div className="seller-brand-text">
+              <h2>JP SMART</h2>
+              <span>TECH LABS</span>
+            </div>
+          </div>
+
+          <button
+            className="seller-close-btn"
+            onClick={closeSidebar}
+            aria-label="Close sidebar"
+          >
+            <X size={21} />
+          </button>
+        </div>
+
+        <div className="seller-panel-label">
+          SELLER PANEL
+        </div>
+
+        {/* NAVIGATION */}
+
+        <nav className="seller-navigation">
+
+          {/* MAIN MENU */}
+
+          {menuItems.map((item) => {
+            const Icon = item.icon;
+
+            return (
+              <NavLink
+                key={item.path}
+                to={item.path}
+                onClick={closeSidebar}
+                className={({ isActive }) =>
+                  `seller-nav-link ${
+                    isActive ? "active" : ""
+                  }`
+                }
+              >
+                <Icon size={19} strokeWidth={1.8} />
+                <span>{item.name}</span>
+              </NavLink>
+            );
+          })}
+
+          {/* CUSTOM STUDIO MANAGEMENT */}
+
+          <NavLink
+            to="/seller/custom-studio"
+            onClick={closeSidebar}
+            className={({ isActive }) =>
+              `seller-nav-link ${
+                isActive ? "active" : ""
+              }`
+            }
+          >
+            <Printer size={19} strokeWidth={1.8} />
+            <span>Custom Studio Management</span>
+          </NavLink>
+
+          {/* STORE MANAGEMENT - SINGLE MENU ITEM */}
+
+          <NavLink
+            to="/seller/store-management"
+            onClick={closeSidebar}
+            className={({ isActive }) =>
+              `seller-nav-link ${
+                isActive ? "active" : ""
+              }`
+            }
+          >
+            <Store size={19} strokeWidth={1.8} />
+            <span>Store Management</span>
+          </NavLink>
+
+        </nav>
+
+        {/* FOOTER */}
+
+        <div className="seller-sidebar-footer">
+          <div className="seller-profile-mini">
+            <div className="seller-avatar">S</div>
+
+            <div className="seller-profile-info">
+              <strong>Seller Account</strong>
+              <span>JP Store Manager</span>
+            </div>
+          </div>
+
+          <NavLink
+            to="/login"
+            className="seller-logout"
+          >
+            <LogOut size={18} />
+            <span>Logout</span>
+          </NavLink>
+        </div>
+
+      </aside>
+    </>
+  );
+};
+
+export default SellerSidebar;

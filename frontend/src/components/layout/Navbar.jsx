@@ -79,18 +79,18 @@ function Navbar() {
     <header className="navbar">
       <div className="navbar-container">
 
-        {/* BRAND */}
+        {/* BRAND - FULL LOGO IMAGE */}
         <Link
           to="/"
           className="navbar-brand"
           onClick={closeMenus}
           aria-label="JP Smart Tech Labs Home"
         >
-          <div className="brand-logo">JP</div>
-
-          <div className="brand-text">
-            <h2>JP SMART TECH</h2>
-            <span>LABS</span>
+          <div className="brand-logo">
+            <img
+              src="/images/jp-logo.png"
+              alt="JP Smart Tech Labs - Innovate Build Automate"
+            />
           </div>
         </Link>
 
