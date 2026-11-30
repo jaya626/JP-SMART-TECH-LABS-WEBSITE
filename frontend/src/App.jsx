@@ -7,6 +7,7 @@ import SellerLayout from "./components/seller/SellerLayout";
 
 // Customer Pages
 import HomePage from "./pages/HomePage";
+import AboutPage from "./pages/AboutPage";
 import ProductsPage from "./pages/ProductsPage";
 import ServicesPage from "./pages/ServicesPage";
 import ServiceDetailPage from "./pages/ServiceDetailPage";
@@ -15,15 +16,20 @@ import ProductDetailsPage from "./pages/ProductDetailsPage";
 import CartPage from "./pages/CartPage";
 import WishlistPage from "./pages/WishlistPage";
 import CheckoutPage from "./pages/CheckoutPage";
+import Login from "./pages/Login";
+import MaterialsPage from "./pages/MaterialsPage";
+import TermsConditionsPage from "./pages/TermsConditionsPage";
+
+// Customer Account
+import CustomerAccountPage from "./pages/customer/CustomerAccountPage";
+
+// Payment Pages
 import PaymentSuccessPage from "./pages/PaymentSuccessPage";
 import PaymentFailedPage from "./pages/PaymentFailedPage";
 import PaymentProcessingPage from "./pages/PaymentProcessingPage";
-import Login from "./pages/Login";
-import Footer from "./components/layout/Footer";
 
 // Seller Pages
 import SellerDashboard from "./pages/seller/SellerDashboard";
-import SellerModulePlaceholder from "./pages/seller/SellerModulePlaceholder";
 import SellerProducts from "./pages/seller/SellerProducts";
 import SellerCategories from "./pages/seller/SellerCategories";
 import SellerCoupons from "./pages/seller/SellerCoupons";
@@ -44,11 +50,15 @@ function App() {
 
       <Route path="/" element={<HomePage />} />
 
+      <Route path="/about" element={<AboutPage />} />
+
       <Route path="/shop" element={<ProductsPage />} />
 
+      <Route path="/materials" element={<MaterialsPage />} />
+
       <Route
-        path="/product/:productId"
-        element={<ProductDetailsPage />}
+        path="/terms-and-conditions"
+        element={<TermsConditionsPage />}
       />
 
       <Route path="/cart" element={<CartPage />} />
@@ -56,6 +66,13 @@ function App() {
       <Route path="/wishlist" element={<WishlistPage />} />
 
       <Route path="/checkout" element={<CheckoutPage />} />
+
+      {/* CUSTOMER ACCOUNT */}
+
+      <Route
+        path="/customer-account"
+        element={<CustomerAccountPage />}
+      />
 
       {/* PAYMENT ROUTES */}
 
@@ -115,10 +132,14 @@ function App() {
         <Route path="payments" element={<SellerPayments />} />
         <Route path="settings" element={<SellerSettings />} />
         <Route path="reviews" element={<SellerReviews />} />
-        <Route path="store-management" element={<SellerStoreManagement />} />
-        <Route path="custom-studio" element={<SellerCustomStudio />} />
-
-        
+        <Route
+          path="store-management"
+          element={<SellerStoreManagement />}
+        />
+        <Route
+          path="custom-studio"
+          element={<SellerCustomStudio />}
+        />
       </Route>
     </Routes>
   );

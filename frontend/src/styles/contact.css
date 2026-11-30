@@ -375,3 +375,16 @@
   text-decoration: underline;
 }
 
+
+/* Move contact form card below the navbar */
+@media (min-width: 951px) {
+  .contact-form-card {
+    margin-top: 40px;
+  }
+}
+
+@media (max-width: 950px) {
+  .contact-form-card {
+    margin-top: 0;
+  }
+}
