@@ -43,6 +43,10 @@ import SellerReviews from "./pages/seller/SellerReviews";
 import SellerStoreManagement from "./pages/seller/SellerStoreManagement";
 import SellerCustomStudio from "./pages/seller/SellerCustomStudio";
 
+//create account
+import CreateAccountPage from "./pages/CreateAccountPage";
+
+
 function App() {
   return (
     <Routes>
@@ -143,8 +147,12 @@ function App() {
           element={<SellerCustomStudio />}
         />
       </Route>
+
+      <Route path="/register" element={<CreateAccountPage />} />
+      
     </Routes>
   );
 }
 
 export default App;
+

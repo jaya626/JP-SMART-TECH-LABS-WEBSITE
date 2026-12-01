@@ -1,0 +1,628 @@
+﻿.create-account-page {
+  min-height: 85vh;
+  padding: 55px 5%;
+  background: linear-gradient(135deg, #fff8f8, #f8effb);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.account-shell {
+  width: 100%;
+  max-width: 1120px;
+  min-height: 680px;
+  display: grid;
+  grid-template-columns: 0.9fr 1.1fr;
+  background: #fff;
+  border-radius: 26px;
+  overflow: hidden;
+  box-shadow: 0 22px 70px rgba(84, 33, 119, 0.12);
+  border: 1px solid rgba(84, 33, 119, 0.08);
+}
+
+/* Left showcase panel */
+
+.account-showcase {
+  position: relative;
+  overflow: hidden;
+  padding: 55px 45px 30px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: #fff;
+  background: linear-gradient(145deg, #542177 0%, #381052 100%);
+}
+
+.showcase-content {
+  position: relative;
+  z-index: 2;
+}
+
+.showcase-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 15px;
+  border: 1px solid rgba(255,255,255,.25);
+  background: rgba(255,255,255,.10);
+  border-radius: 30px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.4px;
+}
+
+.showcase-content h1 {
+  margin: 65px 0 20px;
+  max-width: 390px;
+  font-size: clamp(38px, 4vw, 54px);
+  line-height: 1.12;
+  font-weight: 800;
+  letter-spacing: -1.8px;
+}
+
+.showcase-content h1 span {
+  display: block;
+  color: #ffa239;
+}
+
+.showcase-content > p {
+  max-width: 360px;
+  color: rgba(255,255,255,.78);
+  font-size: 15px;
+  line-height: 1.8;
+}
+
+.showcase-benefits {
+  display: grid;
+  gap: 18px;
+  margin-top: 45px;
+}
+
+.showcase-benefits div {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  font-size: 13px;
+  color: rgba(255,255,255,.9);
+}
+
+.showcase-benefits svg {
+  color: #ffa239;
+  flex-shrink: 0;
+}
+
+.showcase-footer {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 22px;
+  border-top: 1px solid rgba(255,255,255,.2);
+  color: rgba(255,255,255,.65);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.1px;
+}
+
+.showcase-decoration {
+  position: absolute;
+  border: 1px solid rgba(255,255,255,.10);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.decoration-one {
+  width: 310px;
+  height: 310px;
+  right: -140px;
+  top: 220px;
+  box-shadow: 0 0 0 35px rgba(255,255,255,.025),
+              0 0 0 70px rgba(255,255,255,.02);
+}
+
+.decoration-two {
+  width: 170px;
+  height: 170px;
+  left: -100px;
+  bottom: 80px;
+  background: rgba(255,162,57,.07);
+}
+
+/* Form panel */
+
+.account-form-panel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 55px;
+  background: #fff;
+}
+
+.account-form-container {
+  width: 100%;
+  max-width: 430px;
+}
+
+.account-eyebrow {
+  color: #ffa239;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+.account-heading h2 {
+  margin: 10px 0 8px;
+  color: #542177;
+  font-size: 31px;
+  font-weight: 800;
+  letter-spacing: -1px;
+}
+
+.account-heading p {
+  margin: 0 0 27px;
+  color: #85808a;
+  font-size: 13px;
+}
+
+.account-form {
+  display: grid;
+  gap: 15px;
+}
+
+.account-field {
+  display: grid;
+  gap: 7px;
+}
+
+.account-field label {
+  color: #39313f;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.account-input-wrap {
+  height: 49px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 0 14px;
+  border: 1px solid #e9e3ed;
+  border-radius: 11px;
+  background: #fdfbfe;
+  color: #987ca9;
+  transition: .2s ease;
+}
+
+.account-input-wrap:focus-within {
+  border-color: #542177;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(84,33,119,.08);
+}
+
+.account-input-wrap input {
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #33283a;
+  font-size: 13px;
+}
+
+.account-input-wrap input::placeholder {
+  color: #b5adb9;
+}
+
+.password-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: #987ca9;
+  cursor: pointer;
+  padding: 4px;
+}
+
+.account-terms {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin: 3px 0;
+  color: #77717c;
+  font-size: 11px;
+  line-height: 1.6;
+  cursor: pointer;
+}
+
+.account-terms input {
+  margin-top: 3px;
+  accent-color: #542177;
+}
+
+.account-terms a,
+.account-login a {
+  color: #542177;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.account-terms a:hover,
+.account-login a:hover {
+  color: #ffa239;
+}
+
+.create-account-button {
+  width: 100%;
+  height: 51px;
+  margin-top: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 0;
+  border-radius: 11px;
+  background: linear-gradient(100deg, #542177, #71349a);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: .25s ease;
+}
+
+.create-account-button:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 9px 22px rgba(84,33,119,.2);
+}
+
+.create-account-button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.account-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 25px 0 14px;
+  color: #aaa1ae;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+}
+
+.account-divider::before,
+.account-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: #eee8f0;
+}
+
+.account-login {
+  margin: 0;
+  text-align: center;
+  color: #89818d;
+  font-size: 12px;
+}
+
+/* Responsive */
+
+@media (max-width: 850px) {
+  .create-account-page {
+    padding: 35px 4%;
+  }
+
+  .account-shell {
+    max-width: 600px;
+    grid-template-columns: 1fr;
+  }
+
+  .account-showcase {
+    min-height: 280px;
+    padding: 35px;
+  }
+
+  .showcase-content h1 {
+    margin: 30px 0 12px;
+    font-size: 38px;
+  }
+
+  .showcase-content > p {
+    max-width: 450px;
+  }
+
+  .showcase-benefits {
+    display: none;
+  }
+
+  .account-form-panel {
+    padding: 40px 30px;
+  }
+}
+
+@media (max-width: 480px) {
+  .create-account-page {
+    padding: 20px 12px;
+  }
+
+  .account-shell {
+    border-radius: 18px;
+  }
+
+  .account-showcase {
+    min-height: 245px;
+    padding: 27px 23px;
+  }
+
+  .showcase-content h1 {
+    font-size: 34px;
+  }
+
+  .account-form-panel {
+    padding: 32px 21px;
+  }
+
+  .account-heading h2 {
+    font-size: 27px;
+  }
+
+  .showcase-footer {
+    font-size: 8px;
+  }
+}
+
+.google-register-button {
+  width: 100%;
+  height: 49px;
+  margin: 5px 0 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  border: 1px solid #e5dfe9;
+  border-radius: 11px;
+  background: #fff;
+  color: #39313f;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all .25s ease;
+}
+
+.google-register-button svg {
+  width: 19px;
+  height: 19px;
+}
+
+.google-register-button:hover {
+  background: #fdfaff;
+  border-color: #542177;
+  box-shadow: 0 5px 16px rgba(84,33,119,.08);
+  transform: translateY(-1px);
+}
+
+.google-register-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 17px 0 3px;
+  color: #aaa1ae;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+}
+
+.google-register-divider::before,
+.google-register-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: #eee8f0;
+}
+
+.showcase-content h1 {
+  color: #ffffff;
+}
+
+.showcase-content h1 span {
+  color: #ffa239;
+}
+
+.password-requirements {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 7px;
+  padding-left: 3px;
+  color: #89818d;
+  font-size: 10px;
+}
+
+.password-requirements p {
+  margin: 0 0 2px;
+  color: #542177;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.password-requirements span {
+  line-height: 1.5;
+}
+
+/* Live Password Validation */
+
+.password-requirements {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 9px;
+  padding-left: 3px;
+  color: #99919e;
+  font-size: 11px;
+}
+
+.password-requirements p {
+  margin: 0 0 2px;
+  color: #542177;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.password-requirements > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.5;
+  transition: color .2s ease;
+}
+
+.requirement-icon {
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 50%;
+  color: #aaa1ae;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.password-requirements > span.requirement-met {
+  color: #16a34a;
+}
+
+.password-requirements > span.requirement-met .requirement-icon {
+  color: #16a34a;
+  background: #dcfce7;
+  font-size: 11px;
+}
+
+/* Move registration card below navbar */
+
+.create-account-page {
+  padding-top: 90px;
+  padding-bottom: 55px;
+}
+
+.account-shell {
+  margin-top: 0;
+}
+
+@media (max-width: 850px) {
+  .create-account-page {
+    padding-top: 45px;
+  }
+}
+
+/* Further lower the registration card */
+
+.create-account-page {
+  padding-top: 150px !important;
+  padding-bottom: 55px !important;
+}
+
+@media (max-width: 850px) {
+  .create-account-page {
+    padding-top: 65px !important;
+  }
+}
+
+/* Compact registration card */
+
+.create-account-page {
+  padding-top: 85px !important;
+  padding-bottom: 45px !important;
+}
+
+.account-shell {
+  max-width: 1000px;
+  min-height: 620px;
+  border-radius: 22px;
+}
+
+.account-showcase {
+  padding: 45px 38px 25px;
+}
+
+.account-form-panel {
+  padding: 38px 42px;
+}
+
+.account-form-container {
+  max-width: 400px;
+}
+
+@media (max-width: 850px) {
+  .create-account-page {
+    padding-top: 35px !important;
+  }
+
+  .account-shell {
+    min-height: auto;
+  }
+}
+
+/* Restore original registration card width */
+
+.account-shell {
+  max-width: 1120px !important;
+  width: 100%;
+}
+
+.account-form-container {
+  max-width: 430px;
+}
+
+.account-showcase {
+  padding-left: 45px;
+  padding-right: 45px;
+}
+
+.account-form-panel {
+  padding-left: 55px;
+  padding-right: 55px;
+}
+
+/* Improve registration form spacing */
+
+.account-form {
+  gap: 23px;
+}
+
+.account-field {
+  gap: 10px;
+}
+
+.account-input-wrap {
+  height: 52px;
+}
+
+.google-register-divider {
+  margin-top: 23px;
+  margin-bottom: 10px;
+}
+
+.google-register-button {
+  margin-bottom: 5px;
+}
+
+.password-requirements {
+  margin-top: 11px;
+  gap: 8px;
+}
+
+.account-terms {
+  margin-top: 5px;
+}
+
+@media (max-width: 480px) {
+  .account-form {
+    gap: 18px;
+  }
+}
