@@ -54,6 +54,8 @@ function App() {
 
       <Route path="/shop" element={<ProductsPage />} />
 
+      <Route path="/product/:productId" element={<ProductDetailsPage />}/>
+
       <Route path="/materials" element={<MaterialsPage />} />
 
       <Route
