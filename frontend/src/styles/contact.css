@@ -1,4 +1,4 @@
-﻿/* ==========================================
+/* ==========================================
    JP SMART TECH LABS - CONTACT PAGE
    Two-column contact layout
 ========================================== */
@@ -30,6 +30,10 @@
 /* LEFT CONTENT */
 
 .contact-eyebrow {
+  display: inline-block;
+  position: relative;
+  top: 15px;
+
   color: var(--jp-orange-hover);
   font-size: 10px;
   font-weight: 900;
@@ -387,4 +391,163 @@
   .contact-form-card {
     margin-top: 0;
   }
+}
+
+
+
+
+/* CONTACT FORM - COMPACT DESKTOP CARD */
+
+@media (min-width: 951px) and (min-height: 650px) {
+
+  .contact-form-card {
+    padding: 18px 24px !important;
+    margin-top: 0 !important;
+  }
+
+  .contact-form-heading {
+    margin-bottom: 12px !important;
+  }
+
+  .contact-form-heading h2 {
+    font-size: 23px;
+    margin-bottom: 4px;
+  }
+
+  .contact-form-heading p {
+    font-size: 11px;
+  }
+
+  .contact-input-grid {
+    gap: 12px;
+  }
+
+  .contact-field {
+    gap: 5px;
+    margin-bottom: 8px !important;
+  }
+
+  .contact-field label {
+    font-size: 10px;
+  }
+
+  .contact-field input,
+  .contact-field select {
+    height: 38px;
+    min-height: 38px;
+    padding: 8px 12px !important;
+    box-sizing: border-box;
+  }
+
+  .contact-field textarea {
+    height: 75px;
+    min-height: 75px;
+    padding: 9px 12px !important;
+    box-sizing: border-box;
+  }
+
+  .contact-submit-button {
+    min-height: 40px;
+    padding: 10px 14px !important;
+  }
+
+  .contact-form-notice {
+    margin-top: 7px;
+    padding: 8px;
+  }
+
+  .contact-form-disclaimer {
+    margin-top: 6px;
+  }
+}
+
+/* MESSAGE TEXTAREA SPACING FIX */
+
+@media (min-width: 951px) {
+  .contact-form-card textarea {
+    height: 65px !important;
+    min-height: 65px !important;
+    max-height: 65px !important;
+    padding: 9px 12px !important;
+    margin-bottom: 0 !important;
+    resize: none;
+  }
+
+  .contact-form-card textarea + * {
+    margin-top: 5px;
+  }
+}
+
+/* CONTACT DETAILS SPACING FIX */
+
+.contact-detail-list {
+  gap: 8px !important;
+  row-gap: 8px !important;
+}
+
+.contact-detail-item {
+  margin-bottom: 0 !important;
+  gap: 10px !important;
+}
+
+.contact-whatsapp-note {
+  margin-top: 10px !important;
+  padding: 12px 15px !important;
+}
+
+/* CONTACT FOOTER GAP FIX */
+
+.contact-main-section {
+  padding-bottom: 15px !important;
+  margin-bottom: 0 !important;
+  min-height: auto !important;
+  height: auto !important;
+}
+
+.contact-main-grid {
+  margin-bottom: 0 !important;
+}
+
+
+
+/* CONTACT FORM - WHITE CARD WITH ORANGE TYPOGRAPHY */
+
+.contact-form-card {
+  background: #FFFFFF !important;
+  border: 1px solid #E8DCEB !important;
+  box-shadow: 0 12px 35px rgba(84, 33, 119, 0.07) !important;
+}
+
+/* Form heading */
+.contact-form-card h2 {
+  color: #EB8B22 !important;
+}
+
+/* Form description */
+.contact-form-card p {
+  color: #706779;
+}
+
+/* Field labels */
+.contact-form-card label {
+  color: #C7771E !important;
+}
+
+/* Input text */
+.contact-form-card input,
+.contact-form-card select,
+.contact-form-card textarea {
+  color: #30283A !important;
+}
+
+/* Placeholder */
+.contact-form-card input::placeholder,
+.contact-form-card textarea::placeholder {
+  color: #A69AA9 !important;
+}
+
+/* RESTORE CONTACT FORM HEADING COLOR */
+
+.contact-form-card h2 {
+  color: #542177 !important;
 }

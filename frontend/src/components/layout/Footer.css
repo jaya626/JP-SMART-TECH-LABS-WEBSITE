@@ -386,3 +386,58 @@
     transition: none !important;
   }
 }
+
+/* =========================================
+   FOOTER FULL BRAND LOGO
+========================================= */
+
+.footer-brand-logo {
+  display: block;
+  width: 210px;
+  height: 65px;
+  object-fit: contain;
+  object-position: left center;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+@media (max-width: 768px) {
+  .footer-brand-logo {
+    width: 185px;
+    height: 58px;
+  }
+}
+
+
+/* FOOTER BOTTOM LEGAL LINKS */
+
+.footer-bottom-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 22px;
+}
+
+.footer-terms-link {
+  color: #FFFFFF;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: color 0.3s ease;
+}
+
+.footer-terms-link:hover {
+  color: #FFA239;
+}
+
+@media (max-width: 768px) {
+  .footer-bottom-actions {
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+}
+

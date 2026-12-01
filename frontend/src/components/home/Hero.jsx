@@ -86,9 +86,6 @@ function Hero() {
       <div className="hero-container">
         <div className="hero-content" key={currentSlide}>
 
-          <span className="hero-tag">
-            WELCOME TO JP SMART TECH LABS
-          </span>
 
           <h1 className="hero-title">
             {activeSlide.title}

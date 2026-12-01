@@ -8,9 +8,10 @@
 .hero {
   position: relative;
   width: 100%;
-  min-height: 680px;
-  height: 90vh;
-  max-height: 850px;
+  height: 100vh;
+  height: 100svh;
+  min-height: 0;
+  max-height: none;
 
   display: flex;
   align-items: center;
@@ -88,7 +89,7 @@
   max-width: 1380px;
 
   margin: 0 auto;
-  padding: 100px 50px 90px;
+  padding: 95px 50px 55px;
 
   display: flex;
   align-items: center;
@@ -144,19 +145,22 @@
 
 .hero-title {
   margin: 0;
-
   font-size: clamp(42px, 5.5vw, 72px);
   font-weight: 900;
   line-height: 1.12;
   letter-spacing: -2px;
 
   background: linear-gradient(
-    110deg,
+    100deg,
     #542177 0%,
-    #542177 45%,
-    #8A429C 65%,
-    #FFA239 88%,
-    #EB8B22 100%
+    #70268F 12%,
+    #96358E 25%,
+    #C13D72 38%,
+    #E65B43 50%,
+    #FF7825 63%,
+    #FFA126 76%,
+    #FF8A00 90%,
+    #FF6500 100%
   );
 
   -webkit-background-clip: text;
@@ -307,12 +311,25 @@
 
 @media (max-width: 1024px) {
   .hero {
-    min-height: 620px;
-    height: 80vh;
-  }
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  height: 100svh;
+  min-height: 0;
+  max-height: none;
+
+  display: flex;
+  align-items: center;
+
+  overflow: hidden;
+  isolation: isolate;
+
+  margin-top: 0;
+  background: #FFE6E6;
+}
 
   .hero-container {
-    padding: 100px 40px 90px;
+    padding: 95px 40px 55px;
   }
 
   .hero-content {
@@ -334,10 +351,22 @@
 
 @media (max-width: 768px) {
   .hero {
-    min-height: 620px;
-    height: 85vh;
-    max-height: 780px;
-  }
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  height: 100svh;
+  min-height: 0;
+  max-height: none;
+
+  display: flex;
+  align-items: center;
+
+  overflow: hidden;
+  isolation: isolate;
+
+  margin-top: 0;
+  background: #FFE6E6;
+}
 
   .hero-slide {
     background-position: center;
@@ -352,7 +381,7 @@
   }
 
   .hero-container {
-    padding: 110px 28px 90px;
+    padding: 100px 28px 65px;
   }
 
   .hero-content {
@@ -400,12 +429,25 @@
 
 @media (max-width: 480px) {
   .hero {
-    min-height: 590px;
-    height: 82vh;
-  }
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  height: 100svh;
+  min-height: 0;
+  max-height: none;
+
+  display: flex;
+  align-items: center;
+
+  overflow: hidden;
+  isolation: isolate;
+
+  margin-top: 0;
+  background: #FFE6E6;
+}
 
   .hero-container {
-    padding: 105px 22px 85px;
+    padding: 90px 22px 60px;
   }
 
   .hero-title {

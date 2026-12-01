@@ -38,12 +38,7 @@ function Footer() {
           {/* BRAND INFORMATION */}
           <div className="footer-brand">
             <Link to="/" className="footer-brand-link">
-              <span className="footer-brand-logo">JP</span>
-
-              <span className="footer-brand-name">
-                <strong>JP SMART TECH LABS</strong>
-                <small>INNOVATE. BUILD. AUTOMATE.</small>
-              </span>
+              <img className="footer-brand-logo" src="/images/g.png" alt="JP Smart Tech Labs" />
             </Link>
 
             <p className="footer-description">
@@ -54,7 +49,7 @@ function Footer() {
 
             <Link to="/contact" className="footer-contact-btn">
               Let's Work Together
-              <span aria-hidden="true">↗</span>
+              <span aria-hidden="true"></span>
             </Link>
           </div>
 
@@ -102,7 +97,7 @@ function Footer() {
         {/* BOTTOM FOOTER */}
         <div className="footer-bottom">
           <p>
-            © {currentYear} JP Smart Tech Labs. All rights reserved.
+            {currentYear} JP Smart Tech Labs. All rights reserved.
           </p>
 
           <p className="footer-tagline">
@@ -110,7 +105,7 @@ function Footer() {
           </p>
 
           <Link to="/" className="footer-back-to-top">
-            Back to Home ↑
+            Back to Home 
           </Link>
         </div>
 
@@ -120,3 +115,4 @@ function Footer() {
 }
 
 export default Footer;
+
