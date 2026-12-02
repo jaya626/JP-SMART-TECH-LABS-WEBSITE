@@ -1,4 +1,4 @@
-
+﻿
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -74,6 +74,8 @@ export default function ProductsPage() {
   const cart = useCartStore(
     (state) => state.items
   );
+
+  const updateQuantity = useCartStore((state) => state.updateQuantity);
 
   /* ---------------------------------------
      WISHLIST
@@ -407,38 +409,13 @@ export default function ProductsPage() {
                           ₹{product.price.toLocaleString("en-IN")}
                         </span>
 
-                        {cartItem && (
-                          <span className="cart-quantity">
-                            Qty: {cartItem.quantity}
-                          </span>
-                        )}
+                        {cartItem && (<div className="cart-quantity-control"><button type="button" onClick={() => updateQuantity(product.id, cartItem.quantity - 1, product.stock)} aria-label="Decrease quantity">−</button><span>{cartItem.quantity}</span><button type="button" onClick={() => updateQuantity(product.id, cartItem.quantity + 1, product.stock)} disabled={cartItem.quantity >= product.stock} aria-label="Increase quantity">+</button></div>)}
 
                       </div>
 
                       {/* ADD TO CART */}
 
-                      <button
-                        type="button"
-                        className={`add-cart-btn ${
-                          cartItem ? "added" : ""
-                        }`}
-                        disabled={product.stock <= 0}
-                        onClick={() =>
-                          handleAddToCart(product)
-                        }
-                      >
-
-                        <CartIcon />
-
-                        <span>
-                          {product.stock <= 0
-                            ? "Out of Stock"
-                            : cartItem
-                              ? "Add Another"
-                              : "Add to Cart"}
-                        </span>
-
-                      </button>
+                      {product.stock <= 0 ? (<button type="button" className="add-cart-btn" disabled><CartIcon /><span>Out of Stock</span></button>) : cartItem ? (<Link to="/cart" className="add-cart-btn added"><CartIcon /><span>Go to Cart</span></Link>) : (<button type="button" className="add-cart-btn" onClick={() => handleAddToCart(product)}><CartIcon /><span>Add to Cart</span></button>)}
 
                     </div>
 
@@ -498,7 +475,7 @@ export default function ProductsPage() {
                 }
                 aria-label="Previous page"
               >
-                ‹
+                â€¹
               </button>
 
               {/* PAGE NUMBERS */}
@@ -535,7 +512,7 @@ export default function ProductsPage() {
                 }
                 aria-label="Next page"
               >
-                ›
+                â€º
               </button>
 
             </nav>
@@ -550,3 +527,6 @@ export default function ProductsPage() {
     </>
   );
 }
+
+
+

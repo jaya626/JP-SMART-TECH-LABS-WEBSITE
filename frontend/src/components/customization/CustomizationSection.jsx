@@ -1,4 +1,4 @@
-
+﻿
 import { useState } from "react";
 
 import STLUploader from "./STLUploader";
@@ -68,7 +68,6 @@ function CustomizationSection() {
             {/* UPLOAD */}
             <section className="customization-upload-panel">
               <div className="customization-panel-heading">
-                <span className="customization-step">01</span>
                 <div>
                   <h3>Upload Your Model</h3>
                   <p>Upload your STL design file.</p>
@@ -97,7 +96,6 @@ function CustomizationSection() {
           {/* RIGHT SIDE - SIMULATION */}
           <section className="customization-viewer-panel">
             <div className="customization-simulation-heading">
-              <span className="customization-step">02</span>
               <div>
                 <h3>3D Simulation</h3>
                 <p>Preview and inspect your model.</p>
@@ -144,7 +142,7 @@ function CustomizationSection() {
                 onClick={() => setShowPrice(false)}
                 aria-label="Close price summary"
               >
-                ×
+                Ã—
               </button>
             </div>
 
@@ -180,3 +178,4 @@ function CustomizationSection() {
 }
 
 export default CustomizationSection;
+

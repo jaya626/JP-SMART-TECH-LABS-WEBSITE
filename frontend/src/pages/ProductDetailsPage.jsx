@@ -1,4 +1,4 @@
-
+﻿
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import Navbar from "../components/layout/Navbar";
@@ -128,7 +128,7 @@ export default function ProductDetailsPage() {
     const quantityToBuy = cartQuantity > 0 ? cartQuantity : 1;
 
     alert(
-      `Buy Now selected for ${quantityToBuy} × ${product.name}. Checkout integration will be connected next.`
+      `Buy Now selected for ${quantityToBuy} Ã— ${product.name}. Checkout integration will be connected next.`
     );
   };
 
@@ -171,7 +171,7 @@ export default function ProductDetailsPage() {
             <h3>Warranty Information</h3>
 
             <div className="warranty-highlight">
-              <span className="warranty-icon">✓</span>
+              <span className="warranty-icon">âœ“</span>
               <div>
                 <strong>
                   {product.warranty?.duration || "Not specified"}
@@ -203,14 +203,14 @@ export default function ProductDetailsPage() {
                 <article className="review-item" key={index}>
                   <div className="review-heading">
                     <strong>{review.name}</strong>
-                    <span>{"★".repeat(review.rating)}</span>
+                    <span>{"â˜…".repeat(review.rating)}</span>
                   </div>
                   <p>{review.comment}</p>
                 </article>
               ))
             ) : (
               <div className="no-reviews">
-                <span>☆</span>
+                <span>â˜†</span>
                 <h4>No Reviews Yet</h4>
                 <p>
                   Be the first to share your experience with this product.
@@ -329,7 +329,7 @@ export default function ProductDetailsPage() {
                       onClick={decreaseQuantity}
                       aria-label="Decrease quantity"
                     >
-                      −
+                      âˆ’
                     </button>
 
                     <span>{cartQuantity}</span>
@@ -386,7 +386,7 @@ export default function ProductDetailsPage() {
 
           {/* Continue Shopping */}
           <div className="back-to-shop">
-            <Link to="/shop">← Continue Shopping</Link>
+            <Link to="/shop">â† Continue Shopping</Link>
           </div>
 
         </div>
@@ -396,3 +396,4 @@ export default function ProductDetailsPage() {
     </>
   );
 }
+

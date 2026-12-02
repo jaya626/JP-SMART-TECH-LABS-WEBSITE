@@ -1,4 +1,4 @@
-
+﻿
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -6,6 +6,7 @@ import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 
 import { products, categories } from "../utils/products";
+import useCartStore from "../store/cartStore";
 
 import "../styles/products.css";
 import "../styles/wishlist.css";
@@ -50,6 +51,14 @@ function SearchIcon() {
 
 export default function WishlistPage() {
 
+  const cartItems = useCartStore((state) => state.items);
+  const addToCart = useCartStore((state) => state.addToCart);
+  const updateQuantity = useCartStore((state) => state.updateQuantity);
+
+  const getCartItem = (productId) =>
+    cartItems.find((item) => item.id === productId);
+
+
   // Temporary frontend demo:
   // First four products appear as saved products.
   const [wishlistIds, setWishlistIds] = useState(
@@ -60,8 +69,6 @@ export default function WishlistPage() {
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("default");
 
-  const [addedProducts, setAddedProducts] = useState([]);
-
   /* ---------------------------------------
      REMOVE FROM WISHLIST
   --------------------------------------- */
@@ -70,24 +77,15 @@ export default function WishlistPage() {
     setWishlistIds((previous) =>
       previous.filter((id) => id !== productId)
     );
-
-    setAddedProducts((previous) =>
-      previous.filter((id) => id !== productId)
-    );
   };
 
   /* ---------------------------------------
-     ADD TO CART - VISUAL DEMO ONLY
-  --------------------------------------- */
+   ADD TO CART - SHARED CART STORE
+--------------------------------------- */
 
   const handleAddToCart = (product) => {
     if (product.stock <= 0) return;
-
-    setAddedProducts((previous) =>
-      previous.includes(product.id)
-        ? previous
-        : [...previous, product.id]
-    );
+    addToCart(product);
   };
 
   /* ---------------------------------------
@@ -166,7 +164,7 @@ export default function WishlistPage() {
 
               <p>
                 Your favourite products in one place
-                {" · "}
+                {" Â· "}
                 {wishlistIds.length} Saved Items
               </p>
 
@@ -291,7 +289,7 @@ export default function WishlistPage() {
 
               {filteredProducts.map((product) => {
 
-                const isAdded = addedProducts.includes(product.id);
+                const cartItem = getCartItem(product.id);
 
                 return (
 
@@ -372,34 +370,69 @@ export default function WishlistPage() {
 
                       <div className="product-card-bottom">
 
-                        <span className="product-price">
-                          ₹{product.price.toLocaleString("en-IN")}
-                        </span>
+  <span className="product-price">
+    ₹{product.price.toLocaleString("en-IN")}
+  </span>
 
-                      </div>
+  {cartItem && (
+    <div className="cart-quantity-control">
+      <button
+        type="button"
+        onClick={() =>
+          updateQuantity(
+            product.id,
+            cartItem.quantity - 1,
+            product.stock
+          )
+        }
+        aria-label="Decrease quantity"
+      >
+        −
+      </button>
+
+      <span>{cartItem.quantity}</span>
+
+      <button
+        type="button"
+        onClick={() =>
+          updateQuantity(
+            product.id,
+            cartItem.quantity + 1,
+            product.stock
+          )
+        }
+        disabled={cartItem.quantity >= product.stock}
+        aria-label="Increase quantity"
+      >
+        +
+      </button>
+    </div>
+  )}
+
+</div>
 
                       {/* ADD TO CART */}
 
-                      <button
-                        type="button"
-                        className={`add-cart-btn ${
-                          isAdded ? "added" : ""
-                        }`}
-                        disabled={product.stock <= 0 || isAdded}
-                        onClick={() => handleAddToCart(product)}
-                      >
-
-                        <CartIcon />
-
-                        <span>
-                          {product.stock <= 0
-                            ? "Out of Stock"
-                            : isAdded
-                              ? "Added to Cart"
-                              : "Add to Cart"}
-                        </span>
-
-                      </button>
+{product.stock <= 0 ? (
+  <button type="button" className="add-cart-btn" disabled>
+    <CartIcon />
+    <span>Out of Stock</span>
+  </button>
+) : cartItem ? (
+  <Link to="/cart" className="add-cart-btn added">
+    <CartIcon />
+    <span>Go to Cart</span>
+  </Link>
+) : (
+  <button
+    type="button"
+    className="add-cart-btn"
+    onClick={() => handleAddToCart(product)}
+  >
+    <CartIcon />
+    <span>Add to Cart</span>
+  </button>
+)}
 
                     </div>
 
@@ -438,7 +471,7 @@ export default function WishlistPage() {
                   to="/shop"
                   className="wishlist-shop-link"
                 >
-                  Explore Products →
+                  Explore Products â†’
                 </Link>
               ) : (
                 <button
@@ -461,3 +494,5 @@ export default function WishlistPage() {
     </>
   );
 }
+
+

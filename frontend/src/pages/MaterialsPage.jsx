@@ -213,17 +213,18 @@ function MaterialsPage() {
                     key={material.code}
                   >
                     <div className="materials-card-top">
-                      <span className="materials-number">
-                        {material.number}
-                      </span>
+                      <div className="materials-card-title">
+                        <span className="materials-number">
+                          {material.number}
+                        </span>
+                        <div className="materials-code">
+                          {material.code}
+                        </div>
+                      </div>
 
                       <div className="materials-card-icon">
                         <Icon size={28} strokeWidth={1.7} />
                       </div>
-                    </div>
-
-                    <div className="materials-code">
-                      {material.code}
                     </div>
 
                     <h3>{material.fullName}</h3>
@@ -349,5 +350,6 @@ function MaterialsPage() {
 }
 
 export default MaterialsPage;
+
 
 

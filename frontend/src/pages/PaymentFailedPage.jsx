@@ -1,4 +1,4 @@
-
+﻿
 import { Link } from "react-router-dom";
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
@@ -31,7 +31,7 @@ function PaymentFailedPage() {
 
           <p className="result-description">
             Unfortunately, we couldn't complete your payment.
-            Don't worry — you can try again.
+            Don't worry â€” you can try again.
           </p>
 
           <div className="failed-status">
@@ -95,3 +95,4 @@ function PaymentFailedPage() {
 }
 
 export default PaymentFailedPage;
+

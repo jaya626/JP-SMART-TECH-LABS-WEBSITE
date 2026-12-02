@@ -2091,3 +2091,34 @@
     font-size: 12px !important;
   }
 }
+
+/* REMOVE EXCESS SPACE ABOVE FOOTER */
+.terms-page{min-height:0!important}
+.terms-content{padding-bottom:10px!important;margin-bottom:0!important}
+.terms-closing-banner{margin-bottom:0!important}
+
+
+/* FIX TERMS & CONDITIONS CLOSING BANNER TEXT VISIBILITY */
+.terms-closing-banner{height:auto!important;min-height:220px!important;padding:24px 25px!important;overflow:visible!important;box-sizing:border-box!important}
+.terms-banner-center{height:auto!important;min-height:0!important;overflow:visible!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:0!important}
+.terms-banner-message{margin:8px 0!important;line-height:1.7!important;overflow:visible!important}
+.terms-banner-contact{margin:10px 0 0!important;flex-shrink:0!important}
+.terms-banner-location{display:block!important;margin:8px 0 0!important;padding-bottom:2px!important;line-height:1.6!important;visibility:visible!important;opacity:1!important}
+@media(max-width:600px){.terms-closing-banner{height:auto!important;min-height:0!important;padding:25px 16px!important}.terms-banner-center{width:100%!important}.terms-banner-location{font-size:11px!important}}
+
+/* ADJUST COMPANY POLICY HEADING POSITION */
+.terms-content{padding-top:115px!important}
+@media(max-width:650px){.terms-content{padding-top:75px!important}}
+
+/* REDUCE TERMS CLOSING BANNER SIZE */
+.terms-closing-banner{min-height:190px!important;height:auto!important;padding:16px 24px!important;margin:30px 0 20px!important;gap:12px!important;border-radius:22px!important}
+.terms-banner-brand{font-size:20px!important;margin-bottom:4px!important}
+.terms-banner-center h2{font-size:25px!important;line-height:1.2!important}
+.terms-banner-divider{margin:9px 0!important}
+.terms-handshake{font-size:23px!important}
+.terms-banner-message{font-size:13px!important;line-height:1.5!important}
+.terms-banner-contact{margin-top:10px!important;padding:8px 15px!important}
+.terms-banner-location{margin-top:6px!important;font-size:11px!important}
+.terms-shield{width:105px!important;height:115px!important}
+.terms-printer{transform:scale(.82)!important}
+@media(max-width:650px){.terms-closing-banner{min-height:0!important;padding:20px 14px!important;grid-template-columns:1fr!important}.terms-banner-art{display:none!important}.terms-banner-brand{font-size:17px!important}.terms-banner-center h2{font-size:22px!important}}

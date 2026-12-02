@@ -551,3 +551,32 @@
 .contact-form-card h2 {
   color: #542177 !important;
 }
+
+/* SLIGHTLY COMPACT CONTACT FORM CARD */
+@media (min-width: 951px) {
+  .contact-form-card {
+    padding: 14px 20px !important;
+  }
+
+  .contact-form-heading {
+    margin-bottom: 9px !important;
+  }
+
+  .contact-form-heading h2 {
+    font-size: 22px !important;
+    margin-bottom: 3px !important;
+  }
+
+  .contact-input-grid {
+    gap: 9px !important;
+  }
+}
+
+
+/* MOVE ENTIRE CONTACT SECTION DOWN */
+@media (min-width: 951px) {
+  .contact-page {
+    padding-top: 35px !important;
+  }
+}
+

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+﻿import { useMemo, useRef, useState } from "react";
 import {
   Plus,
   Search,
@@ -96,7 +96,7 @@ const emptyForm = {
 };
 
 const formatDate = (date) => {
-  if (!date) return "—";
+  if (!date) return "â€”";
 
   return new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", {
     day: "2-digit",
@@ -572,7 +572,7 @@ export default function SellerCoupons() {
                       <div className="coupon-usage">
                         <strong>
                           {coupon.usedCount} /{" "}
-                          {coupon.usageLimit || "∞"}
+                          {coupon.usageLimit || "âˆž"}
                         </strong>
                         <div className="coupon-usage-track">
                           <span

@@ -715,3 +715,15 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* INCREASE GAP BELOW NAVBAR */
+.product-details-topbar{margin-top:25px!important}
+
+
+/* MOVE PRODUCT BREADCRUMB DOWN */
+.product-breadcrumb{margin-top:18px!important}
+
+
+/* SPACE BETWEEN NAVBAR AND BREADCRUMB */
+.product-details-topbar{margin-top:45px!important;padding-top:10px!important}
+.product-breadcrumb{margin-top:0!important}

@@ -1,4 +1,4 @@
-
+﻿
 import { useMemo, useState } from "react";
 import {
   Search,
@@ -729,7 +729,7 @@ export default function SellerCustomStudio() {
                       <div>
                         <strong>{request.fileName}</strong>
                         <small>
-                          {request.fileType} · {request.fileSize}
+                          {request.fileType} Â· {request.fileSize}
                         </small>
                       </div>
                     </div>
@@ -904,7 +904,7 @@ export default function SellerCustomStudio() {
                     <strong>{selectedRequest.fileName || "No model uploaded"}</strong>
 
                     <span>
-                      {selectedRequest.fileType || "N/A"} ·{" "}
+                      {selectedRequest.fileType || "N/A"} Â·{" "}
                       {selectedRequest.fileSize || "N/A"}
                     </span>
                   </div>
@@ -1328,7 +1328,7 @@ export default function SellerCustomStudio() {
                 <h2>Prepare Quotation</h2>
 
                 <p>
-                  {quotationRequest.project} · {quotationRequest.id}
+                  {quotationRequest.project} Â· {quotationRequest.id}
                 </p>
               </div>
 
@@ -1437,3 +1437,4 @@ export default function SellerCustomStudio() {
 function ShoppingBagIcon() {
   return <Package size={17} />;
 }
+

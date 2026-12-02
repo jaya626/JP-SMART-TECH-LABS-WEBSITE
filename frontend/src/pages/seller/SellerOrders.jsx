@@ -1,4 +1,4 @@
-
+﻿
 import { useMemo, useState } from "react";
 import {
   Search,
@@ -305,7 +305,7 @@ function SellerOrders() {
     `₹${Number(amount).toLocaleString("en-IN")}`;
 
   const formatDate = (date) => {
-    if (!date) return "—";
+    if (!date) return "â€”";
 
     return new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", {
       day: "2-digit",
@@ -683,7 +683,7 @@ function SellerOrders() {
                     <div className="orders-product-info">
                       <strong>{item.name}</strong>
                       <span>
-                        {item.category} · Qty: {item.quantity}
+                        {item.category} Â· Qty: {item.quantity}
                       </span>
                     </div>
 
@@ -951,3 +951,4 @@ function SellerOrders() {
 }
 
 export default SellerOrders;
+

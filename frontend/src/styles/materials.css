@@ -66,7 +66,7 @@
 
 .materials-hero-content > p {
   max-width: 610px;
-  margin-bottom: 27px;
+  margin-bottom: 16px;
   color: var(--jp-muted);
   font-size: 15px;
   line-height: 1.95;
@@ -260,7 +260,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  padding: 32px;
+  padding: 26px;
   border: 1px solid var(--jp-border);
   border-radius: var(--jp-radius-lg);
   background: linear-gradient(145deg, #fff 0%, #fffafa 100%);
@@ -293,7 +293,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 27px;
+  margin-bottom: 16px;
 }
 
 .materials-number {
@@ -343,8 +343,8 @@
 }
 
 .materials-description {
-  min-height: 74px;
-  margin-bottom: 23px;
+  min-height: 0;
+  margin-bottom: 12px;
   color: var(--jp-muted);
   font-size: 13px;
   line-height: 1.9;
@@ -353,8 +353,8 @@
 .materials-feature-list {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  margin-bottom: 28px;
+  gap: 9px;
+  margin-bottom: 16px;
 }
 
 .materials-feature {
@@ -1024,5 +1024,115 @@
 
 .materials-spec-section {
     padding-top: 35px !important;
+}
+
+
+/* NAVBAR TO MATERIALS HERO SPACING */
+.materials-hero {
+  padding-top: 145px !important;
+}
+
+
+
+
+
+
+
+/* REDUCE SPACE BETWEEN HERO CONTENT AND MATERIAL CARDS */
+.materials-hero{padding-bottom:20px!important}
+
+
+/* REDUCE GAP BETWEEN SECTION HEADING AND MATERIAL CARDS */
+.materials-section .materials-section-heading{margin-bottom:18px!important}
+
+
+/* MINIMAL GAP ABOVE MATERIAL CARDS */
+.materials-section .materials-section-heading{margin-bottom:5px!important}
+
+
+/* INCREASE SPACE BETWEEN HERO AND MATERIALS SECTION */
+.materials-section{padding-top:125px!important}
+
+
+/* INCREASE HERO TO MATERIALS SECTION GAP */
+.materials-section{padding-top:165px!important}
+
+
+/* MINIMIZE SPACE ABOVE MATERIAL CARDS */
+.materials-section .materials-section-heading{margin-bottom:0!important;padding-bottom:0!important}
+.materials-section .materials-section-heading p{margin-bottom:0!important}
+.materials-section .materials-grid{margin-top:0!important}
+
+
+/* REDUCE VERTICAL GAP BETWEEN MATERIAL CARD ROWS */
+.materials-page .materials-grid{row-gap:10px!important}
+
+
+/* MATERIAL NUMBER AND NAME ON SAME LINE */
+.materials-card-title {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.materials-card-top {
+  align-items: center;
+}
+
+.materials-card-top .materials-code {
+  margin: 0;
+}
+
+
+/* COMPACT TECHNICAL SPECIFICATION CARDS */
+.materials-spec-card {
+  min-height: 175px !important;
+  padding: 18px !important;
+}
+
+.materials-spec-top {
+  margin-bottom: 12px !important;
+}
+
+.materials-spec-card > p {
+  margin-bottom: 6px !important;
+}
+
+.materials-spec-card h3 {
+  margin-bottom: 6px !important;
+  line-height: 1.35 !important;
+}
+
+.materials-spec-detail {
+  line-height: 1.4 !important;
+}
+
+
+/* EXTRA COMPACT SPECIFICATION CARDS */
+.materials-spec-card {
+  min-height: 145px !important;
+  padding: 12px !important;
+}
+
+.materials-spec-top {
+  margin-bottom: 6px !important;
+}
+
+.materials-spec-icon {
+  width: 36px !important;
+  height: 36px !important;
+}
+
+.materials-spec-card > p {
+  margin-bottom: 3px !important;
+}
+
+.materials-spec-card h3 {
+  margin-bottom: 3px !important;
+  line-height: 1.2 !important;
+}
+
+.materials-spec-detail {
+  line-height: 1.25 !important;
 }
 

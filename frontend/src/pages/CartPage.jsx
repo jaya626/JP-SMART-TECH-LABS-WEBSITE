@@ -1,4 +1,4 @@
-
+﻿
 import { Link } from "react-router-dom";
 import {
   ShoppingCart,
@@ -397,7 +397,7 @@ export default function CartPage() {
                     <ShieldCheck size={14} />
 
                     <span>
-                      Secure checkout · Quality assured
+                      Secure checkout Â· Quality assured
                     </span>
 
                   </div>
@@ -418,3 +418,4 @@ export default function CartPage() {
     </>
   );
 }
+

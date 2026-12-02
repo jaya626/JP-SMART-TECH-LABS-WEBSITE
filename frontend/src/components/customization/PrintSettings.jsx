@@ -1,4 +1,4 @@
-
+﻿
 import { useState } from "react";
 
 /* MATERIALS */
@@ -95,6 +95,7 @@ export function usePrintSettings({
     material: "PLA",
     infill: 20,
     layer: 0.20,
+    nozzle: 0.4,
     quantity: 1,
     notes: "",
   });
@@ -159,7 +160,6 @@ export function PrintOptionsPanel({
     <div className="print-options-panel">
 
       <div className="print-panel-heading">
-        <span className="customization-step">03</span>
         <div>
           <h3>Choose Print Options</h3>
           <p>Configure your printing preferences.</p>
@@ -268,6 +268,31 @@ export function PrintOptionsPanel({
         </div>
       </div>
 
+      {/* NOZZLE SETTINGS */}
+      <div className="print-field">
+        <label>Nozzle Settings</label>
+
+        <div className="nozzle-options">
+          {[
+            { value: 0.2, label: "Smooth Finish" },
+            { value: 0.4, label: "Standard Finish" },
+          ].map((nozzle) => (
+            <button
+              type="button"
+              key={nozzle.value}
+              className={
+                settings.nozzle === nozzle.value
+                  ? "layer-option active nozzle-option"
+                  : "layer-option nozzle-option"
+              }
+              onClick={() => updateSetting("nozzle", nozzle.value)}
+            >
+              <strong>{nozzle.value.toFixed(1)} mm</strong>
+              <span>{nozzle.label}</span>
+            </button>
+          ))}
+        </div>
+      </div>
       {/* WEIGHT */}
       <div className="print-weight-card">
         <div>
@@ -355,7 +380,7 @@ export function PrintOptionsPanel({
           onClick={onAddToCart}
           disabled={!hasModel}
         >
-          Add to Cart <span>→</span>
+          Send Quotation <span>→</span>
         </button>
       </div>
 
@@ -444,3 +469,8 @@ export function PriceSummaryPanel({
     </div>
   );
 }
+
+
+
+
+

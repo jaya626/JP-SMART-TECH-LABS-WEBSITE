@@ -161,29 +161,20 @@ function ContactPage() {
                   </div>
                 </div>
 
-                <div className="contact-field">
-                  <label htmlFor="contact-subject">Subject *</label>
-                  <select
-                    id="contact-subject"
-                    name="subject"
-                    value={formData.subject}
-                    onChange={handleChange}
-                    required
-                  >
-                    <option value="">Select a subject</option>
-                    <option value="3D Model Printing">3D Model Printing</option>
-                    <option value="3D Printed Products">3D Printed Products</option>
-                    <option value="Engineering Prototyping">
-                      Engineering Prototyping
-                    </option>
-                    <option value="3D Filament & Materials">
-                      3D Filament & Materials
-                    </option>
-                    <option value="General Enquiry">General Enquiry</option>
-                  </select>
-                </div>
 
-                <div className="contact-field">
+                                <div className="contact-field">
+  <label htmlFor="contact-subject">Subject *</label>
+  <input
+    type="text"
+    id="contact-subject"
+    name="subject"
+    value={formData.subject}
+    onChange={handleChange}
+    placeholder="Enter your subject"
+    required
+  />
+</div>
+<div className="contact-field">
                   <label htmlFor="contact-message">Message *</label>
                   <textarea
                     id="contact-message"
@@ -222,6 +213,9 @@ function ContactPage() {
 }
 
 export default ContactPage;
+
+
+
 
 
 

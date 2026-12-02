@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+﻿import { useMemo, useRef, useState } from "react";
 import {
   Package, Plus, Search, Edit, Trash2, X, Upload, CheckCircle,
   FileEdit, AlertCircle, ImagePlus, Video, Star, ArrowUp, ArrowDown,
@@ -32,7 +32,7 @@ const initialProducts = [
     specifications: [
       { label: "Material", value: "PLA" },
       { label: "Filament Diameter", value: "1.75 mm" },
-      { label: "Printing Temperature", value: "190–220°C" },
+      { label: "Printing Temperature", value: "190â€“220Â°C" },
       { label: "Weight", value: "1 kg" }
     ],
     warranty: {
@@ -1166,12 +1166,12 @@ const SellerProducts = () => {
                   <div className="preview-attributes">
                     <div>
                       <span>Material</span>
-                      <strong>{product.material || "—"}</strong>
+                      <strong>{product.material || "â€”"}</strong>
                     </div>
 
                     <div>
                       <span>Colour</span>
-                      <strong>{product.color || "—"}</strong>
+                      <strong>{product.color || "â€”"}</strong>
                     </div>
                   </div>
                 </section>
@@ -1477,7 +1477,7 @@ const SellerProducts = () => {
                     <div>
                       <strong>Upload product images or video</strong>
                       <p>
-                        Images: PNG, JPG, WEBP · Video: MP4, WEBM · Max 50 MB
+                        Images: PNG, JPG, WEBP Â· Video: MP4, WEBM Â· Max 50 MB
                         each
                       </p>
                     </div>
@@ -1793,7 +1793,7 @@ const SellerProducts = () => {
 
                 <div>
                   <strong>Add images or video</strong>
-                  <p>One video maximum · 50 MB maximum per file</p>
+                  <p>One video maximum Â· 50 MB maximum per file</p>
                 </div>
 
                 <button

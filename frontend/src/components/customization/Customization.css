@@ -828,3 +828,7 @@
     padding: 20px 12px;
   }
 }
+
+/* INCREASE SPACE BELOW NAVBAR */
+.customization-title-panel{margin-top:25px!important}
+
