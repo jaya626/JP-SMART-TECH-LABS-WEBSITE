@@ -1,5 +1,5 @@
 ﻿
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
 import {
@@ -21,8 +21,8 @@ import {
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 
-import { products } from "../utils/products";
-import useCartStore from "../store/cartStore";
+import { getCart } from "../services/cartService";
+import { getProductById } from "../services/productService";
 
 import "../styles/checkout.css";
 
@@ -31,7 +31,7 @@ import "../styles/checkout.css";
 ========================================= */
 
 const formatPrice = (price) =>
-  `₹${Number(price).toLocaleString("en-IN")}`;
+  `â‚¹${Number(price).toLocaleString("en-IN")}`;
 
 const initialAddress = {
   fullName: "",
@@ -49,9 +49,77 @@ const initialAddress = {
 ========================================= */
 
 export default function CheckoutPage() {
-  /* CART STORE */
+  /* CUSTOMER BACKEND CART */
 
-  const items = useCartStore((state) => state.items);
+  const [items, setItems] = useState([]);
+  const [cartLoading, setCartLoading] = useState(true);
+  const [cartError, setCartError] = useState("");
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const fetchCustomerCart = async () => {
+      try {
+        setCartLoading(true);
+        setCartError("");
+
+        const cart = await getCart();
+        const cartItems = Array.isArray(cart?.items) ? cart.items : [];
+
+        const normalizedItems = await Promise.all(
+          cartItems.map(async (cartItem) => {
+            const product = cartItem.products || {};
+            let image = null;
+
+            try {
+              const response = await getProductById(cartItem.product_id);
+              const details =
+                response?.data?.data ||
+                response?.data ||
+                response;
+
+              const images = details?.product_images || [];
+              const primaryImage =
+                images.find((item) => item.is_primary) || images[0];
+
+              image =
+                primaryImage?.public_url ||
+                primaryImage?.image_url ||
+                primaryImage?.url ||
+                details?.image_url ||
+                null;
+            } catch (productError) {
+              console.warn("Unable to fetch checkout product image:", productError);
+            }
+
+            return {
+              id: cartItem.id,
+              productId: cartItem.product_id,
+              name: product.name || "Untitled Product",
+              quantity: Number(cartItem.quantity || 1),
+              price: Number(cartItem.price_at_addition_paise || 0) / 100,
+              image,
+            };
+          })
+        );
+
+        if (isMounted) setItems(normalizedItems);
+      } catch (error) {
+        console.error("Checkout cart error:", error);
+        if (isMounted) {
+          setCartError(error?.message || "Unable to load your cart.");
+        }
+      } finally {
+        if (isMounted) setCartLoading(false);
+      }
+    };
+
+    fetchCustomerCart();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   /* STATES */
 
@@ -77,22 +145,7 @@ export default function CheckoutPage() {
      CART PRODUCTS
   ========================================= */
 
-  const cartProducts = useMemo(() => {
-    return items
-      .map((item) => {
-        const product = products.find(
-          (product) => product.id === item.id
-        );
-
-        return product
-          ? {
-              ...product,
-              quantity: item.quantity,
-            }
-          : null;
-      })
-      .filter(Boolean);
-  }, [items]);
+  const cartProducts = useMemo(() => items, [items]);
 
   /* =========================================
      PRICE CALCULATIONS
@@ -359,6 +412,45 @@ export default function CheckoutPage() {
   /* =========================================
      EMPTY CART
   ========================================= */
+
+  if (cartLoading) {
+    return (
+      <>
+        <Navbar />
+        <main className="jp-checkout-page">
+          <section className="jp-checkout-empty">
+            <LoaderCircle size={32} className="jp-location-spinner" />
+            <h2>Loading Your Cart...</h2>
+            <p>Please wait while we retrieve your cart.</p>
+          </section>
+        </main>
+        <Footer />
+      </>
+    );
+  }
+
+  if (cartError) {
+    return (
+      <>
+        <Navbar />
+        <main className="jp-checkout-page">
+          <section className="jp-checkout-empty">
+            <AlertCircle size={32} />
+            <h2>Unable to Load Your Cart</h2>
+            <p>{cartError}</p>
+            <button
+              type="button"
+              className="jp-checkout-shop-btn"
+              onClick={() => window.location.reload()}
+            >
+              Try Again
+            </button>
+          </section>
+        </main>
+        <Footer />
+      </>
+    );
+  }
 
   if (cartProducts.length === 0) {
     return (
@@ -1017,4 +1109,5 @@ export default function CheckoutPage() {
     </>
   );
 }
+
 

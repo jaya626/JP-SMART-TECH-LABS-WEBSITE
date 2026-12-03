@@ -1,0 +1,559 @@
+
+const { supabaseAdmin } = require("../../database/supabase");
+const ApiError = require("../../utils/ApiError");
+
+const PRODUCT_SELECT = `
+    id,
+    category_id,
+    name,
+    slug,
+    sku,
+    short_description,
+    description,
+    base_price_paise,
+    sale_price_paise,
+    status,
+    is_featured,
+    is_customizable,
+    weight_grams,
+    length_mm,
+    width_mm,
+    height_mm,
+    seo_title,
+    seo_description,
+    created_at,
+    updated_at,
+    categories (
+        id,
+        name,
+        slug
+    ),
+    product_images (
+        id,
+        storage_path,
+        alt_text,
+        is_primary,
+        sort_order
+    ),
+    product_materials (
+        material_id,
+        additional_price_paise,
+        is_active,
+        materials (
+            id,
+            name,
+            slug,
+            properties
+        )
+    )
+`;
+
+// ==========================================
+// HELPERS
+// ==========================================
+
+const slugify = (value) =>
+    value
+        .toLowerCase()
+        .trim()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "");
+
+const generateUniqueValue = async (table, column, baseValue) => {
+    let value = baseValue;
+    let counter = 1;
+
+    while (true) {
+        const { data, error } = await supabaseAdmin
+            .from(table)
+            .select("id")
+            .eq(column, value)
+            .limit(1);
+
+        if (error) {
+            throw new ApiError(500, "Unable to verify product uniqueness");
+        }
+
+        if (!data || data.length === 0) {
+            return value;
+        }
+
+        counter += 1;
+        value = `${baseValue}-${counter}`;
+    }
+};
+
+const validateCategory = async (categoryId) => {
+    const { data, error } = await supabaseAdmin
+        .from("categories")
+        .select("id")
+        .eq("id", categoryId)
+        .eq("is_active", true)
+        .maybeSingle();
+
+    if (error) {
+        throw new ApiError(500, "Unable to verify product category");
+    }
+
+    if (!data) {
+        throw new ApiError(400, "Category does not exist or is inactive");
+    }
+};
+
+const validateMaterials = async (materialIds = []) => {
+    if (!Array.isArray(materialIds)) {
+        throw new ApiError(400, "Material IDs must be an array");
+    }
+
+    if (new Set(materialIds).size !== materialIds.length) {
+        throw new ApiError(400, "Duplicate material IDs are not allowed");
+    }
+
+    if (materialIds.length === 0) {
+        return;
+    }
+
+    const { data, error } = await supabaseAdmin
+        .from("materials")
+        .select("id")
+        .in("id", materialIds)
+        .eq("is_active", true);
+
+    if (error) {
+        throw new ApiError(500, "Unable to verify product materials");
+    }
+
+    if (!data || data.length !== materialIds.length) {
+        throw new ApiError(400, "One or more materials are invalid or inactive");
+    }
+};
+
+const mapProductInput = (input) => {
+    const fields = {
+        name: "name",
+        categoryId: "category_id",
+        slug: "slug",
+        sku: "sku",
+        shortDescription: "short_description",
+        description: "description",
+        basePricePaise: "base_price_paise",
+        salePricePaise: "sale_price_paise",
+        status: "status",
+        isFeatured: "is_featured",
+        isCustomizable: "is_customizable",
+        weightGrams: "weight_grams",
+        lengthMm: "length_mm",
+        widthMm: "width_mm",
+        heightMm: "height_mm",
+        seoTitle: "seo_title",
+        seoDescription: "seo_description"
+    };
+
+    const result = {};
+
+    for (const [inputKey, databaseKey] of Object.entries(fields)) {
+        if (Object.prototype.hasOwnProperty.call(input, inputKey)) {
+            result[databaseKey] = input[inputKey];
+        }
+    }
+
+    return result;
+};
+
+const validatePrices = (basePrice, salePrice) => {
+    if (
+        salePrice !== undefined &&
+        salePrice !== null &&
+        Number(salePrice) >= Number(basePrice)
+    ) {
+        throw new ApiError(400, "Sale price must be less than base price");
+    }
+};
+
+// ==========================================
+// CREATE PRODUCT
+// ==========================================
+
+const createProduct = async (input) => {
+    await validateCategory(input.categoryId);
+    await validateMaterials(input.materialIds || []);
+
+    const baseSlug = slugify(input.slug || input.name);
+
+    if (!baseSlug) {
+        throw new ApiError(400, "A valid product slug could not be generated");
+    }
+
+    const slug = await generateUniqueValue(
+        "products",
+        "slug",
+        baseSlug
+    );
+
+    const skuBase = input.sku
+        ? input.sku.trim()
+        : `JP-${Date.now()}`;
+
+    const sku = await generateUniqueValue(
+        "products",
+        "sku",
+        skuBase
+    );
+
+    validatePrices(input.basePricePaise, input.salePricePaise);
+
+    const productPayload = {
+        ...mapProductInput(input),
+        slug,
+        sku,
+        status: input.status || "draft"
+    };
+
+    const { data: product, error } = await supabaseAdmin
+        .from("products")
+        .insert(productPayload)
+        .select("*")
+        .single();
+
+    if (error) {
+        if (process.env.NODE_ENV !== "production") {
+            console.error("[PRODUCT CREATE ERROR]:", {
+                message: error.message,
+                code: error.code,
+                details: error.details,
+                hint: error.hint
+            });
+        }
+
+        throw new ApiError(500, "Unable to create product");
+    }
+
+    if (input.materialIds && input.materialIds.length > 0) {
+        const materialRows = input.materialIds.map((materialId) => ({
+            product_id: product.id,
+            material_id: materialId
+        }));
+
+        const { error: materialError } = await supabaseAdmin
+            .from("product_materials")
+            .insert(materialRows);
+
+        if (materialError) {
+            await supabaseAdmin
+                .from("products")
+                .delete()
+                .eq("id", product.id);
+
+            throw new ApiError(500, "Unable to assign product materials");
+        }
+    }
+
+    return product;
+};
+
+// ==========================================
+// LIST PRODUCTS
+// ==========================================
+
+const getProducts = async (filters = {}, isAdmin = false) => {
+    const page = Math.max(1, Number(filters.page) || 1);
+    const limit = Math.min(100, Math.max(1, Number(filters.limit) || 12));
+    const from = (page - 1) * limit;
+    const to = from + limit - 1;
+
+    let query = supabaseAdmin
+        .from("products")
+        .select(PRODUCT_SELECT, { count: "exact" });
+
+    if (!isAdmin) {
+        query = query.eq("status", "active");
+    } else if (filters.status) {
+        query = query.eq("status", filters.status);
+    }
+
+    if (filters.search) {
+        const search = filters.search.trim().replace(/[,%()]/g, "");
+
+        if (search) {
+            query = query.or(
+                `name.ilike.%${search}%,sku.ilike.%${search}%,short_description.ilike.%${search}%`
+            );
+        }
+    }
+
+    if (filters.categoryId) {
+        query = query.eq("category_id", filters.categoryId);
+    }
+
+    if (filters.materialId) {
+        const { data: matchingProducts, error: materialError } =
+            await supabaseAdmin
+                .from("product_materials")
+                .select("product_id")
+                .eq("material_id", filters.materialId)
+                .eq("is_active", true);
+
+        if (materialError) {
+            if (process.env.NODE_ENV !== "production") {
+                console.error("[PRODUCT MATERIAL FILTER ERROR]:", {
+                    message: materialError.message,
+                    code: materialError.code,
+                    details: materialError.details,
+                    hint: materialError.hint
+                });
+            }
+
+            throw new ApiError(500, "Unable to filter products by material");
+        }
+
+        const productIds = (matchingProducts || []).map(
+            (item) => item.product_id
+        );
+
+        if (productIds.length === 0) {
+            return {
+                products: [],
+                pagination: {
+                    page,
+                    limit,
+                    total: 0,
+                    totalPages: 0
+                }
+            };
+        }
+
+        query = query.in("id", productIds);
+    }
+
+    if (filters.minPrice !== undefined) {
+        query = query.gte("base_price_paise", Number(filters.minPrice));
+    }
+
+    if (filters.maxPrice !== undefined) {
+        query = query.lte("base_price_paise", Number(filters.maxPrice));
+    }
+
+    if (filters.featured === "true") {
+        query = query.eq("is_featured", true);
+    }
+
+    const { data, error, count } = await query
+        .order("created_at", { ascending: false })
+        .range(from, to);
+
+    if (error) {
+        if (process.env.NODE_ENV !== "production") {
+            console.error("[PRODUCT LIST ERROR]:", {
+                message: error.message,
+                code: error.code,
+                details: error.details,
+                hint: error.hint
+            });
+        }
+
+        throw new ApiError(500, "Unable to retrieve products");
+    }
+
+    return {
+        products: data || [],
+        pagination: {
+            page,
+            limit,
+            total: count || 0,
+            totalPages: Math.ceil((count || 0) / limit)
+        }
+    };
+};
+
+// ==========================================
+// GET PRODUCT BY ID
+// ==========================================
+
+const getProductById = async (id, isAdmin = false) => {
+    let query = supabaseAdmin
+        .from("products")
+        .select(PRODUCT_SELECT)
+        .eq("id", id);
+
+    if (!isAdmin) {
+        query = query.eq("status", "active");
+    }
+
+    const { data, error } = await query.maybeSingle();
+
+    if (error) {
+        if (process.env.NODE_ENV !== "production") {
+            console.error("[PRODUCT DETAILS ERROR]:", {
+                message: error.message,
+                code: error.code,
+                details: error.details,
+                hint: error.hint
+            });
+        }
+
+        throw new ApiError(500, "Unable to retrieve product");
+    }
+
+    if (!data) {
+        throw new ApiError(404, "Product not found");
+    }
+
+    return data;
+};
+
+// ==========================================
+// UPDATE PRODUCT
+// ==========================================
+
+const updateProduct = async (id, input) => {
+    const { data: existingProduct, error: findError } = await supabaseAdmin
+        .from("products")
+        .select("id, base_price_paise, sale_price_paise")
+        .eq("id", id)
+        .maybeSingle();
+
+    if (findError) {
+        throw new ApiError(500, "Unable to verify product");
+    }
+
+    if (!existingProduct) {
+        throw new ApiError(404, "Product not found");
+    }
+
+    if (input.categoryId) {
+        await validateCategory(input.categoryId);
+    }
+
+    if (input.materialIds !== undefined) {
+        await validateMaterials(input.materialIds);
+    }
+
+    const basePrice = input.basePricePaise !== undefined
+        ? input.basePricePaise
+        : existingProduct.base_price_paise;
+
+    const salePrice = input.salePricePaise !== undefined
+        ? input.salePricePaise
+        : existingProduct.sale_price_paise;
+
+    validatePrices(basePrice, salePrice);
+
+    const updatePayload = mapProductInput(input);
+
+    if (input.slug) {
+        const baseSlug = slugify(input.slug);
+
+        updatePayload.slug = await generateUniqueValue(
+            "products",
+            "slug",
+            baseSlug
+        );
+    }
+
+    if (input.sku) {
+        updatePayload.sku = await generateUniqueValue(
+            "products",
+            "sku",
+            input.sku.trim()
+        );
+    }
+
+    if (
+        Object.keys(updatePayload).length === 0 &&
+        input.materialIds === undefined
+    ) {
+        throw new ApiError(400, "No valid product fields provided");
+    }
+
+    if (Object.keys(updatePayload).length > 0) {
+        const { error: updateError } = await supabaseAdmin
+            .from("products")
+            .update(updatePayload)
+            .eq("id", id);
+
+        if (updateError) {
+            if (process.env.NODE_ENV !== "production") {
+                console.error("[PRODUCT UPDATE ERROR]:", {
+                    message: updateError.message,
+                    code: updateError.code,
+                    details: updateError.details,
+                    hint: updateError.hint
+                });
+            }
+
+            throw new ApiError(500, "Unable to update product");
+        }
+    }
+
+    if (input.materialIds !== undefined) {
+        const { error: deleteError } = await supabaseAdmin
+            .from("product_materials")
+            .delete()
+            .eq("product_id", id);
+
+        if (deleteError) {
+            throw new ApiError(500, "Unable to update product materials");
+        }
+
+        if (input.materialIds.length > 0) {
+            const rows = input.materialIds.map((materialId) => ({
+                product_id: id,
+                material_id: materialId
+            }));
+
+            const { error: insertError } = await supabaseAdmin
+                .from("product_materials")
+                .insert(rows);
+
+            if (insertError) {
+                throw new ApiError(500, "Unable to assign product materials");
+            }
+        }
+    }
+
+    return getProductById(id, true);
+};
+
+// ==========================================
+// ARCHIVE PRODUCT
+// ==========================================
+
+const archiveProduct = async (id) => {
+    const { data, error } = await supabaseAdmin
+        .from("products")
+        .update({ status: "archived" })
+        .eq("id", id)
+        .neq("status", "archived")
+        .select("id")
+        .maybeSingle();
+
+    if (error) {
+        if (process.env.NODE_ENV !== "production") {
+            console.error("[PRODUCT ARCHIVE ERROR]:", {
+                message: error.message,
+                code: error.code,
+                details: error.details,
+                hint: error.hint
+            });
+        }
+
+        throw new ApiError(500, "Unable to archive product");
+    }
+
+    if (!data) {
+        throw new ApiError(404, "Product not found or already archived");
+    }
+
+    return {
+        id: data.id,
+        message: "Product archived successfully"
+    };
+};
+
+module.exports = {
+    createProduct,
+    getProducts,
+    getProductById,
+    updateProduct,
+    archiveProduct
+};

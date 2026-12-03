@@ -23,6 +23,14 @@ const registerValidationRules = [
         .withMessage("Please provide a valid email address")
         .normalizeEmail(),
 
+    body("phone")
+        .isString()
+        .withMessage("Phone number must be a string")
+        .bail()
+        .trim()
+        .matches(/^\+?[1-9]\d{7,14}$/)
+        .withMessage("Please provide a valid phone number"),
+
     body("password")
         .isString()
         .withMessage("Password must be a string")
@@ -39,7 +47,7 @@ const registerValidationRules = [
 ];
 
 // ==========================================
-// CUSTOMER LOGIN VALIDATION
+// CUSTOMER / SELLER LOGIN VALIDATION
 // ==========================================
 
 const loginValidationRules = [
@@ -57,12 +65,12 @@ const loginValidationRules = [
         .withMessage("Password must be a string")
         .bail()
         .notEmpty()
-        .withMessage("Password is required")
-];
+        .withMessage("Password is required"),
 
-// ==========================================
-// EXPORT VALIDATION RULES
-// ==========================================
+    body("accountType")
+        .isIn(["customer", "seller"])
+        .withMessage("Account type must be customer or seller")
+];
 
 module.exports = {
     registerValidationRules,

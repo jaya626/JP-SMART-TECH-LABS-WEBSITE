@@ -1,10 +1,21 @@
-
+﻿
 import { useEffect, useRef, useState } from "react";
+import { useNavigate, useLocation } from "react-router-dom";
 import "../styles/Login.css";
 
 const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY;
 
+const API_BASE_URL = (
+  import.meta.env.VITE_API_BASE_URL ||
+  "http://localhost:5000/api/v1"
+).replace(/\/$/, "");
+
+const AUTH_STORAGE_KEY = "jp_auth_session";
+
 export default function Login() {
+  const navigate = useNavigate();
+  const location = useLocation();
+
   const [role, setRole] = useState("customer");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -12,13 +23,17 @@ export default function Login() {
   const [rememberMe, setRememberMe] = useState(false);
   const [captchaToken, setCaptchaToken] = useState("");
   const [message, setMessage] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
 
   const captchaRef = useRef(null);
   const widgetId = useRef(null);
 
   const isSeller = role === "seller";
 
-  // Cloudflare Turnstile
+  // ==========================================
+  // CLOUDFLARE TURNSTILE
+  // ==========================================
+
   useEffect(() => {
     if (!TURNSTILE_SITE_KEY || !captchaRef.current) return;
 
@@ -67,17 +82,55 @@ export default function Login() {
     };
   }, []);
 
-  // Switch between Customer and Seller
+  // ==========================================
+  // SAVE SESSION
+  // ==========================================
+
+  const saveSession = (sessionData, user, profile) => {
+    const authSession = {
+      access_token: sessionData.access_token,
+      refresh_token: sessionData.refresh_token,
+      expires_at: sessionData.expires_at,
+      token_type: sessionData.token_type,
+      user,
+      profile,
+    };
+
+    localStorage.removeItem(AUTH_STORAGE_KEY);
+    sessionStorage.removeItem(AUTH_STORAGE_KEY);
+
+    const storage = rememberMe ? localStorage : sessionStorage;
+
+    storage.setItem(
+      AUTH_STORAGE_KEY,
+      JSON.stringify(authSession)
+    );
+  };
+
+  // ==========================================
+  // SWITCH CUSTOMER / SELLER
+  // ==========================================
+
   const handleRoleChange = (selectedRole) => {
+    if (isLoading) return;
+
     setRole(selectedRole);
     setEmail("");
     setPassword("");
     setMessage("");
     setShowPassword(false);
+    setCaptchaToken("");
+
+    if (widgetId.current !== null && window.turnstile) {
+      window.turnstile.reset(widgetId.current);
+    }
   };
 
-  // Login form
-  const handleLogin = (e) => {
+  // ==========================================
+  // LOGIN API
+  // ==========================================
+
+  const handleLogin = async (e) => {
     e.preventDefault();
     setMessage("");
 
@@ -91,17 +144,99 @@ export default function Login() {
       return;
     }
 
+    setIsLoading(true);
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/login`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email: email.trim(),
+          password,
+          accountType: role,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(
+          result.message || "Login failed. Please try again."
+        );
+      }
+
+      const { user, profile, session } = result.data || {};
+
+      if (
+        !user ||
+        !profile ||
+        !session?.access_token ||
+        !session?.refresh_token
+      ) {
+        throw new Error("Invalid authentication response from server.");
+      }
+
+      // Check the trusted role returned by the backend.
+      if (profile.role !== role) {
+        throw new Error(
+          "Your account does not have permission to access this login portal."
+        );
+      }
+
+      if (profile.is_active !== true) {
+        throw new Error("Your account is inactive.");
+      }
+
+      saveSession(session, user, profile);
+
+      setPassword("");
+
+      // Redirect based on the trusted profile role.
+      if (profile.role === "customer") {
+        const from = location.state?.from;
+
+        const requestedPath =
+          typeof from?.pathname === "string" &&
+          from.pathname.startsWith("/") &&
+          !from.pathname.startsWith("//") &&
+          from.pathname !== "/login"
+            ? `${from.pathname}${from.search || ""}${from.hash || ""}`
+            : "/customer-account";
+
+        navigate(requestedPath, { replace: true });
+      } else if (profile.role === "seller") {
+        navigate("/seller/dashboard", { replace: true });
+      } else {
+        localStorage.removeItem(AUTH_STORAGE_KEY);
+        sessionStorage.removeItem(AUTH_STORAGE_KEY);
+        throw new Error("This account type is not supported.");
+      }
+    } catch (error) {
+      setMessage(
+        error.message === "Failed to fetch"
+          ? "Unable to connect to the server. Please check whether the backend is running."
+          : error.message || "Something went wrong. Please try again."
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // ==========================================
+  // GOOGLE LOGIN PLACEHOLDER
+  // ==========================================
+
+  const handleGoogleLogin = () => {
     setMessage(
-      `${isSeller ? "Seller" : "Customer"} login interface is ready. Authentication will be connected later.`
+      `Google ${isSeller ? "Seller" : "Customer"} login is not connected yet.`
     );
   };
 
-  // Google login
-  const handleGoogleLogin = () => {
-    setMessage(
-      `Google ${isSeller ? "Seller" : "Customer"} login will be connected later.`
-    );
-  };
+  // ==========================================
+  // UI
+  // ==========================================
 
   return (
     <main className="login-page">
@@ -111,12 +246,8 @@ export default function Login() {
 
         <div className="login-heading">
           <div className="login-logo">JP</div>
-
           <h1>Welcome Back</h1>
-
-          <p>
-            Login to your JP Smart Tech Labs account
-          </p>
+          <p>Login to your JP Smart Tech Labs account</p>
         </div>
 
         {/* Customer / Seller Tabs */}
@@ -128,11 +259,10 @@ export default function Login() {
         >
           <button
             type="button"
-            className={`role-tab ${
-              role === "customer" ? "active" : ""
-            }`}
+            className={`role-tab ${role === "customer" ? "active" : ""}`}
             onClick={() => handleRoleChange("customer")}
             aria-pressed={role === "customer"}
+            disabled={isLoading}
           >
             <svg
               viewBox="0 0 24 24"
@@ -146,17 +276,15 @@ export default function Login() {
               <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
               <circle cx="12" cy="7" r="4" />
             </svg>
-
             Customer
           </button>
 
           <button
             type="button"
-            className={`role-tab ${
-              role === "seller" ? "active" : ""
-            }`}
+            className={`role-tab ${role === "seller" ? "active" : ""}`}
             onClick={() => handleRoleChange("seller")}
             aria-pressed={role === "seller"}
+            disabled={isLoading}
           >
             <svg
               viewBox="0 0 24 24"
@@ -172,12 +300,11 @@ export default function Login() {
               <path d="M3 10l2-6h14l2 6" />
               <path d="M9 20v-6h6v6" />
             </svg>
-
             Seller
           </button>
         </div>
 
-        {/* Shared Login Form */}
+        {/* Login Form */}
 
         <form onSubmit={handleLogin}>
 
@@ -189,7 +316,7 @@ export default function Login() {
             </label>
 
             <div className="login-input-wrap">
-              <span className="input-icon">✉</span>
+              <span className="input-icon">âœ‰</span>
 
               <input
                 id="login-email"
@@ -203,6 +330,7 @@ export default function Login() {
                 onChange={(e) => setEmail(e.target.value)}
                 autoComplete="email"
                 required
+                disabled={isLoading}
               />
             </div>
           </div>
@@ -210,12 +338,10 @@ export default function Login() {
           {/* Password */}
 
           <div className="login-field">
-            <label htmlFor="login-password">
-              Password
-            </label>
+            <label htmlFor="login-password">Password</label>
 
             <div className="login-input-wrap">
-              <span className="input-icon">♙</span>
+              <span className="input-icon">â™™</span>
 
               <input
                 id="login-password"
@@ -225,17 +351,17 @@ export default function Login() {
                 onChange={(e) => setPassword(e.target.value)}
                 autoComplete="current-password"
                 required
+                disabled={isLoading}
               />
 
               <button
                 type="button"
                 className="password-toggle"
-                onClick={() =>
-                  setShowPassword(!showPassword)
-                }
+                onClick={() => setShowPassword(!showPassword)}
                 aria-label={
                   showPassword ? "Hide password" : "Show password"
                 }
+                disabled={isLoading}
               >
                 {showPassword ? "Hide" : "Show"}
               </button>
@@ -249,36 +375,30 @@ export default function Login() {
               <input
                 type="checkbox"
                 checked={rememberMe}
-                onChange={(e) =>
-                  setRememberMe(e.target.checked)
-                }
+                onChange={(e) => setRememberMe(e.target.checked)}
+                disabled={isLoading}
               />
-
               <span>Remember me</span>
             </label>
 
-            <a href="/forgot-password">
-              Forgot password?
-            </a>
+            <a href="/forgot-password">Forgot password?</a>
           </div>
 
-          {/* Cloudflare Turnstile */}
+          {/* Turnstile */}
 
           <div className="turnstile-container">
             {TURNSTILE_SITE_KEY ? (
               <div ref={captchaRef}></div>
             ) : (
               <div className="turnstile-placeholder">
-                <span className="captcha-symbol">◈</span>
-
+                <span className="captcha-symbol">â—ˆ</span>
                 <div>
                   <strong>Bot Protection</strong>
                   <small>
                     Cloudflare Turnstile will appear here
                   </small>
                 </div>
-
-                <span className="security-icon">✓</span>
+                <span className="security-icon">âœ“</span>
               </div>
             )}
           </div>
@@ -286,19 +406,25 @@ export default function Login() {
           {/* Feedback */}
 
           {message && (
-            <p className="login-message" role="status">
+            <p className="login-message" role="alert">
               {message}
             </p>
           )}
 
-          {/* Dynamic Login Button */}
+          {/* Login Button */}
 
           <button
             type="submit"
             className="login-submit"
+            disabled={isLoading}
           >
-            {isSeller ? "Seller Login" : "Customer Login"}
-            <span>→</span>
+            {isLoading
+              ? "Signing in..."
+              : isSeller
+                ? "Seller Login"
+                : "Customer Login"}
+
+            {!isLoading && <span>â†’</span>}
           </button>
         </form>
 
@@ -314,6 +440,7 @@ export default function Login() {
           type="button"
           className="google-login"
           onClick={handleGoogleLogin}
+          disabled={isLoading}
         >
           <span className="google-icon">G</span>
           Continue with Google
@@ -334,7 +461,7 @@ export default function Login() {
         {/* Footer */}
 
         <p className="login-security">
-          <span>♢</span>
+          <span>â™¢</span>
           Secure authentication by JP Smart Tech Labs
         </p>
 
@@ -342,3 +469,4 @@ export default function Login() {
     </main>
   );
 }
+

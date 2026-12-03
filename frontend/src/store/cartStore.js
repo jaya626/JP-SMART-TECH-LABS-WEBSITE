@@ -7,6 +7,7 @@ const useCartStore = create(
     (set) => ({
       items: [],
 
+      // Add product or increase its quantity
       addToCart: (product) =>
         set((state) => {
           const existing = state.items.find(
@@ -19,10 +20,7 @@ const useCartStore = create(
                 item.id === product.id
                   ? {
                       ...item,
-                      quantity: Math.min(
-                        product.stock,
-                        item.quantity + 1
-                      ),
+                      quantity: item.quantity + 1,
                     }
                   : item
               ),
@@ -32,12 +30,16 @@ const useCartStore = create(
           return {
             items: [
               ...state.items,
-              { id: product.id, quantity: 1 },
+              {
+                id: product.id,
+                quantity: 1,
+              },
             ],
           };
         }),
 
-      updateQuantity: (id, quantity, stock) =>
+      // Update product quantity
+      updateQuantity: (id, quantity) =>
         set((state) => ({
           items:
             quantity <= 0
@@ -46,17 +48,21 @@ const useCartStore = create(
                   item.id === id
                     ? {
                         ...item,
-                        quantity: Math.min(quantity, stock),
+                        quantity,
                       }
                     : item
                 ),
         })),
 
+      // Remove product
       removeFromCart: (id) =>
         set((state) => ({
-          items: state.items.filter((item) => item.id !== id),
+          items: state.items.filter(
+            (item) => item.id !== id
+          ),
         })),
 
+      // Clear cart
       clearCart: () => set({ items: [] }),
     }),
     {

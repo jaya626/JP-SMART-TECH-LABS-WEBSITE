@@ -1,45 +1,58 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { getCategories } from "../../services/categoryService";
 import "./CategoryGrid.css";
-
-const categories = [
-  {
-    id: "custom-enclosures",
-    name: "Custom Enclosures",
-    description:
-      "Precision-designed enclosures for electronic components and equipment.",
-    image: "/images/Categories/custom-enclosures.png",
-  },
-  {
-    id: "mounting-brackets",
-    name: "Mounting Brackets",
-    description:
-      "Reliable mounting solutions engineered for secure installation and support.",
-    image: "/images/Categories/mounting-brackets.png",
-  },
-  {
-    id: "sensor-housings",
-    name: "Sensor Housings",
-    description:
-      "Protective housing solutions for sensors and industrial applications.",
-    image: "/images/Categories/sensor-housings.png",
-  },
-  {
-    id: "gear-kits",
-    name: "Gear Kits",
-    description:
-      "Precision gear components and kits for mechanical applications.",
-    image: "/images/Categories/gear-kits.png",
-  },
-];
 
 function CategoryGrid() {
   const scrollRef = useRef(null);
 
+  const [categories, setCategories] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
 
+  // Fetch categories from backend
+  useEffect(() => {
+    let isMounted = true;
+
+    const fetchCategories = async () => {
+      try {
+        setLoading(true);
+        setError("");
+
+        const response = await getCategories();
+
+        if (isMounted) {
+          setCategories(
+            Array.isArray(response?.data) ? response.data : []
+          );
+        }
+      } catch (err) {
+        console.error("Failed to fetch categories:", err);
+
+        if (isMounted) {
+          setError(
+            err.message || "Unable to load categories. Please try again."
+          );
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchCategories();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // Update horizontal scroll arrows
   const updateArrows = () => {
     const container = scrollRef.current;
     if (!container) return;
@@ -60,7 +73,7 @@ function CategoryGrid() {
 
   useEffect(() => {
     const container = scrollRef.current;
-    if (!container) return;
+    if (!container || loading || categories.length === 0) return;
 
     updateArrows();
 
@@ -78,8 +91,9 @@ function CategoryGrid() {
       resizeObserver.disconnect();
       window.removeEventListener("resize", updateArrows);
     };
-  }, []);
+  }, [loading, categories]);
 
+  // Scroll category cards
   const scrollCategories = (direction) => {
     const container = scrollRef.current;
     if (!container) return;
@@ -151,45 +165,85 @@ function CategoryGrid() {
           </div>
         </div>
 
-        {/* Category Cards */}
-        <div className="category-scroll-wrapper">
-          <div className="category-grid" ref={scrollRef}>
-            {categories.map((category) => (
-              <article
-                className="category-card"
-                key={category.id}
-              >
-                {/* Large Category Image */}
-                <Link
-                  to={`/shop?category=${category.id}`}
-                  className="category-card-image"
-                  aria-label={`Explore ${category.name}`}
-                >
-                  <img
-                    src={category.image}
-                    alt={category.name}
-                    loading="lazy"
-                  />
-                </Link>
-
-                {/* Category Details */}
-                <div className="category-card-content">
-                  <h3>{category.name}</h3>
-
-                  <p>{category.description}</p>
-
-                  <Link
-                    to={`/shop?category=${category.id}`}
-                    className="category-card-link"
-                  >
-                    Explore Category
-                    <span>↗</span>
-                  </Link>
-                </div>
-              </article>
-            ))}
+        {/* Loading State */}
+        {loading && (
+          <div className="category-grid">
+            <p>Loading categories...</p>
           </div>
-        </div>
+        )}
+
+        {/* Error State */}
+        {!loading && error && (
+          <div className="category-grid">
+            <p role="alert">{error}</p>
+          </div>
+        )}
+
+        {/* Empty State */}
+        {!loading && !error && categories.length === 0 && (
+          <div className="category-grid">
+            <p>No categories are available at the moment.</p>
+          </div>
+        )}
+
+        {/* Category Cards */}
+        {!loading && !error && categories.length > 0 && (
+          <div className="category-scroll-wrapper">
+            <div className="category-grid" ref={scrollRef}>
+              {categories.map((category) => (
+                <article
+                  className="category-card"
+                  key={category.id}
+                >
+                  {/* Category Image */}
+                  <Link
+                    to={`/shop?category=${encodeURIComponent(
+                      category.slug
+                    )}`}
+                    className="category-card-image"
+                    aria-label={`Explore ${category.name}`}
+                  >
+                    {category.image_url ? (
+                      <img
+                        src={category.image_url}
+                        alt={category.name}
+                        loading="lazy"
+                      />
+                    ) : (
+                      <div
+                        className="category-image-placeholder"
+                        role="img"
+                        aria-label={`${category.name} image unavailable`}
+                      >
+                        <span>3D PRINTING</span>
+                      </div>
+                    )}
+                  </Link>
+
+                  {/* Category Details */}
+                  <div className="category-card-content">
+                    <h3>{category.name}</h3>
+
+                    <p>
+                      {category.description ||
+                        "Explore our products and custom solutions in this category."}
+                    </p>
+
+                    <Link
+                      to={`/shop?category=${encodeURIComponent(
+                        category.slug
+                      )}`}
+                      className="category-card-link"
+                    >
+                      Explore Category
+                      <span>↗</span>
+                    </Link>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        )}
 
       </div>
     </section>

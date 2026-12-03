@@ -46,15 +46,18 @@ app.post(
 // ==========================================
 
 describe("Registration Validation", () => {
+    const validRegistrationData = {
+        fullName: "Madhan Raj",
+        email: "madhan@example.com",
+        phone: "+919876543210",
+        password: "SecurePass123",
+        confirmPassword: "SecurePass123"
+    };
+
     test("should accept valid registration data", async () => {
         const response = await request(app)
             .post("/register")
-            .send({
-                fullName: "Madhan Raj",
-                email: "madhan@example.com",
-                password: "SecurePass123",
-                confirmPassword: "SecurePass123"
-            });
+            .send(validRegistrationData);
 
         expect(response.statusCode).toBe(200);
         expect(response.body.success).toBe(true);
@@ -64,10 +67,8 @@ describe("Registration Validation", () => {
         const response = await request(app)
             .post("/register")
             .send({
-                fullName: "Madhan Raj",
-                email: "invalid-email",
-                password: "SecurePass123",
-                confirmPassword: "SecurePass123"
+                ...validRegistrationData,
+                email: "invalid-email"
             });
 
         expect(response.statusCode).toBe(400);
@@ -78,8 +79,7 @@ describe("Registration Validation", () => {
         const response = await request(app)
             .post("/register")
             .send({
-                fullName: "Madhan Raj",
-                email: "madhan@example.com",
+                ...validRegistrationData,
                 password: "123",
                 confirmPassword: "123"
             });
@@ -91,11 +91,30 @@ describe("Registration Validation", () => {
         const response = await request(app)
             .post("/register")
             .send({
-                fullName: "Madhan Raj",
-                email: "madhan@example.com",
-                password: "SecurePass123",
+                ...validRegistrationData,
                 confirmPassword: "DifferentPass123"
             });
+
+        expect(response.statusCode).toBe(400);
+    });
+
+    test("should reject an invalid phone number", async () => {
+        const response = await request(app)
+            .post("/register")
+            .send({
+                ...validRegistrationData,
+                phone: "123"
+            });
+
+        expect(response.statusCode).toBe(400);
+    });
+
+    test("should reject a missing phone number", async () => {
+        const { phone, ...data } = validRegistrationData;
+
+        const response = await request(app)
+            .post("/register")
+            .send(data);
 
         expect(response.statusCode).toBe(400);
     });
@@ -106,24 +125,38 @@ describe("Registration Validation", () => {
 // ==========================================
 
 describe("Login Validation", () => {
-    test("should accept valid login data", async () => {
+    const validLoginData = {
+        email: "madhan@example.com",
+        password: "SecurePass123",
+        accountType: "customer"
+    };
+
+    test("should accept valid customer login data", async () => {
         const response = await request(app)
             .post("/login")
-            .send({
-                email: "madhan@example.com",
-                password: "SecurePass123"
-            });
+            .send(validLoginData);
 
         expect(response.statusCode).toBe(200);
         expect(response.body.success).toBe(true);
+    });
+
+    test("should accept valid seller login data", async () => {
+        const response = await request(app)
+            .post("/login")
+            .send({
+                ...validLoginData,
+                accountType: "seller"
+            });
+
+        expect(response.statusCode).toBe(200);
     });
 
     test("should reject an invalid email", async () => {
         const response = await request(app)
             .post("/login")
             .send({
-                email: "invalid-email",
-                password: "SecurePass123"
+                ...validLoginData,
+                email: "invalid-email"
             });
 
         expect(response.statusCode).toBe(400);
@@ -133,9 +166,30 @@ describe("Login Validation", () => {
         const response = await request(app)
             .post("/login")
             .send({
-                email: "madhan@example.com",
+                ...validLoginData,
                 password: ""
             });
+
+        expect(response.statusCode).toBe(400);
+    });
+
+    test("should reject an invalid account type", async () => {
+        const response = await request(app)
+            .post("/login")
+            .send({
+                ...validLoginData,
+                accountType: "admin"
+            });
+
+        expect(response.statusCode).toBe(400);
+    });
+
+    test("should reject a missing account type", async () => {
+        const { accountType, ...data } = validLoginData;
+
+        const response = await request(app)
+            .post("/login")
+            .send(data);
 
         expect(response.statusCode).toBe(400);
     });

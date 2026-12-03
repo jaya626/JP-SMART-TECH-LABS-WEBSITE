@@ -1,16 +1,23 @@
-﻿
-import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+﻿import { useEffect, useMemo, useState } from "react";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 
-import { products, categories } from "../utils/products";
-import useCartStore from "../store/cartStore";
+import { getProducts } from "../services/productService";
+import { getCategories } from "../services/categoryService";
+import { getAuthSession } from "../services/api";
+import { getCart, addCartItem } from "../services/cartService";
+import {
+  getWishlist,
+  addWishlistItem,
+  removeWishlistItem,
+} from "../services/wishlistService";
 
 import "../styles/products.css";
 
 const PRODUCTS_PER_PAGE = 10;
+const API_PAGE_SIZE = 12;
 
 /* =========================================
    ICONS
@@ -47,89 +54,352 @@ function SearchIcon() {
 }
 
 /* =========================================
+   API RESPONSE HELPERS
+========================================= */
+
+const extractArray = (response) => {
+  if (Array.isArray(response)) return response;
+  if (Array.isArray(response?.data)) return response.data;
+  return [];
+};
+
+const getProductImage = (product) => {
+  const images = product.product_images || [];
+
+  const primaryImage =
+    images.find((image) => image.is_primary) || images[0];
+
+  return (
+    primaryImage?.public_url ||
+    primaryImage?.image_url ||
+    primaryImage?.url ||
+    product.image_url ||
+    null
+  );
+};
+
+const normalizeProduct = (product) => {
+  const pricePaise =
+    product.sale_price_paise ??
+    product.base_price_paise ??
+    0;
+
+  return {
+    ...product,
+    id: product.id,
+    name: product.name,
+    category: product.categories?.name || "Uncategorized",
+    price: Number(pricePaise) / 100,
+    image: getProductImage(product),
+    stock: null,
+  };
+};
+
+/* =========================================
    PRODUCTS PAGE
 ========================================= */
 
 export default function ProductsPage() {
-
-  /* ---------------------------------------
-     FILTER STATES
-  --------------------------------------- */
-
   const [category, setCategory] = useState("All");
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("default");
   const [currentPage, setCurrentPage] = useState(1);
 
+  const [products, setProducts] = useState([]);
+  const [categories, setCategories] = useState(["All"]);
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const session = getAuthSession();
+
+  const isCustomer = Boolean(
+    session?.access_token &&
+    session?.profile?.role === "customer"
+  );
+
+  const [cart, setCart] = useState([]);
   const [wishlist, setWishlist] = useState([]);
+  const [actionNotice, setActionNotice] = useState("");
 
-  /* ---------------------------------------
-     SHARED CART STORE
-  --------------------------------------- */
+  /* =========================================
+     LOAD CUSTOMER CART AND WISHLIST
+  ========================================= */
 
-  const addToCart = useCartStore(
-    (state) => state.addToCart
-  );
+  useEffect(() => {
+    if (!isCustomer) {
+      setCart([]);
+      setWishlist([]);
+      return;
+    }
 
-  const cart = useCartStore(
-    (state) => state.items
-  );
+    let isMounted = true;
 
-  const updateQuantity = useCartStore((state) => state.updateQuantity);
+    const loadCustomerShoppingData = async () => {
+      try {
+        const [cartData, wishlistData] = await Promise.all([
+          getCart(),
+          getWishlist(),
+        ]);
 
-  /* ---------------------------------------
-     WISHLIST
-  --------------------------------------- */
+        if (!isMounted) return;
 
-  const toggleWishlist = (productId) => {
-    setWishlist((previous) =>
-      previous.includes(productId)
-        ? previous.filter((id) => id !== productId)
-        : [...previous, productId]
+        setCart(
+          Array.isArray(cartData?.items)
+            ? cartData.items
+            : []
+        );
+
+        setWishlist(
+          Array.isArray(wishlistData?.items)
+            ? wishlistData.items.map((item) => item.product_id)
+            : []
+        );
+      } catch (err) {
+        console.error("Customer shopping data error:", err);
+      }
+    };
+
+    loadCustomerShoppingData();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [isCustomer]);
+
+  /* =========================================
+     CUSTOMER LOGIN CHECK
+  ========================================= */
+
+  const requireCustomerLogin = (action) => {
+    if (isCustomer) return true;
+
+    setActionNotice(
+      `Please log in with a customer account to ${action}. Redirecting to login...`
     );
+
+    window.setTimeout(() => {
+      navigate("/login", {
+        state: { from: location },
+      });
+    }, 900);
+
+    return false;
   };
 
-  /* ---------------------------------------
+  /* =========================================
+     FETCH PRODUCTS AND CATEGORIES
+  ========================================= */
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadShopData = async () => {
+      try {
+        setLoading(true);
+        setError("");
+
+        const firstResponse = await getProducts({
+          page: 1,
+          limit: API_PAGE_SIZE,
+        });
+
+        const firstPageProducts = extractArray(firstResponse);
+
+        const totalPages = Math.max(
+          1,
+          Number(firstResponse?.pagination?.totalPages) || 1
+        );
+
+        let allProducts = [...firstPageProducts];
+
+        for (let page = 2; page <= totalPages; page += 1) {
+          const pageResponse = await getProducts({
+            page,
+            limit: API_PAGE_SIZE,
+          });
+
+          allProducts = [
+            ...allProducts,
+            ...extractArray(pageResponse),
+          ];
+        }
+
+        let categoryNames = [];
+
+        try {
+          const categoryResponse = await getCategories();
+
+          categoryNames = extractArray(categoryResponse)
+            .filter((item) => item.is_active !== false)
+            .map((item) => item.name)
+            .filter(Boolean);
+        } catch (categoryError) {
+          console.error(
+            "Category loading failed:",
+            categoryError
+          );
+        }
+
+        if (categoryNames.length === 0) {
+          categoryNames = [
+            ...new Set(
+              allProducts
+                .map((product) => product.categories?.name)
+                .filter(Boolean)
+            ),
+          ];
+        }
+
+        if (!isMounted) return;
+
+        setProducts(allProducts.map(normalizeProduct));
+
+        setCategories([
+          "All",
+          ...categoryNames.filter((name) => name !== "All"),
+        ]);
+      } catch (err) {
+        console.error("Shop API error:", err);
+
+        if (isMounted) {
+          setError(
+            err.response?.data?.message ||
+            err.message ||
+            "Unable to load products. Please try again."
+          );
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    };
+
+    loadShopData();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  /* =========================================
      ADD TO CART
-  --------------------------------------- */
+  ========================================= */
 
-  const handleAddToCart = (product) => {
-    if (product.stock <= 0) return;
+  const handleAddToCart = async (product) => {
+    if (!requireCustomerLogin("add products to your cart")) {
+      return;
+    }
 
-    addToCart(product);
+    try {
+      setActionNotice("");
+
+      await addCartItem({
+        productId: product.id,
+        quantity: 1,
+      });
+
+      const updatedCart = await getCart();
+
+      setCart(
+        Array.isArray(updatedCart?.items)
+          ? updatedCart.items
+          : []
+      );
+
+      setActionNotice(`${product.name} added to your cart.`);
+    } catch (err) {
+      console.error("Add to cart failed:", err);
+
+      setActionNotice(
+        err.response?.data?.message ||
+        "Unable to add this product to your cart."
+      );
+    }
   };
 
-  /* ---------------------------------------
+  /* =========================================
+     WISHLIST
+  ========================================= */
+
+  const handleToggleWishlist = async (product) => {
+    if (!requireCustomerLogin("use your wishlist")) {
+      return;
+    }
+
+    try {
+      setActionNotice("");
+
+      if (wishlist.includes(product.id)) {
+        await removeWishlistItem(product.id);
+
+        setWishlist((previous) =>
+          previous.filter((id) => id !== product.id)
+        );
+
+        setActionNotice(
+          `${product.name} removed from your wishlist.`
+        );
+      } else {
+        await addWishlistItem(product.id);
+
+        setWishlist((previous) => [
+          ...previous,
+          product.id,
+        ]);
+
+        setActionNotice(
+          `${product.name} added to your wishlist.`
+        );
+      }
+    } catch (err) {
+      console.error("Wishlist update failed:", err);
+
+      setActionNotice(
+        err.response?.data?.message ||
+        "Unable to update your wishlist."
+      );
+    }
+  };
+
+  /* =========================================
      FILTER AND SORT PRODUCTS
-  --------------------------------------- */
+  ========================================= */
 
   const filteredProducts = useMemo(() => {
-
     let result = [...products];
 
-    // Category filter
     if (category !== "All") {
       result = result.filter(
         (product) => product.category === category
       );
     }
 
-    // Search filter
     if (search.trim()) {
+      const searchTerm = search.trim().toLowerCase();
+
       result = result.filter((product) =>
-        product.name
-          .toLowerCase()
-          .includes(search.trim().toLowerCase())
+        [
+          product.name,
+          product.short_description,
+          product.description,
+          product.sku,
+        ]
+          .filter(Boolean)
+          .some((value) =>
+            value.toLowerCase().includes(searchTerm)
+          )
       );
     }
 
-    // Sorting
     if (sort === "price-low") {
       result.sort((a, b) => a.price - b.price);
-
     } else if (sort === "price-high") {
       result.sort((a, b) => b.price - a.price);
-
     } else if (sort === "name") {
       result.sort((a, b) =>
         a.name.localeCompare(b.name)
@@ -137,12 +407,11 @@ export default function ProductsPage() {
     }
 
     return result;
+  }, [products, category, search, sort]);
 
-  }, [category, search, sort]);
-
-  /* ---------------------------------------
+  /* =========================================
      PAGINATION
-  --------------------------------------- */
+  ========================================= */
 
   const totalPages = Math.ceil(
     filteredProducts.length / PRODUCTS_PER_PAGE
@@ -156,19 +425,19 @@ export default function ProductsPage() {
     startIndex + PRODUCTS_PER_PAGE
   );
 
-  /* ---------------------------------------
+  /* =========================================
      CART QUANTITY
-  --------------------------------------- */
+  ========================================= */
 
   const getCartItem = (productId) => {
     return cart.find(
-      (item) => item.id === productId
+      (item) => item.product_id === productId
     );
   };
 
-  /* ---------------------------------------
+  /* =========================================
      CLEAR FILTERS
-  --------------------------------------- */
+  ========================================= */
 
   const clearFilters = () => {
     setCategory("All");
@@ -177,42 +446,46 @@ export default function ProductsPage() {
     setCurrentPage(1);
   };
 
-  /* =======================================
+  /* =========================================
      RENDER
-  ======================================= */
+  ========================================= */
 
   return (
     <>
       <Navbar />
 
       <main className="shop-page">
+        {actionNotice && (
+          <div
+            role="status"
+            aria-live="polite"
+            style={{
+              margin: "12px auto",
+              padding: "12px 18px",
+              maxWidth: "1200px",
+              borderRadius: "10px",
+              background: "#542177",
+              color: "#ffffff",
+              fontSize: "14px",
+              textAlign: "center",
+            }}
+          >
+            {actionNotice}
+          </div>
+        )}
 
         <div className="shop-container">
-
-          {/* =================================
-              SHOP TOOLBAR
-          ================================= */}
-
           <section className="shop-toolbar">
-
             <div className="shop-toolbar-title">
-
               <h2>
                 JP SMART TECH <span>LAB STORE</span>
               </h2>
 
-              <p>
-                Explore our products
-              </p>
-
+              <p>Explore our products</p>
             </div>
 
             <div className="shop-toolbar-right">
-
-              {/* SEARCH */}
-
               <div className="shop-search">
-
                 <SearchIcon />
 
                 <input
@@ -224,13 +497,9 @@ export default function ProductsPage() {
                     setCurrentPage(1);
                   }}
                 />
-
               </div>
 
-              {/* CATEGORY */}
-
               <div className="shop-category">
-
                 <label htmlFor="category-filter">
                   Category
                 </label>
@@ -243,28 +512,17 @@ export default function ProductsPage() {
                     setCurrentPage(1);
                   }}
                 >
-
                   {categories.map((item) => (
-
-                    <option
-                      key={item}
-                      value={item}
-                    >
+                    <option key={item} value={item}>
                       {item === "All"
                         ? "All Categories"
                         : item}
                     </option>
-
                   ))}
-
                 </select>
-
               </div>
 
-              {/* SORT */}
-
               <div className="shop-sort">
-
                 <label htmlFor="sort-products">
                   Sort By
                 </label>
@@ -277,41 +535,44 @@ export default function ProductsPage() {
                     setCurrentPage(1);
                   }}
                 >
-
-                  <option value="default">
-                    Default
-                  </option>
-
+                  <option value="default">Default</option>
                   <option value="price-low">
                     Price: Low to High
                   </option>
-
                   <option value="price-high">
                     Price: High to Low
                   </option>
-
                   <option value="name">
                     Name: A to Z
                   </option>
-
                 </select>
-
               </div>
-
             </div>
-
           </section>
 
-          {/* =================================
-              PRODUCTS GRID
-          ================================= */}
+          {loading && (
+            <div className="shop-empty">
+              <p>Loading products...</p>
+            </div>
+          )}
 
-          {currentProducts.length > 0 ? (
+          {!loading && error && (
+            <div className="shop-empty">
+              <h3>Unable to load products</h3>
+              <p>{error}</p>
 
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+              >
+                Try Again
+              </button>
+            </div>
+          )}
+
+          {!loading && !error && currentProducts.length > 0 && (
             <section className="products-grid">
-
               {currentProducts.map((product) => {
-
                 const isWishlisted =
                   wishlist.includes(product.id);
 
@@ -319,22 +580,16 @@ export default function ProductsPage() {
                   getCartItem(product.id);
 
                 return (
-
                   <article
                     className="product-card"
                     key={product.id}
                   >
-
-                    {/* PRODUCT IMAGE */}
-
                     <div className="product-image">
-
                       <Link
                         to={`/product/${product.id}`}
                         className="product-image-link"
                         aria-label={`View ${product.name}`}
                       >
-
                         {product.image ? (
                           <img
                             src={product.image}
@@ -342,27 +597,20 @@ export default function ProductsPage() {
                           />
                         ) : (
                           <span className="product-image-symbol">
-                            {String(product.id).padStart(2, "0")}
+                            {String(
+                              product.name
+                                .split(" ")
+                                .map((word) => word[0])
+                                .join("")
+                                .slice(0, 3)
+                            ).toUpperCase()}
                           </span>
                         )}
-
                       </Link>
 
-                      {/* STOCK STATUS */}
-
-                      <span
-                        className={`product-stock ${
-                          product.stock <= 0
-                            ? "out-of-stock"
-                            : ""
-                        }`}
-                      >
-                        {product.stock > 0
-                          ? "In Stock"
-                          : "Out of Stock"}
+                      <span className="product-stock">
+                        Availability on request
                       </span>
-
-                      {/* WISHLIST */}
 
                       <button
                         type="button"
@@ -370,7 +618,7 @@ export default function ProductsPage() {
                           isWishlisted ? "active" : ""
                         }`}
                         onClick={() =>
-                          toggleWishlist(product.id)
+                          handleToggleWishlist(product)
                         }
                         aria-label={
                           isWishlisted
@@ -379,17 +627,11 @@ export default function ProductsPage() {
                         }
                         aria-pressed={isWishlisted}
                       >
-                        <HeartIcon
-                          filled={isWishlisted}
-                        />
+                        <HeartIcon filled={isWishlisted} />
                       </button>
-
                     </div>
 
-                    {/* PRODUCT DETAILS */}
-
                     <div className="product-details">
-
                       <span className="product-category">
                         {product.category}
                       </span>
@@ -401,72 +643,71 @@ export default function ProductsPage() {
                         <h3>{product.name}</h3>
                       </Link>
 
-                      {/* PRICE */}
-
                       <div className="product-card-bottom">
-
                         <span className="product-price">
-                          ₹{product.price.toLocaleString("en-IN")}
+                          ₹
+                          {product.price.toLocaleString("en-IN", {
+                            maximumFractionDigits: 2,
+                          })}
                         </span>
 
-                        {cartItem && (<div className="cart-quantity-control"><button type="button" onClick={() => updateQuantity(product.id, cartItem.quantity - 1, product.stock)} aria-label="Decrease quantity">−</button><span>{cartItem.quantity}</span><button type="button" onClick={() => updateQuantity(product.id, cartItem.quantity + 1, product.stock)} disabled={cartItem.quantity >= product.stock} aria-label="Increase quantity">+</button></div>)}
-
+                        {cartItem && (
+                          <span className="cart-quantity">
+                            Qty: {cartItem.quantity}
+                          </span>
+                        )}
                       </div>
 
-                      {/* ADD TO CART */}
+                      <button
+                        type="button"
+                        className={`add-cart-btn ${
+                          cartItem ? "added" : ""
+                        }`}
+                        onClick={() =>
+                          handleAddToCart(product)
+                        }
+                      >
+                        <CartIcon />
 
-                      {product.stock <= 0 ? (<button type="button" className="add-cart-btn" disabled><CartIcon /><span>Out of Stock</span></button>) : cartItem ? (<Link to="/cart" className="add-cart-btn added"><CartIcon /><span>Go to Cart</span></Link>) : (<button type="button" className="add-cart-btn" onClick={() => handleAddToCart(product)}><CartIcon /><span>Add to Cart</span></button>)}
-
+                        <span>
+                          {cartItem
+                            ? "Add Another"
+                            : "Add to Cart"}
+                        </span>
+                      </button>
                     </div>
-
                   </article>
-
                 );
-
               })}
-
             </section>
-
-          ) : (
-
-            /* =================================
-               NO PRODUCTS FOUND
-            ================================= */
-
-            <div className="shop-empty">
-
-              <SearchIcon />
-
-              <h3>No products found</h3>
-
-              <p>
-                Try changing your search or category filters.
-              </p>
-
-              <button
-                type="button"
-                onClick={clearFilters}
-              >
-                Clear Filters
-              </button>
-
-            </div>
-
           )}
 
-          {/* =================================
-              PAGINATION
-          ================================= */}
+          {!loading &&
+            !error &&
+            currentProducts.length === 0 && (
+              <div className="shop-empty">
+                <SearchIcon />
 
-          {totalPages > 1 && (
+                <h3>No products found</h3>
 
+                <p>
+                  Try changing your search or category filters.
+                </p>
+
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                >
+                  Clear Filters
+                </button>
+              </div>
+            )}
+
+          {!loading && !error && totalPages > 1 && (
             <nav
               className="shop-pagination"
               aria-label="Product pagination"
             >
-
-              {/* PREVIOUS */}
-
               <button
                 type="button"
                 disabled={currentPage === 1}
@@ -475,34 +716,24 @@ export default function ProductsPage() {
                 }
                 aria-label="Previous page"
               >
-                â€¹
+                ‹
               </button>
-
-              {/* PAGE NUMBERS */}
 
               {Array.from(
                 { length: totalPages },
                 (_, index) => index + 1
               ).map((page) => (
-
                 <button
                   type="button"
                   key={page}
                   className={
-                    currentPage === page
-                      ? "active"
-                      : ""
+                    currentPage === page ? "active" : ""
                   }
-                  onClick={() =>
-                    setCurrentPage(page)
-                  }
+                  onClick={() => setCurrentPage(page)}
                 >
                   {page}
                 </button>
-
               ))}
-
-              {/* NEXT */}
 
               <button
                 type="button"
@@ -512,21 +743,14 @@ export default function ProductsPage() {
                 }
                 aria-label="Next page"
               >
-                â€º
+                ›
               </button>
-
             </nav>
-
           )}
-
         </div>
-
       </main>
 
       <Footer />
     </>
   );
 }
-
-
-

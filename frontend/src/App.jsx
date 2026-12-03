@@ -4,6 +4,7 @@ import { Routes, Route } from "react-router-dom";
 // Layouts
 import Navbar from "./components/layout/Navbar";
 import SellerLayout from "./components/seller/SellerLayout";
+import ProtectedRoute from "./components/ProtectedRoute";
 
 // Customer Pages
 import HomePage from "./pages/HomePage";
@@ -43,42 +44,41 @@ import SellerReviews from "./pages/seller/SellerReviews";
 import SellerStoreManagement from "./pages/seller/SellerStoreManagement";
 import SellerCustomStudio from "./pages/seller/SellerCustomStudio";
 
-//create account
+// Registration
 import CreateAccountPage from "./pages/CreateAccountPage";
-
 
 function App() {
   return (
     <Routes>
-      {/* CUSTOMER WEBSITE */}
+      {/* PUBLIC CUSTOMER WEBSITE */}
 
       <Route path="/" element={<HomePage />} />
-
       <Route path="/about" element={<AboutPage />} />
-
       <Route path="/shop" element={<ProductsPage />} />
-
-      <Route path="/product/:productId" element={<ProductDetailsPage />}/>
-
+      <Route
+        path="/product/:productId"
+        element={<ProductDetailsPage />}
+      />
       <Route path="/materials" element={<MaterialsPage />} />
-
       <Route
         path="/terms-and-conditions"
         element={<TermsConditionsPage />}
       />
-
-      <Route path="/cart" element={<CartPage />} />
-
-      <Route path="/wishlist" element={<WishlistPage />} />
-
+      {/* CUSTOMER-ONLY CART AND WISHLIST */}
+      <Route element={<ProtectedRoute allowedRoles={["customer"]} />}>
+        <Route path="/cart" element={<CartPage />} />
+        <Route path="/wishlist" element={<WishlistPage />} />
+      </Route>
       <Route path="/checkout" element={<CheckoutPage />} />
 
-      {/* CUSTOMER ACCOUNT */}
+      {/* CUSTOMER ACCOUNT - CUSTOMER ROLE ONLY */}
 
-      <Route
-        path="/customer-account"
-        element={<CustomerAccountPage />}
-      />
+      <Route element={<ProtectedRoute allowedRoles={["customer"]} />}>
+        <Route
+          path="/customer-account"
+          element={<CustomerAccountPage />}
+        />
+      </Route>
 
       {/* PAYMENT ROUTES */}
 
@@ -86,12 +86,10 @@ function App() {
         path="/payment-processing"
         element={<PaymentProcessingPage />}
       />
-
       <Route
         path="/payment-success"
         element={<PaymentSuccessPage />}
       />
-
       <Route
         path="/payment-failed"
         element={<PaymentFailedPage />}
@@ -109,47 +107,48 @@ function App() {
         }
       />
 
-      {/* SERVICES */}
+      {/* REGISTRATION */}
+
+      <Route
+        path="/register"
+        element={<CreateAccountPage />}
+      />
+
+      {/* PUBLIC SERVICES */}
 
       <Route path="/services" element={<ServicesPage />} />
-
       <Route
         path="/services/:serviceSlug"
         element={<ServiceDetailPage />}
       />
-
-      {/* CONTACT */}
-
       <Route path="/contact" element={<ContactPage />} />
 
-      {/* SELLER ACCOUNT */}
+      {/* SELLER ACCOUNT - SELLER ROLE ONLY */}
 
-      <Route path="/seller" element={<SellerLayout />}>
-        <Route index element={<SellerDashboard />} />
-
-        <Route path="dashboard" element={<SellerDashboard />} />
-        <Route path="products" element={<SellerProducts />} />
-        <Route path="categories" element={<SellerCategories />} />
-        <Route path="coupons" element={<SellerCoupons />} />
-        <Route path="inbox" element={<SellerInbox />} />
-        <Route path="orders" element={<SellerOrders />} />
-        <Route path="inventory" element={<SellerInventory />} />
-        <Route path="analytics" element={<SellerAnalytics />} />
-        <Route path="payments" element={<SellerPayments />} />
-        <Route path="settings" element={<SellerSettings />} />
-        <Route path="reviews" element={<SellerReviews />} />
-        <Route
-          path="store-management"
-          element={<SellerStoreManagement />}
-        />
-        <Route
-          path="custom-studio"
-          element={<SellerCustomStudio />}
-        />
+      <Route element={<ProtectedRoute allowedRoles={["seller"]} />}>
+        <Route path="/seller" element={<SellerLayout />}>
+          <Route index element={<SellerDashboard />} />
+          <Route path="dashboard" element={<SellerDashboard />} />
+          <Route path="products" element={<SellerProducts />} />
+          <Route path="categories" element={<SellerCategories />} />
+          <Route path="coupons" element={<SellerCoupons />} />
+          <Route path="inbox" element={<SellerInbox />} />
+          <Route path="orders" element={<SellerOrders />} />
+          <Route path="inventory" element={<SellerInventory />} />
+          <Route path="analytics" element={<SellerAnalytics />} />
+          <Route path="payments" element={<SellerPayments />} />
+          <Route path="settings" element={<SellerSettings />} />
+          <Route path="reviews" element={<SellerReviews />} />
+          <Route
+            path="store-management"
+            element={<SellerStoreManagement />}
+          />
+          <Route
+            path="custom-studio"
+            element={<SellerCustomStudio />}
+          />
+        </Route>
       </Route>
-
-      <Route path="/register" element={<CreateAccountPage />} />
-      
     </Routes>
   );
 }

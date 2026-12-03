@@ -1,5 +1,6 @@
-
+﻿
 import { useState } from "react";
+import { getAuthSession } from "../../services/api";
 import { NavLink, Link } from "react-router-dom";
 import "./Navbar.css";
 
@@ -55,6 +56,17 @@ function MenuIcon({ open }) {
 function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+
+  // Detect the currently logged-in account
+  const session = getAuthSession();
+  const userRole = session?.profile?.role;
+
+  const accountPath =
+    session?.access_token && userRole === "customer"
+      ? "/customer-account"
+      : session?.access_token && userRole === "seller"
+        ? "/seller/dashboard"
+        : "/login";
 
   // Temporary values until wishlist and cart are connected.
   const cartCount = 0;
@@ -184,7 +196,7 @@ function Navbar() {
                   onClick={closeMenus}
                 >
                   <span>Login</span>
-                  <span className="menu-arrow">→</span>
+                  <span className="menu-arrow">â†’</span>
                 </Link>
 
                 <Link
@@ -193,18 +205,18 @@ function Navbar() {
                   onClick={closeMenus}
                 >
                   <span>Create Account</span>
-                  <span className="menu-arrow">→</span>
+                  <span className="menu-arrow">â†’</span>
                 </Link>
 
                 <div className="profile-dropdown-divider" />
 
                 <Link
-                  to="/account"
+                  to={accountPath}
                   className="profile-menu-item"
                   onClick={closeMenus}
                 >
                   <span>My Account</span>
-                  <span className="menu-arrow">→</span>
+                  <span className="menu-arrow">â†’</span>
                 </Link>
 
                 <Link
@@ -213,7 +225,7 @@ function Navbar() {
                   onClick={closeMenus}
                 >
                   <span>My Orders</span>
-                  <span className="menu-arrow">→</span>
+                  <span className="menu-arrow">â†’</span>
                 </Link>
 
               </div>
@@ -238,3 +250,5 @@ function Navbar() {
 }
 
 export default Navbar;
+
+

@@ -3,6 +3,7 @@ const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
 const morgan = require("morgan");
+const rateLimit = require("express-rate-limit");
 
 // ==========================================
 // CONFIGURATION
@@ -11,52 +12,70 @@ const morgan = require("morgan");
 const env = require("./config/env");
 
 // ==========================================
-// MIDDLEWARE IMPORTS
+// ROUTE IMPORTS
+// ==========================================
+
+// Authentication
+const authRoutes = require("./modules/auth/auth.routes");
+
+// Customer Categories
+const categoryRoutes = require("./modules/categories/category.routes");
+
+// Products
+const productRoutes = require("./modules/products/product.routes");
+const productImageRoutes = require("./modules/products/product-image.routes");
+const productMaterialRoutes = require("./modules/products/product-material.routes");
+const cartRoutes = require("./modules/cart/cart.routes");
+const wishlistRoutes = require("./modules/wishlist/wishlist.routes");
+
+// ==========================================
+// ERROR MIDDLEWARE
 // ==========================================
 
 const notFound = require("./middleware/notFound");
 const errorHandler = require("./middleware/errorHandler");
-const { apiRateLimiter } = require("./middleware/rateLimiter");
 
 // ==========================================
-// INITIALIZE EXPRESS
+// EXPRESS APPLICATION
 // ==========================================
 
 const app = express();
 
 // ==========================================
-// 1. SECURITY MIDDLEWARE
+// SECURITY MIDDLEWARE
 // ==========================================
 
 app.use(helmet());
-
-// ==========================================
-// 2. CORS CONFIGURATION
-// ==========================================
 
 app.use(
     cors({
         origin: env.FRONTEND_URL,
         credentials: true,
-        methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allowedHeaders: ["Content-Type", "Authorization"]
+        methods: [
+            "GET",
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+            "OPTIONS"
+        ],
+        allowedHeaders: [
+            "Content-Type",
+            "Authorization"
+        ]
     })
 );
 
 // ==========================================
-// 3. REQUEST LOGGING
+// REQUEST LOGGING
 // ==========================================
 
-app.use(
-    morgan(
-        env.NODE_ENV === "production"
-            ? "combined"
-            : "dev"
-    )
-);
+if (env.NODE_ENV === "development") {
+    app.use(morgan("dev"));
+}
 
 // ==========================================
-// 4. BODY PARSING
+// BODY PARSING
 // ==========================================
 
 app.use(express.json({ limit: "1mb" }));
@@ -69,49 +88,125 @@ app.use(
 );
 
 // ==========================================
-// 5. ROOT ENDPOINT
+// ROOT ROUTE
 // ==========================================
 
 app.get("/", (req, res) => {
     res.status(200).json({
         success: true,
         message: "Welcome to JP SMART TECH LABS API",
-        status: "Backend is running successfully"
+        version: env.API_VERSION,
+        environment: env.NODE_ENV
     });
 });
 
 // ==========================================
-// 6. HEALTH CHECK ENDPOINT
+// HEALTH CHECK
 // ==========================================
 
 app.get(`/api/${env.API_VERSION}/health`, (req, res) => {
     res.status(200).json({
         success: true,
-        message: "JP SMART TECH LABS API is healthy"
+        message: "JP SMART TECH LABS Backend is running",
+        timestamp: new Date().toISOString()
     });
 });
 
 // ==========================================
-// 7. API RATE LIMITING
+// API RATE LIMITER
 // ==========================================
 
-app.use(`/api/${env.API_VERSION}`, (req, res, next) => {
-    // Exclude health checks from rate limiting
-    if (req.path === "/health") {
-        return next();
-    }
+const apiLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 100,
+    standardHeaders: true,
+    legacyHeaders: false,
 
-    return apiRateLimiter(req, res, next);
+    skip: (req) => req.path === "/health",
+
+    message: {
+        success: false,
+        message: "Too many requests. Please try again later."
+    }
 });
 
+app.use(`/api/${env.API_VERSION}`, apiLimiter);
+
 // ==========================================
-// 8. 404 NOT FOUND MIDDLEWARE
+// AUTHENTICATION ROUTES
+// ==========================================
+
+app.use(
+    `/api/${env.API_VERSION}/auth`,
+    authRoutes
+);
+
+// ==========================================
+// ==========================================
+// CUSTOMER CART ROUTES
+// ==========================================
+
+app.use(
+    `/api/${env.API_VERSION}/cart`,
+    cartRoutes
+);
+
+// ==========================================
+// CUSTOMER WISHLIST ROUTES
+// ==========================================
+
+app.use(
+    `/api/${env.API_VERSION}/wishlist`,
+    wishlistRoutes
+);
+
+// ==========================================
+// CUSTOMER CATEGORY ROUTES
+// PUBLIC READ-ONLY ACCESS
+// ==========================================
+
+app.use(
+    `/api/${env.API_VERSION}/categories`,
+    categoryRoutes
+);
+
+// ==========================================
+// PRODUCT MATERIAL ROUTES
+// ==========================================
+
+app.use(
+    `/api/${env.API_VERSION}/products`,
+    productMaterialRoutes
+);
+
+// ==========================================
+// PRODUCT CRUD ROUTES
+// IMPORTANT: Mount before image routes
+// ==========================================
+
+app.use(
+    `/api/${env.API_VERSION}/products`,
+    productRoutes
+);
+
+// ==========================================
+// PRODUCT IMAGE ROUTES
+// Protected by authentication middleware
+// ==========================================
+
+app.use(
+    `/api/${env.API_VERSION}/products`,
+    productImageRoutes
+);
+
+// ==========================================
+// 404 NOT FOUND HANDLER
 // ==========================================
 
 app.use(notFound);
 
 // ==========================================
-// 9. CENTRALIZED ERROR HANDLER
+// GLOBAL ERROR HANDLER
 // ==========================================
 
 app.use(errorHandler);
@@ -121,3 +216,8 @@ app.use(errorHandler);
 // ==========================================
 
 module.exports = app;
+
+
+
+
+
