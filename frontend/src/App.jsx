@@ -18,6 +18,8 @@ import CartPage from "./pages/CartPage";
 import WishlistPage from "./pages/WishlistPage";
 import CheckoutPage from "./pages/CheckoutPage";
 import Login from "./pages/Login";
+import ForgotPasswordPage from "./pages/ForgotPasswordPage";
+import ResetPasswordPage from "./pages/ResetPasswordPage";
 import MaterialsPage from "./pages/MaterialsPage";
 import TermsConditionsPage from "./pages/TermsConditionsPage";
 
@@ -103,6 +105,28 @@ function App() {
           <>
             <Navbar />
             <Login />
+          </>
+        }
+      />
+
+      {/* PASSWORD RECOVERY */}
+
+      <Route
+        path="/forgot-password"
+        element={
+          <>
+            <Navbar />
+            <ForgotPasswordPage />
+          </>
+        }
+      />
+
+      <Route
+        path="/reset-password"
+        element={
+          <>
+            <Navbar />
+            <ResetPasswordPage />
           </>
         }
       />

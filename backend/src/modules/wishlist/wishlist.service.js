@@ -1,4 +1,5 @@
 const ApiError = require("../../utils/ApiError");
+const { withImageUrls } = require("../products/product-image.service");
 
 // ==========================================
 // GET OR CREATE CUSTOMER WISHLIST
@@ -64,6 +65,10 @@ const getWishlist = async (supabase, userId) => {
                 base_price_paise,
                 sale_price_paise,
                 status,
+                categories (
+                    id,
+                    name
+                ),
                 product_images (
                     id,
                     storage_path,
@@ -74,7 +79,8 @@ const getWishlist = async (supabase, userId) => {
             )
         `)
         .eq("wishlist_id", wishlist.id)
-        .order("created_at", { ascending: false });
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false });
 
     if (error) {
         console.error("[GET WISHLIST ITEMS ERROR]:", error);
@@ -83,7 +89,17 @@ const getWishlist = async (supabase, userId) => {
 
     return {
         ...wishlist,
-        items: items || []
+        items: (items || []).map((item) =>
+            item.products
+                ? {
+                    ...item,
+                    products: {
+                        ...item.products,
+                        product_images: withImageUrls(item.products.product_images)
+                    }
+                }
+                : item
+        )
     };
 };
 

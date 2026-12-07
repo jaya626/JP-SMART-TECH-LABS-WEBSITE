@@ -9,6 +9,9 @@ import {
   AlertCircle
 } from "lucide-react";
 
+import { changePassword } from "../../services/authService";
+import { getApiErrorMessage } from "../../services/api";
+
 const SecuritySection = () => {
   const [showPassword, setShowPassword] = useState({
     current: false,
@@ -23,6 +26,8 @@ const SecuritySection = () => {
   });
 
   const [message, setMessage] = useState("");
+  const [messageType, setMessageType] = useState("error");
+  const [isSaving, setIsSaving] = useState(false);
 
   const toggleVisibility = (field) => {
     setShowPassword(previous => ({
@@ -40,8 +45,17 @@ const SecuritySection = () => {
     setMessage("");
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+
+    if (isSaving) return;
+
+    setMessageType("error");
+
+    if (!passwords.current) {
+      setMessage("Enter your current password.");
+      return;
+    }
 
     if (passwords.new.length < 8) {
       setMessage("New password must contain at least 8 characters.");
@@ -58,14 +72,35 @@ const SecuritySection = () => {
       return;
     }
 
+    if (passwords.new === passwords.current) {
+      setMessage("New password must be different from your current password.");
+      return;
+    }
+
     if (passwords.new !== passwords.confirm) {
       setMessage("New password and confirmation do not match.");
       return;
     }
 
-    setMessage(
-      "Password form validated. Connect your authentication backend to update the password securely."
-    );
+    setIsSaving(true);
+    setMessage("");
+
+    try {
+      const result = await changePassword({
+        currentPassword: passwords.current,
+        newPassword: passwords.new,
+        confirmPassword: passwords.confirm,
+      });
+
+      setPasswords({ current: "", new: "", confirm: "" });
+      setMessageType("success");
+      setMessage(result || "Password changed successfully.");
+    } catch (error) {
+      setMessageType("error");
+      setMessage(getApiErrorMessage(error, "Unable to change your password."));
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const passwordChecks = [
@@ -96,6 +131,8 @@ const SecuritySection = () => {
           value={passwords[name]}
           onChange={handleChange}
           placeholder={placeholder}
+          autoComplete={name === "current" ? "current-password" : "new-password"}
+          disabled={isSaving}
           required
         />
 
@@ -152,7 +189,7 @@ const SecuritySection = () => {
           </div>
         </div>
 
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} noValidate>
 
           {renderPasswordField(
             "Current Password",
@@ -189,8 +226,13 @@ const SecuritySection = () => {
           )}
 
           {message && (
-            <div className="security-message">
-              <AlertCircle size={17} />
+            <div
+              className={`security-message ${messageType}`}
+              role={messageType === "error" ? "alert" : "status"}
+            >
+              {messageType === "success"
+                ? <CheckCircle size={17} />
+                : <AlertCircle size={17} />}
               <span>{message}</span>
             </div>
           )}
@@ -199,6 +241,7 @@ const SecuritySection = () => {
             <button
               type="button"
               className="security-reset-button"
+              disabled={isSaving}
               onClick={() => {
                 setPasswords({
                   current: "",
@@ -214,9 +257,10 @@ const SecuritySection = () => {
             <button
               type="submit"
               className="security-save-button"
+              disabled={isSaving}
             >
               <ShieldCheck size={17} />
-              Update Password
+              {isSaving ? "Updating..." : "Update Password"}
             </button>
           </div>
 

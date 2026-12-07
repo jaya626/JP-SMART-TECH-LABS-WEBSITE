@@ -1,4 +1,8 @@
-﻿import {
+﻿import { Link } from "react-router-dom";
+import {
+  ShoppingBag,
+  ShoppingCart,
+  MessageCircle,
   LayoutDashboard,
   UserRound,
   Package,
@@ -18,12 +22,27 @@ const menuItems = [
   { id: "wishlist", label: "My Wishlist", icon: Heart },
 ];
 
+// Support chat on WhatsApp: +91 83006 35597
+const SUPPORT_WHATSAPP_URL =
+  "https://wa.me/918300635597?text=" +
+  encodeURIComponent("Hello JP Smart Tech Labs, I need help with my account.");
+
+const shopLinks = [
+  { to: "/shop", label: "Go to Shop", icon: ShoppingBag },
+  { to: "/wishlist", label: "Wishlist", icon: Heart, countKey: "wishlist" },
+  { to: "/cart", label: "Cart", icon: ShoppingCart, countKey: "cart" },
+];
+
 const AccountSidebar = ({
   activeSection,
   onNavigate,
   isOpen,
   onClose,
+  wishlistCount = 0,
+  cartCount = 0,
 }) => {
+  const counts = { wishlist: wishlistCount, cart: cartCount };
+
   const handleNavigation = (id) => {
     onNavigate(id);
     onClose?.();
@@ -49,6 +68,7 @@ const AccountSidebar = ({
           </div>
 
           <button
+            type="button"
             className="sidebar-close"
             onClick={onClose}
             aria-label="Close sidebar"
@@ -70,7 +90,9 @@ const AccountSidebar = ({
 
             return (
               <button
+                type="button"
                 key={item.id}
+                aria-current={isActive ? "page" : undefined}
                 className={`account-nav-item ${isActive ? "active" : ""}`}
                 onClick={() => handleNavigation(item.id)}
               >
@@ -89,6 +111,34 @@ const AccountSidebar = ({
           })}
         </nav>
 
+        <div className="account-menu-heading account-menu-heading-shop">
+          SHOP
+        </div>
+
+        <nav className="account-navigation" aria-label="Shop">
+          {shopLinks.map((item) => {
+            const Icon = item.icon;
+            const count = item.countKey ? counts[item.countKey] : 0;
+
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                className="account-nav-item"
+                onClick={onClose}
+              >
+                <Icon size={19} strokeWidth={2} />
+                <span>{item.label}</span>
+                {count > 0 && (
+                  <span className="account-nav-count">
+                    {count > 99 ? "99+" : count}
+                  </span>
+                )}
+              </Link>
+            );
+          })}
+        </nav>
+
         <div className="account-sidebar-bottom">
 
           <div className="account-help-card">
@@ -102,12 +152,20 @@ const AccountSidebar = ({
               We're here to help with your orders and account.
             </p>
 
-            <a href="mailto:jpsmarttechlabs@gmail.com">
+            <a
+              href={SUPPORT_WHATSAPP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="account-whatsapp-link"
+              aria-label="Contact support on WhatsApp (opens in a new tab)"
+            >
+              <MessageCircle size={16} />
               Contact Support
             </a>
           </div>
 
           <button
+            type="button"
             className="account-logout-button"
             onClick={() => handleNavigation("logout")}
           >

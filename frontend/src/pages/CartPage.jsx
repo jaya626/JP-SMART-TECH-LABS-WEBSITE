@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ShoppingBag,
@@ -12,48 +12,46 @@ import {
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 
-import { getProductById } from "../services/productService";
+import { getApiErrorMessage } from "../services/api";
 import {
   getCart,
   updateCartItem,
   removeCartItem,
+  clearCart,
 } from "../services/cartService";
+import useShopCountsStore from "../store/shopCountsStore";
 
 import "../styles/cart.css";
+
+const MAX_CART_QUANTITY = 99;
 
 /* =========================================
    HELPERS
 ========================================= */
 
-const formatPrice = (price) =>
-  `â‚¹${Number(price || 0).toLocaleString("en-IN")}`;
+const formatPaise = (paise) =>
+  `₹${(Number(paise || 0) / 100).toLocaleString("en-IN", {
+    maximumFractionDigits: 2,
+  })}`;
 
-function extractProduct(response) {
-  return (
-    response?.data?.data ||
-    response?.data ||
-    response
-  );
-}
-
-function normalizeProduct(product) {
-  const images = product?.product_images || [];
-
-  const primaryImage =
-    images.find((image) => image.is_primary) ||
-    images[0];
-
-  const image =
-    primaryImage?.public_url ||
-    primaryImage?.image_url ||
-    primaryImage?.url ||
-    product?.image_url ||
-    null;
+// The cart API returns live prices, images and material for each line.
+function normalizeCartItem(item) {
+  const product = item.products || {};
+  const image = product.product_images?.[0] || null;
 
   return {
-    name: product?.name || "Untitled Product",
-    category: product?.categories?.name || "Uncategorized",
-    image,
+    id: item.id,
+    productId: item.product_id,
+    name: product.name || "Product unavailable",
+    category: product.categories?.name || "Uncategorized",
+    image: image?.image_url || null,
+    imageAlt: image?.alt_text || product.name || "Product image",
+    material: item.material?.name || null,
+    quantity: Number(item.quantity || 1),
+    unitPaise: item.unit_price_paise,
+    linePaise: item.line_total_paise,
+    priceChanged: Boolean(item.price_changed),
+    unavailable: !item.is_available,
   };
 }
 
@@ -63,156 +61,127 @@ function normalizeProduct(product) {
 
 export default function CartPage() {
   const [cartProducts, setCartProducts] = useState([]);
+  const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [actionLoading, setActionLoading] = useState(false);
+  const [pendingIds, setPendingIds] = useState(() => new Set());
+  const [clearing, setClearing] = useState(false);
 
   /* ---------------------------------------
      FETCH CUSTOMER CART
+     (silent = refresh in place without the loading screen)
   --------------------------------------- */
 
-  const fetchCartData = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError("");
-
-      const cart = await getCart();
-      const items = Array.isArray(cart?.items) ? cart.items : [];
-
-      const results = await Promise.all(
-        items.map(async (cartItem) => {
-          const productId = cartItem.product_id;
-          const nestedProduct = cartItem.products || {};
-
-          let productDetails = {
-            name: nestedProduct.name || "Product Unavailable",
-            category: "Uncategorized",
-            image: null,
-          };
-
-          let unavailable =
-            !nestedProduct.id ||
-            nestedProduct.status !== "active";
-
-          if (productId && !unavailable) {
-            try {
-              const response = await getProductById(productId);
-              const product = extractProduct(response);
-
-              if (product?.id) {
-                productDetails = normalizeProduct(product);
-                unavailable = product.status !== "active";
-              }
-            } catch (productError) {
-              // Use the product information returned by the cart API.
-              console.warn(
-                `Using saved cart product data for ${productId}:`,
-                productError
-              );
-            }
-          }
-
-          const savedPrice = Number(
-            cartItem.price_at_addition_paise ?? 0
-          );
-
-          return {
-            id: cartItem.id,
-            productId,
-            name: productDetails.name,
-            category: productDetails.category,
-            image: productDetails.image,
-            quantity: Number(cartItem.quantity || 1),
-            price: savedPrice / 100,
-            unavailable,
-          };
-        })
-      );
-
-      setCartProducts(results);
-    } catch (fetchError) {
-      console.error("Cart API error:", fetchError);
-
-      setError(
-        fetchError?.message ||
-        "Unable to load your cart. Please try again."
-      );
-    } finally {
-      setLoading(false);
-    }
+  const applyCart = useCallback((cart) => {
+    setCartProducts((cart?.items || []).map(normalizeCartItem));
+    setSummary(cart?.summary || null);
+    useShopCountsStore.getState().setCartFromResponse(cart);
   }, []);
+
+  const fetchCartData = useCallback(
+    async ({ silent = false } = {}) => {
+      try {
+        if (!silent) setLoading(true);
+        setError("");
+
+        applyCart(await getCart());
+      } catch (fetchError) {
+        console.error("Cart API error:", fetchError);
+        setError(
+          getApiErrorMessage(
+            fetchError,
+            "Unable to load your cart. Please try again."
+          )
+        );
+      } finally {
+        if (!silent) setLoading(false);
+      }
+    },
+    [applyCart]
+  );
 
   useEffect(() => {
     fetchCartData();
   }, [fetchCartData]);
 
   /* ---------------------------------------
-     UPDATE QUANTITY
+     PER-ITEM ACTIONS
   --------------------------------------- */
 
-  const handleUpdateQuantity = async (itemId, quantity) => {
-    try {
-      setActionLoading(true);
-      setError("");
+  const setItemPending = (itemId, pending) => {
+    setPendingIds((current) => {
+      const next = new Set(current);
+      if (pending) next.add(itemId);
+      else next.delete(itemId);
+      return next;
+    });
+  };
 
-      await updateCartItem(itemId, quantity);
-      await fetchCartData();
-    } catch (updateError) {
-      console.error("Cart quantity update error:", updateError);
-      setError(
-        updateError?.message ||
-        "Unable to update cart quantity."
-      );
+  const runItemAction = async (itemId, action, fallbackMessage) => {
+    if (pendingIds.has(itemId) || clearing) return;
+
+    setItemPending(itemId, true);
+    setError("");
+
+    try {
+      await action();
+      await fetchCartData({ silent: true });
+    } catch (actionError) {
+      console.error("Cart action error:", actionError);
+      setError(getApiErrorMessage(actionError, fallbackMessage));
+
+      // The item may have changed elsewhere: show the real cart.
+      if (actionError?.status === 404) {
+        await fetchCartData({ silent: true });
+      }
     } finally {
-      setActionLoading(false);
+      setItemPending(itemId, false);
+    }
+  };
+
+  const handleUpdateQuantity = (itemId, quantity) =>
+    runItemAction(
+      itemId,
+      () => updateCartItem(itemId, quantity),
+      "Unable to update cart quantity."
+    );
+
+  const handleRemoveItem = (itemId) =>
+    runItemAction(
+      itemId,
+      () => removeCartItem(itemId),
+      "Unable to remove this product."
+    );
+
+  const handleClearCart = async () => {
+    if (clearing || cartProducts.length === 0) return;
+
+    if (!window.confirm("Remove all products from your cart?")) return;
+
+    setClearing(true);
+    setError("");
+
+    try {
+      await clearCart();
+      await fetchCartData({ silent: true });
+    } catch (clearError) {
+      console.error("Clear cart error:", clearError);
+      setError(getApiErrorMessage(clearError, "Unable to clear your cart."));
+    } finally {
+      setClearing(false);
     }
   };
 
   /* ---------------------------------------
-     REMOVE CART ITEM
+     CART CALCULATIONS (from the server summary)
   --------------------------------------- */
 
-  const handleRemoveItem = async (itemId) => {
-    try {
-      setActionLoading(true);
-      setError("");
-
-      await removeCartItem(itemId);
-      await fetchCartData();
-    } catch (removeError) {
-      console.error("Cart remove error:", removeError);
-      setError(
-        removeError?.message ||
-        "Unable to remove this product."
-      );
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  /* ---------------------------------------
-     CART CALCULATIONS
-  --------------------------------------- */
-
-  const availableProducts = useMemo(
-    () => cartProducts.filter((item) => !item.unavailable),
-    [cartProducts]
-  );
-
-  const subtotal = availableProducts.reduce(
-    (total, item) => total + item.price * item.quantity,
-    0
-  );
-
-  const totalItems = cartProducts.reduce(
-    (total, item) => total + item.quantity,
-    0
-  );
-
-  const hasUnavailableProducts = cartProducts.some(
-    (item) => item.unavailable
-  );
-
+  const subtotalPaise = summary?.subtotal_paise ?? 0;
+  const totalItems =
+    summary?.item_count ??
+    cartProducts.reduce((total, item) => total + item.quantity, 0);
+  const hasUnavailableProducts = cartProducts.some((item) => item.unavailable);
+  const hasPriceChanges = cartProducts.some((item) => item.priceChanged);
   const isCartEmpty = cartProducts.length === 0;
 
   /* =======================================
@@ -229,18 +198,16 @@ export default function CartPage() {
           {/* LOADING */}
 
           {loading ? (
-            <section className="jp-empty-cart">
+            <section className="jp-empty-cart" aria-busy="true">
               <div className="jp-empty-icon">
                 <ShoppingBag size={34} strokeWidth={1.8} />
               </div>
 
               <h2>Loading Your Cart</h2>
 
-              <p>
-                Fetching your cart and product information...
-              </p>
+              <p>Fetching your cart and product information...</p>
             </section>
-          ) : error && cartProducts.length === 0 ? (
+          ) : error && isCartEmpty ? (
             /* API ERROR */
 
             <section className="jp-empty-cart">
@@ -255,7 +222,7 @@ export default function CartPage() {
               <button
                 type="button"
                 className="jp-empty-cart-btn"
-                onClick={fetchCartData}
+                onClick={() => fetchCartData()}
               >
                 Try Again
               </button>
@@ -276,10 +243,7 @@ export default function CartPage() {
                 discover our products.
               </p>
 
-              <Link
-                to="/shop"
-                className="jp-empty-cart-btn"
-              >
+              <Link to="/shop" className="jp-empty-cart-btn">
                 Explore Products
               </Link>
             </section>
@@ -291,21 +255,14 @@ export default function CartPage() {
 
               <header className="jp-cart-header">
                 <div className="jp-cart-heading">
-                  <span className="jp-cart-eyebrow">
-                    YOUR SELECTION
-                  </span>
+                  <span className="jp-cart-eyebrow">YOUR SELECTION</span>
 
                   <h1>Your Shopping Cart</h1>
 
-                  <p>
-                    Review your selected products before checkout.
-                  </p>
+                  <p>Review your selected products before checkout.</p>
                 </div>
 
-                <Link
-                  to="/shop"
-                  className="jp-continue-top"
-                >
+                <Link to="/shop" className="jp-continue-top">
                   <ArrowLeft size={15} />
                   Continue Shopping
                 </Link>
@@ -317,145 +274,147 @@ export default function CartPage() {
                 </p>
               )}
 
+              {hasPriceChanges && (
+                <p role="status" className="jp-cart-info">
+                  Some prices have changed since you added these products.
+                  The cart shows the current prices.
+                </p>
+              )}
+
               {/* CART LAYOUT */}
 
               <div className="jp-cart-layout">
 
                 {/* LEFT: CART ITEMS */}
 
-                <section className="jp-cart-items">
-                  {cartProducts.map((item) => (
-                    <article
-                      className="jp-cart-product"
-                      key={item.id}
-                    >
+                <section
+                  className="jp-cart-items"
+                  aria-busy={clearing || pendingIds.size > 0}
+                >
+                  {cartProducts.map((item) => {
+                    const pending = pendingIds.has(item.id) || clearing;
+                    const productPath = item.unavailable
+                      ? "/shop"
+                      : `/product/${item.productId}`;
 
-                      {/* PRODUCT IMAGE */}
-
-                      <Link
-                        to={
-                          item.unavailable
-                            ? "/shop"
-                            : `/product/${item.productId}`
-                        }
-                        className="jp-cart-image"
-                        aria-label={`View ${item.name}`}
+                    return (
+                      <article
+                        className={`jp-cart-product ${pending ? "is-pending" : ""}`}
+                        key={item.id}
                       >
-                        {item.image ? (
-                          <img
-                            src={item.image}
-                            alt={item.name}
-                          />
-                        ) : (
-                          <span>
-                            {item.unavailable
-                              ? "!"
-                              : item.name.slice(0, 2).toUpperCase()}
-                          </span>
-                        )}
-                      </Link>
 
-                      {/* PRODUCT DETAILS */}
-
-                      <div className="jp-cart-product-info">
-                        <span className="jp-cart-category">
-                          {item.category}
-                        </span>
+                        {/* PRODUCT IMAGE */}
 
                         <Link
-                          to={
-                            item.unavailable
-                              ? "/shop"
-                              : `/product/${item.productId}`
-                          }
+                          to={productPath}
+                          className="jp-cart-image"
+                          aria-label={`View ${item.name}`}
                         >
-                          <h3>{item.name}</h3>
+                          {item.image ? (
+                            <img src={item.image} alt={item.imageAlt} />
+                          ) : (
+                            <span aria-hidden="true">
+                              {item.unavailable
+                                ? "!"
+                                : item.name.slice(0, 2).toUpperCase()}
+                            </span>
+                          )}
                         </Link>
 
-                        <strong className="jp-cart-unit-price">
-                          {item.unavailable
-                            ? "Currently unavailable"
-                            : formatPrice(item.price)}
-                        </strong>
+                        {/* PRODUCT DETAILS */}
 
-                        {/* QUANTITY AND REMOVE */}
+                        <div className="jp-cart-product-info">
+                          <span className="jp-cart-category">
+                            {item.category}
+                            {item.material && ` · ${item.material}`}
+                          </span>
 
-                        <div className="jp-cart-controls">
-                          {!item.unavailable && (
-                            <div className="jp-quantity">
-                              <button
-                                type="button"
-                                disabled={
-                                  actionLoading ||
-                                  item.quantity <= 1
-                                }
-                                onClick={() =>
-                                  handleUpdateQuantity(
-                                    item.id,
-                                    item.quantity - 1
-                                  )
-                                }
-                                aria-label="Decrease quantity"
-                              >
-                                <Minus size={13} />
-                              </button>
+                          <Link to={productPath}>
+                            <h3>{item.name}</h3>
+                          </Link>
 
-                              <span>{item.quantity}</span>
+                          <strong className="jp-cart-unit-price">
+                            {item.unavailable
+                              ? "Currently unavailable"
+                              : formatPaise(item.unitPaise)}
+                          </strong>
 
-                              <button
-                                type="button"
-                                disabled={
-                                  actionLoading ||
-                                  item.quantity >= 99
-                                }
-                                onClick={() =>
-                                  handleUpdateQuantity(
-                                    item.id,
-                                    item.quantity + 1
-                                  )
-                                }
-                                aria-label="Increase quantity"
-                              >
-                                <Plus size={13} />
-                              </button>
-                            </div>
-                          )}
+                          {/* QUANTITY AND REMOVE */}
 
-                          <button
-                            type="button"
-                            className="jp-remove-item"
-                            disabled={actionLoading}
-                            onClick={() =>
-                              handleRemoveItem(item.id)
-                            }
-                          >
-                            <Trash2 size={13} />
-                            Remove
-                          </button>
-                        </div>
-                      </div>
+                          <div className="jp-cart-controls">
+                            {!item.unavailable && (
+                              <div className="jp-quantity">
+                                <button
+                                  type="button"
+                                  disabled={pending || item.quantity <= 1}
+                                  onClick={() =>
+                                    handleUpdateQuantity(item.id, item.quantity - 1)
+                                  }
+                                  aria-label={`Decrease quantity of ${item.name}`}
+                                >
+                                  <Minus size={13} />
+                                </button>
 
-                      {/* PRODUCT TOTAL */}
+                                <span aria-live="polite">
+                                  <span className="sr-only">Quantity: </span>
+                                  {item.quantity}
+                                </span>
 
-                      <strong className="jp-cart-line-total">
-                        {item.unavailable
-                          ? "â€”"
-                          : formatPrice(
-                              item.price * item.quantity
+                                <button
+                                  type="button"
+                                  disabled={
+                                    pending || item.quantity >= MAX_CART_QUANTITY
+                                  }
+                                  onClick={() =>
+                                    handleUpdateQuantity(item.id, item.quantity + 1)
+                                  }
+                                  aria-label={`Increase quantity of ${item.name}`}
+                                >
+                                  <Plus size={13} />
+                                </button>
+                              </div>
                             )}
-                      </strong>
-                    </article>
-                  ))}
 
-                  {/* CONTINUE SHOPPING */}
+                            <button
+                              type="button"
+                              className="jp-remove-item"
+                              disabled={pending}
+                              onClick={() => handleRemoveItem(item.id)}
+                              aria-label={`Remove ${item.name} from cart`}
+                            >
+                              <Trash2 size={13} />
+                              Remove
+                            </button>
+                          </div>
+                        </div>
 
-                  <Link
-                    to="/shop"
-                    className="jp-continue-bottom"
-                  >
-                    <ArrowLeft size={16} />
-                    Continue Shopping
-                  </Link>
+                        {/* PRODUCT TOTAL */}
+
+                        <strong className="jp-cart-line-total">
+                          {item.unavailable ? "—" : formatPaise(item.linePaise)}
+                        </strong>
+                      </article>
+                    );
+                  })}
+
+                  {/* CONTINUE SHOPPING / CLEAR */}
+
+                  <div className="jp-cart-bottom-actions">
+                    <Link to="/shop" className="jp-continue-bottom">
+                      <ArrowLeft size={16} />
+                      Continue Shopping
+                    </Link>
+
+                    <button
+                      type="button"
+                      className="jp-remove-item"
+                      onClick={handleClearCart}
+                      disabled={clearing || pendingIds.size > 0}
+                    >
+                      <Trash2 size={13} />
+                      {clearing ? "Clearing..." : "Clear Cart"}
+                    </button>
+                  </div>
                 </section>
 
                 {/* RIGHT: ORDER SUMMARY */}
@@ -465,8 +424,7 @@ export default function CartPage() {
                     <h2>Order Summary</h2>
 
                     <span>
-                      {totalItems}{" "}
-                      {totalItems === 1 ? "Item" : "Items"}
+                      {totalItems} {totalItems === 1 ? "Item" : "Items"}
                     </span>
                   </div>
 
@@ -474,17 +432,13 @@ export default function CartPage() {
 
                   <div className="jp-summary-row">
                     <span>Subtotal</span>
-
-                    <strong>
-                      {formatPrice(subtotal)}
-                    </strong>
+                    <strong>{formatPaise(subtotalPaise)}</strong>
                   </div>
 
                   {/* SHIPPING */}
 
                   <div className="jp-summary-row">
                     <span>Shipping</span>
-
                     <strong className="jp-shipping-text">
                       Calculated at checkout
                     </strong>
@@ -495,9 +449,7 @@ export default function CartPage() {
                   {/* COUPON */}
 
                   <div className="jp-coupon">
-                    <label htmlFor="jp-coupon">
-                      Coupon Code
-                    </label>
+                    <label htmlFor="jp-coupon">Coupon Code</label>
 
                     <div className="jp-coupon-input">
                       <input
@@ -507,17 +459,12 @@ export default function CartPage() {
                         disabled
                       />
 
-                      <button
-                        type="button"
-                        disabled
-                      >
+                      <button type="button" disabled>
                         Apply
                       </button>
                     </div>
 
-                    <small>
-                      Coupon support will be enabled during checkout.
-                    </small>
+                    <small>Coupon support will be enabled during checkout.</small>
                   </div>
 
                   <div className="jp-summary-divider" />
@@ -526,26 +473,24 @@ export default function CartPage() {
 
                   <div className="jp-summary-total">
                     <span>Total</span>
-
-                    <strong>
-                      {formatPrice(subtotal)}
-                    </strong>
+                    <strong>{formatPaise(subtotalPaise)}</strong>
                   </div>
 
                   {/* CHECKOUT */}
 
                   {hasUnavailableProducts ? (
-                    <button
-                      type="button"
-                      className="jp-cart-checkout"
-                      disabled
-                    >
+                    <button type="button" className="jp-cart-checkout" disabled>
                       Remove Unavailable Products
                     </button>
                   ) : (
                     <Link
                       to="/checkout"
                       className="jp-cart-checkout"
+                      aria-disabled={pendingIds.size > 0 || clearing}
+                      onClick={(event) => {
+                        // Wait for quantity changes to finish first.
+                        if (pendingIds.size > 0 || clearing) event.preventDefault();
+                      }}
                     >
                       Proceed to Checkout
                     </Link>
@@ -555,10 +500,7 @@ export default function CartPage() {
 
                   <div className="jp-cart-assurance">
                     <ShieldCheck size={14} />
-
-                    <span>
-                      Secure checkout Ã‚Â· Quality assured
-                    </span>
+                    <span>Secure checkout · Quality assured</span>
                   </div>
                 </aside>
               </div>
@@ -571,5 +513,3 @@ export default function CartPage() {
     </>
   );
 }
-
-

@@ -140,3 +140,29 @@
     font-size: 10px;
   }
 }
+
+
+/* ==========================================
+   WISHLIST ADDITIONS
+========================================== */
+
+.wishlist-notice {
+  max-width: 1200px;
+  margin: 12px auto;
+  padding: 12px 18px;
+  border-radius: 10px;
+  background: #542177;
+  color: #ffffff;
+  font-size: 14px;
+  text-align: center;
+}
+
+.wishlist-page .product-card.is-unavailable .product-image,
+.wishlist-page .product-card.is-unavailable .product-title-link {
+  opacity: 0.55;
+}
+
+.wishlist-clear-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}

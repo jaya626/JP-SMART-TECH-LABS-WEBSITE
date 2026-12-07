@@ -1,6 +1,6 @@
 ﻿
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import {
   Menu,
@@ -10,6 +10,9 @@ import {
   LogOut,
   CheckCircle,
   UserRound,
+  ShoppingBag,
+  ShoppingCart,
+  Heart,
 } from "lucide-react";
 
 import AccountSidebar from "../../components/account/AccountSidebar";
@@ -18,14 +21,14 @@ import ProfileSection from "../../components/account/ProfileSection";
 import OrdersSection from "../../components/account/OrdersSection";
 import AddressSection from "../../components/account/AddressSection";
 import WishlistSection from "../../components/account/WishlistSection";
+import SecuritySection from "../../components/account/SecuritySection";
 import "./CustomerAccount.css";
 
-const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL ||
-  "http://localhost:5000/api/v1"
-).replace(/\/$/, "");
-
-const AUTH_STORAGE_KEY = "jp_auth_session";
+import { logoutUser } from "../../services/authService";
+import { getProfile, getOrders } from "../../services/accountService";
+import { getApiErrorMessage } from "../../services/api";
+import useAuthSession from "../../hooks/useAuthSession";
+import useShopCountsStore from "../../store/shopCountsStore";
 
 const sectionTitles = {
   overview: "Account Overview",
@@ -36,18 +39,78 @@ const sectionTitles = {
   security: "Account Security",
 };
 
+const SECTIONS = Object.keys(sectionTitles);
+
 const CustomerAccountPage = () => {
   const navigate = useNavigate();
+  const session = useAuthSession();
 
-  const [activeSection, setActiveSection] = useState("overview");
+  // The open section lives in the URL (?section=orders) so the navbar and
+  // other pages can link straight to it, and Back/Forward work.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedSection = searchParams.get("section");
+  const activeSection = SECTIONS.includes(requestedSection)
+    ? requestedSection
+    : "overview";
+
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
-  const [hasUnreadNotifications, setHasUnreadNotifications] =
-    useState(true);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
+
+  // Profile: start from the signed-in session, then load the latest copy.
+  const [profile, setProfile] = useState(() => session?.profile || null);
+
+  const [orders, setOrders] = useState([]);
+  const [ordersLoading, setOrdersLoading] = useState(true);
+  const [ordersError, setOrdersError] = useState("");
+
+  const cartCount = useShopCountsStore((state) => state.cartCount);
+  const wishlistCount = useShopCountsStore((state) => state.wishlistCount);
+
+  const displayName = profile?.full_name?.trim() || "Customer";
+  const initial = displayName.charAt(0).toUpperCase();
+
+  useEffect(() => {
+    let cancelled = false;
+
+    getProfile()
+      .then((latest) => {
+        if (!cancelled && latest) setProfile(latest);
+      })
+      .catch(() => {
+        // Keep the session copy; the profile form still works.
+      });
+
+    useShopCountsStore.getState().refresh({ force: true });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const loadOrders = useCallback(async () => {
+    setOrdersLoading(true);
+    setOrdersError("");
+
+    try {
+      setOrders(await getOrders());
+    } catch (error) {
+      setOrdersError(getApiErrorMessage(error, "Unable to load your orders."));
+    } finally {
+      setOrdersLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadOrders();
+  }, [loadOrders]);
+
+  useEffect(() => {
+    document.title = `${sectionTitles[activeSection]} | JP Smart Tech Labs`;
+  }, [activeSection]);
 
   // ==========================================
   // CUSTOMER NAVIGATION
@@ -57,12 +120,18 @@ const CustomerAccountPage = () => {
     if (section === "logout") {
       setLogoutError("");
       setShowLogoutModal(true);
+      setShowProfileMenu(false);
       return;
     }
 
-    setActiveSection(section);
+    if (SECTIONS.includes(section)) {
+      setSearchParams(section === "overview" ? {} : { section });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
     setSidebarOpen(false);
     setShowProfileMenu(false);
+    setShowNotifications(false);
   };
 
   // ==========================================
@@ -75,41 +144,10 @@ const CustomerAccountPage = () => {
     setIsLoggingOut(true);
     setLogoutError("");
 
-    const storedSession =
-      localStorage.getItem(AUTH_STORAGE_KEY) ||
-      sessionStorage.getItem(AUTH_STORAGE_KEY);
-
-    let accessToken = null;
-
     try {
-      if (storedSession) {
-        const parsedSession = JSON.parse(storedSession);
-        accessToken = parsedSession.access_token;
-      }
-
-      if (!accessToken) {
-        throw new Error("Your login session was not found.");
-      }
-
-      const response = await fetch(`${API_BASE_URL}/auth/logout`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          "Content-Type": "application/json",
-        },
-      });
-
-      const result = await response.json();
-
-      if (!response.ok || !result.success) {
-        throw new Error(
-          result.message || "Unable to logout. Please try again."
-        );
-      }
-
-      // Remove authentication data only after successful logout.
-      localStorage.removeItem(AUTH_STORAGE_KEY);
-      sessionStorage.removeItem(AUTH_STORAGE_KEY);
+      // Always ends the local session, even if the server call fails
+      // (for example when the access token has already expired).
+      await logoutUser();
 
       setShowLogoutModal(false);
 
@@ -117,7 +155,7 @@ const CustomerAccountPage = () => {
       navigate("/", { replace: true });
     } catch (error) {
       setLogoutError(
-        error.message || "Something went wrong during logout."
+        error?.message || "Something went wrong during logout."
       );
     } finally {
       setIsLoggingOut(false);
@@ -134,6 +172,8 @@ const CustomerAccountPage = () => {
         onNavigate={handleNavigation}
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
+        wishlistCount={wishlistCount}
+        cartCount={cartCount}
       />
 
       {/* MAIN CONTENT */}
@@ -147,6 +187,7 @@ const CustomerAccountPage = () => {
           <div className="account-topbar-left">
 
             <button
+              type="button"
               className="account-mobile-menu"
               onClick={() => setSidebarOpen(true)}
               aria-label="Open navigation"
@@ -156,7 +197,7 @@ const CustomerAccountPage = () => {
 
             <div>
               <span className="account-breadcrumb">
-                Customer Account / Dashboard
+                My Account / {sectionTitles[activeSection]}
               </span>
 
               <h1>{sectionTitles[activeSection]}</h1>
@@ -165,6 +206,43 @@ const CustomerAccountPage = () => {
           </div>
 
           <div className="account-topbar-right">
+
+            {/* SHOP SHORTCUTS */}
+
+            <nav className="account-topbar-shortcuts" aria-label="Shop shortcuts">
+              <Link to="/shop" className="account-topbar-shop">
+                <ShoppingBag size={17} />
+                <span>Go to Shop</span>
+              </Link>
+
+              <Link
+                to="/wishlist"
+                className="account-topbar-icon"
+                aria-label={`Wishlist, ${wishlistCount} items`}
+                title="Wishlist"
+              >
+                <Heart size={19} />
+                {wishlistCount > 0 && (
+                  <span className="account-topbar-count">
+                    {wishlistCount > 99 ? "99+" : wishlistCount}
+                  </span>
+                )}
+              </Link>
+
+              <Link
+                to="/cart"
+                className="account-topbar-icon"
+                aria-label={`Cart, ${cartCount} items`}
+                title="Cart"
+              >
+                <ShoppingCart size={19} />
+                {cartCount > 0 && (
+                  <span className="account-topbar-count">
+                    {cartCount > 99 ? "99+" : cartCount}
+                  </span>
+                )}
+              </Link>
+            </nav>
 
             {/* NOTIFICATIONS */}
 
@@ -184,8 +262,6 @@ const CustomerAccountPage = () => {
                 }}
               >
                 <Bell size={20} />
-
-                {hasUnreadNotifications && <span />}
               </button>
 
               {showNotifications && (
@@ -215,10 +291,10 @@ const CustomerAccountPage = () => {
                 aria-expanded={showProfileMenu}
                 aria-label="Open customer menu"
               >
-                <div className="account-avatar">C</div>
+                <div className="account-avatar">{initial}</div>
 
                 <div className="account-topbar-user">
-                  <strong>Customer</strong>
+                  <strong>{displayName}</strong>
                   <span>Customer Account</span>
                 </div>
 
@@ -230,11 +306,11 @@ const CustomerAccountPage = () => {
 
                   <div className="account-profile-dropdown-header">
 
-                    <div className="account-avatar">C</div>
+                    <div className="account-avatar">{initial}</div>
 
                     <div>
-                      <strong>Customer</strong>
-                      <span>Customer Account</span>
+                      <strong>{displayName}</strong>
+                      <span>{profile?.email || "Customer Account"}</span>
                     </div>
 
                   </div>
@@ -255,6 +331,22 @@ const CustomerAccountPage = () => {
                     My Profile
                   </button>
 
+                  <button
+                    type="button"
+                    onClick={() => navigate("/shop")}
+                  >
+                    <ShoppingBag size={17} />
+                    Go to Shop
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleNavigation("logout")}
+                  >
+                    <LogOut size={17} />
+                    Log Out
+                  </button>
+
                 </div>
               )}
 
@@ -269,26 +361,39 @@ const CustomerAccountPage = () => {
         <section className="account-content">
 
           {activeSection === "overview" && (
-            <AccountOverview onNavigate={handleNavigation} />
+            <AccountOverview
+              profile={profile}
+              orders={orders}
+              ordersLoading={ordersLoading}
+              ordersError={ordersError}
+              wishlistCount={wishlistCount}
+              cartCount={cartCount}
+              onNavigate={handleNavigation}
+            />
           )}
 
-          {activeSection === "profile" && <ProfileSection />}
+          {activeSection === "profile" && (
+            <ProfileSection
+              profile={profile}
+              onProfileUpdated={setProfile}
+              onNavigate={handleNavigation}
+            />
+          )}
 
-          {activeSection === "orders" && <OrdersSection />}
+          {activeSection === "orders" && (
+            <OrdersSection
+              orders={orders}
+              isLoading={ordersLoading}
+              error={ordersError}
+              onRetry={loadOrders}
+            />
+          )}
 
-          {activeSection === "addresses" && <AddressSection />}
+          {activeSection === "addresses" && <AddressSection profile={profile} />}
 
           {activeSection === "wishlist" && <WishlistSection />}
 
-          {activeSection === "security" && (
-            <div className="account-placeholder">
-              <h2>{sectionTitles.security}</h2>
-
-              <p>
-                This section will be developed in the upcoming steps.
-              </p>
-            </div>
-          )}
+          {activeSection === "security" && <SecuritySection />}
 
         </section>
 

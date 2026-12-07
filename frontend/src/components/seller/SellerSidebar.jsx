@@ -1,5 +1,5 @@
 
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
   Package,
@@ -18,7 +18,18 @@ import {
   LogOut,
 } from "lucide-react";
 
+import { logoutUser } from "../../services/authService";
+
 const SellerSidebar = ({ isOpen, closeSidebar }) => {
+  const navigate = useNavigate();
+
+  // Previously only linked to /login and left the session in storage.
+  const handleLogout = async (event) => {
+    event.preventDefault();
+    await logoutUser();
+    navigate("/login", { replace: true });
+  };
+
   const menuItems = [
     {
       name: "Dashboard Overview",
@@ -190,6 +201,7 @@ const SellerSidebar = ({ isOpen, closeSidebar }) => {
           <NavLink
             to="/login"
             className="seller-logout"
+            onClick={handleLogout}
           >
             <LogOut size={18} />
             <span>Logout</span>

@@ -1,6 +1,23 @@
 
 const { supabaseAdmin } = require("../../database/supabase");
 const ApiError = require("../../utils/ApiError");
+const { withImageUrls } = require("./product-image.service");
+
+// Sort options for product listings.
+// Every option ends with "id" so the order is stable across pages:
+// infinite scroll never repeats or skips products with equal values.
+// Note: price sorting uses base_price_paise (sale prices are not considered).
+const PRODUCT_SORTS = {
+    newest: [["created_at", false], ["id", false]],
+    price_asc: [["base_price_paise", true], ["id", true]],
+    price_desc: [["base_price_paise", false], ["id", false]],
+    name_asc: [["name", true], ["id", true]]
+};
+
+const attachImageUrls = (product) =>
+    product
+        ? { ...product, product_images: withImageUrls(product.product_images) }
+        : product;
 
 const PRODUCT_SELECT = `
     id,
@@ -45,6 +62,32 @@ const PRODUCT_SELECT = `
             slug,
             properties
         )
+    )
+`;
+
+// Lightweight selection for Shop product listings
+const PRODUCT_LIST_SELECT = `
+    id,
+    category_id,
+    name,
+    slug,
+    sku,
+    short_description,
+    base_price_paise,
+    sale_price_paise,
+    status,
+    created_at,
+    categories (
+        id,
+        name,
+        slug
+    ),
+    product_images (
+        id,
+        storage_path,
+        alt_text,
+        is_primary,
+        sort_order
     )
 `;
 
@@ -252,7 +295,7 @@ const createProduct = async (input) => {
 };
 
 // ==========================================
-// LIST PRODUCTS
+// LIST PRODUCTS - OPTIMIZED
 // ==========================================
 
 const getProducts = async (filters = {}, isAdmin = false) => {
@@ -263,7 +306,7 @@ const getProducts = async (filters = {}, isAdmin = false) => {
 
     let query = supabaseAdmin
         .from("products")
-        .select(PRODUCT_SELECT, { count: "exact" });
+        .select(PRODUCT_LIST_SELECT, { count: "exact" });
 
     if (!isAdmin) {
         query = query.eq("status", "active");
@@ -272,7 +315,8 @@ const getProducts = async (filters = {}, isAdmin = false) => {
     }
 
     if (filters.search) {
-        const search = filters.search.trim().replace(/[,%()]/g, "");
+        // Remove characters that have special meaning in PostgREST filters.
+        const search = filters.search.trim().replace(/[,%()*"\\]/g, "");
 
         if (search) {
             query = query.or(
@@ -337,9 +381,13 @@ const getProducts = async (filters = {}, isAdmin = false) => {
         query = query.eq("is_featured", true);
     }
 
-    const { data, error, count } = await query
-        .order("created_at", { ascending: false })
-        .range(from, to);
+    const sortColumns = PRODUCT_SORTS[filters.sort] || PRODUCT_SORTS.newest;
+
+    for (const [column, ascending] of sortColumns) {
+        query = query.order(column, { ascending });
+    }
+
+    const { data, error, count } = await query.range(from, to);
 
     if (error) {
         if (process.env.NODE_ENV !== "production") {
@@ -355,7 +403,7 @@ const getProducts = async (filters = {}, isAdmin = false) => {
     }
 
     return {
-        products: data || [],
+        products: (data || []).map(attachImageUrls),
         pagination: {
             page,
             limit,
@@ -366,7 +414,7 @@ const getProducts = async (filters = {}, isAdmin = false) => {
 };
 
 // ==========================================
-// GET PRODUCT BY ID
+// GET PRODUCT BY ID - FULL DETAILS
 // ==========================================
 
 const getProductById = async (id, isAdmin = false) => {
@@ -398,7 +446,7 @@ const getProductById = async (id, isAdmin = false) => {
         throw new ApiError(404, "Product not found");
     }
 
-    return data;
+    return attachImageUrls(data);
 };
 
 // ==========================================

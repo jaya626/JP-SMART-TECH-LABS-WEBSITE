@@ -1,28 +1,46 @@
-﻿
 import { useEffect, useRef, useState } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { Link, Navigate, useNavigate, useLocation } from "react-router-dom";
 import "../styles/Login.css";
+
+import {
+  clearAuthSession,
+  getApiErrorMessage,
+  getAuthSession,
+  getHomePathForRole,
+  isSessionExpired,
+  isUsableSession,
+  saveAuthSession,
+} from "../services/api";
+import { loginUser } from "../services/authService";
 
 const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY;
 
-const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL ||
-  "http://localhost:5000/api/v1"
-).replace(/\/$/, "");
-
-const AUTH_STORAGE_KEY = "jp_auth_session";
+// Only same-site paths are allowed as a post-login destination.
+const getSafeRedirectPath = (from) =>
+  typeof from?.pathname === "string" &&
+  from.pathname.startsWith("/") &&
+  !from.pathname.startsWith("//") &&
+  from.pathname !== "/login"
+    ? `${from.pathname}${from.search || ""}${from.hash || ""}`
+    : null;
 
 export default function Login() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const [role, setRole] = useState("customer");
-  const [email, setEmail] = useState("");
+  const [role, setRole] = useState(
+    location.state?.from?.pathname?.startsWith("/seller") ? "seller" : "customer"
+  );
+  const [email, setEmail] = useState(location.state?.email || "");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [captchaToken, setCaptchaToken] = useState("");
-  const [message, setMessage] = useState("");
+  // Success notices (e.g. after a password reset) arrive through router state.
+  const [message, setMessage] = useState(location.state?.notice || "");
+  const [messageType, setMessageType] = useState(
+    location.state?.notice ? "success" : "error"
+  );
   const [isLoading, setIsLoading] = useState(false);
 
   const captchaRef = useRef(null);
@@ -83,28 +101,20 @@ export default function Login() {
   }, []);
 
   // ==========================================
-  // SAVE SESSION
+  // TURNSTILE TOKENS ARE SINGLE USE
   // ==========================================
 
-  const saveSession = (sessionData, user, profile) => {
-    const authSession = {
-      access_token: sessionData.access_token,
-      refresh_token: sessionData.refresh_token,
-      expires_at: sessionData.expires_at,
-      token_type: sessionData.token_type,
-      user,
-      profile,
-    };
+  const resetCaptcha = () => {
+    setCaptchaToken("");
 
-    localStorage.removeItem(AUTH_STORAGE_KEY);
-    sessionStorage.removeItem(AUTH_STORAGE_KEY);
+    if (widgetId.current !== null && window.turnstile) {
+      window.turnstile.reset(widgetId.current);
+    }
+  };
 
-    const storage = rememberMe ? localStorage : sessionStorage;
-
-    storage.setItem(
-      AUTH_STORAGE_KEY,
-      JSON.stringify(authSession)
-    );
+  const showError = (text) => {
+    setMessageType("error");
+    setMessage(text);
   };
 
   // ==========================================
@@ -119,11 +129,7 @@ export default function Login() {
     setPassword("");
     setMessage("");
     setShowPassword(false);
-    setCaptchaToken("");
-
-    if (widgetId.current !== null && window.turnstile) {
-      window.turnstile.reset(widgetId.current);
-    }
+    resetCaptcha();
   };
 
   // ==========================================
@@ -132,42 +138,30 @@ export default function Login() {
 
   const handleLogin = async (e) => {
     e.preventDefault();
+
+    if (isLoading) return;
+
     setMessage("");
 
     if (!email.trim() || !password) {
-      setMessage("Please enter your email and password.");
+      showError("Please enter your email and password.");
       return;
     }
 
     if (TURNSTILE_SITE_KEY && !captchaToken) {
-      setMessage("Please complete the security verification.");
+      showError("Please complete the security verification.");
       return;
     }
 
     setIsLoading(true);
 
     try {
-      const response = await fetch(`${API_BASE_URL}/auth/login`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          email: email.trim(),
-          password,
-          accountType: role,
-        }),
+      const { user, profile, session } = await loginUser({
+        email: email.trim(),
+        password,
+        accountType: role,
+        captchaToken,
       });
-
-      const result = await response.json();
-
-      if (!response.ok || !result.success) {
-        throw new Error(
-          result.message || "Login failed. Please try again."
-        );
-      }
-
-      const { user, profile, session } = result.data || {};
 
       if (
         !user ||
@@ -189,36 +183,28 @@ export default function Login() {
         throw new Error("Your account is inactive.");
       }
 
-      saveSession(session, user, profile);
+      if (!["customer", "seller"].includes(profile.role)) {
+        throw new Error("This account type is not supported.");
+      }
+
+      saveAuthSession({ session, user, profile }, { remember: rememberMe });
 
       setPassword("");
 
-      // Redirect based on the trusted profile role.
-      if (profile.role === "customer") {
-        const from = location.state?.from;
+      // Return customers to the page they came from; sellers only to seller pages.
+      const requestedPath = getSafeRedirectPath(location.state?.from);
+      const isSellerPath = requestedPath?.startsWith("/seller");
 
-        const requestedPath =
-          typeof from?.pathname === "string" &&
-          from.pathname.startsWith("/") &&
-          !from.pathname.startsWith("//") &&
-          from.pathname !== "/login"
-            ? `${from.pathname}${from.search || ""}${from.hash || ""}`
-            : "/customer-account";
+      const destination =
+        requestedPath && isSellerPath === (profile.role === "seller")
+          ? requestedPath
+          : getHomePathForRole(profile.role);
 
-        navigate(requestedPath, { replace: true });
-      } else if (profile.role === "seller") {
-        navigate("/seller/dashboard", { replace: true });
-      } else {
-        localStorage.removeItem(AUTH_STORAGE_KEY);
-        sessionStorage.removeItem(AUTH_STORAGE_KEY);
-        throw new Error("This account type is not supported.");
-      }
+      navigate(destination, { replace: true });
     } catch (error) {
-      setMessage(
-        error.message === "Failed to fetch"
-          ? "Unable to connect to the server. Please check whether the backend is running."
-          : error.message || "Something went wrong. Please try again."
-      );
+      clearAuthSession();
+      resetCaptcha();
+      showError(getApiErrorMessage(error));
     } finally {
       setIsLoading(false);
     }
@@ -229,10 +215,29 @@ export default function Login() {
   // ==========================================
 
   const handleGoogleLogin = () => {
-    setMessage(
+    showError(
       `Google ${isSeller ? "Seller" : "Customer"} login is not connected yet.`
     );
   };
+
+  // ==========================================
+  // ALREADY SIGNED IN
+  // ==========================================
+
+  const existingSession = getAuthSession();
+
+  if (
+    !isLoading &&
+    isUsableSession(existingSession) &&
+    !isSessionExpired(existingSession)
+  ) {
+    return (
+      <Navigate
+        to={getHomePathForRole(existingSession.profile.role)}
+        replace
+      />
+    );
+  }
 
   // ==========================================
   // UI
@@ -316,7 +321,7 @@ export default function Login() {
             </label>
 
             <div className="login-input-wrap">
-              <span className="input-icon">âœ‰</span>
+              <span className="input-icon" aria-hidden="true">✉</span>
 
               <input
                 id="login-email"
@@ -341,7 +346,7 @@ export default function Login() {
             <label htmlFor="login-password">Password</label>
 
             <div className="login-input-wrap">
-              <span className="input-icon">â™™</span>
+              <span className="input-icon" aria-hidden="true">♙</span>
 
               <input
                 id="login-password"
@@ -357,7 +362,7 @@ export default function Login() {
               <button
                 type="button"
                 className="password-toggle"
-                onClick={() => setShowPassword(!showPassword)}
+                onClick={() => setShowPassword((visible) => !visible)}
                 aria-label={
                   showPassword ? "Hide password" : "Show password"
                 }
@@ -381,7 +386,7 @@ export default function Login() {
               <span>Remember me</span>
             </label>
 
-            <a href="/forgot-password">Forgot password?</a>
+            <Link to="/forgot-password">Forgot password?</Link>
           </div>
 
           {/* Turnstile */}
@@ -391,14 +396,14 @@ export default function Login() {
               <div ref={captchaRef}></div>
             ) : (
               <div className="turnstile-placeholder">
-                <span className="captcha-symbol">â—ˆ</span>
+                <span className="captcha-symbol" aria-hidden="true">◈</span>
                 <div>
                   <strong>Bot Protection</strong>
                   <small>
                     Cloudflare Turnstile will appear here
                   </small>
                 </div>
-                <span className="security-icon">âœ“</span>
+                <span className="security-icon" aria-hidden="true">✓</span>
               </div>
             )}
           </div>
@@ -406,7 +411,10 @@ export default function Login() {
           {/* Feedback */}
 
           {message && (
-            <p className="login-message" role="alert">
+            <p
+              className={`login-message ${messageType === "success" ? "success" : ""}`}
+              role={messageType === "success" ? "status" : "alert"}
+            >
               {message}
             </p>
           )}
@@ -424,7 +432,7 @@ export default function Login() {
                 ? "Seller Login"
                 : "Customer Login"}
 
-            {!isLoading && <span>â†’</span>}
+            {!isLoading && <span aria-hidden="true">→</span>}
           </button>
         </form>
 
@@ -450,18 +458,18 @@ export default function Login() {
 
         <p className="register-text">
           {isSeller
-            ? "Want to sell with us?"
-            : "Don't have an account?"}
+            ? "Want to sell with us? "
+            : "Don't have an account? "}
 
-          <a href="/register">
-            {isSeller ? " Become a Seller" : " Create Account"}
-          </a>
+          <Link to={isSeller ? "/contact" : "/register"}>
+            {isSeller ? "Contact Us" : "Create Account"}
+          </Link>
         </p>
 
         {/* Footer */}
 
         <p className="login-security">
-          <span>â™¢</span>
+          <span aria-hidden="true">♢</span>
           Secure authentication by JP Smart Tech Labs
         </p>
 

@@ -23,7 +23,10 @@ const env = {
     // Razorpay configuration
     RAZORPAY_KEY_ID: process.env.RAZORPAY_KEY_ID,
     RAZORPAY_KEY_SECRET: process.env.RAZORPAY_KEY_SECRET,
-    RAZORPAY_WEBHOOK_SECRET: process.env.RAZORPAY_WEBHOOK_SECRET
+    RAZORPAY_WEBHOOK_SECRET: process.env.RAZORPAY_WEBHOOK_SECRET,
+
+    // Cloudflare Turnstile (optional: login CAPTCHA is enforced only when set)
+    TURNSTILE_SECRET_KEY: process.env.TURNSTILE_SECRET_KEY
 };
 
 module.exports = env;

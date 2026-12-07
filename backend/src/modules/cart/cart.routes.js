@@ -5,6 +5,11 @@ const authenticate = require("../../middleware/authenticate");
 const authorize = require("../../middleware/authorize");
 
 const cartController = require("./cart.controller");
+const {
+    cartItemIdValidator,
+    addCartItemValidator,
+    updateCartItemValidator
+} = require("./cart.validators");
 
 // All cart routes require an authenticated customer.
 router.use(authenticate, authorize("customer"));
@@ -13,13 +18,13 @@ router.use(authenticate, authorize("customer"));
 router.get("/", cartController.getCart);
 
 // POST /api/v1/cart/items
-router.post("/items", cartController.addItem);
+router.post("/items", addCartItemValidator, cartController.addItem);
 
 // PATCH /api/v1/cart/items/:itemId
-router.patch("/items/:itemId", cartController.updateItemQuantity);
+router.patch("/items/:itemId", updateCartItemValidator, cartController.updateItemQuantity);
 
 // DELETE /api/v1/cart/items/:itemId
-router.delete("/items/:itemId", cartController.removeItem);
+router.delete("/items/:itemId", cartItemIdValidator, cartController.removeItem);
 
 // DELETE /api/v1/cart/items
 router.delete("/items", cartController.clearCart);

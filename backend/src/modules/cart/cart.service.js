@@ -1,4 +1,50 @@
 const ApiError = require("../../utils/ApiError");
+const { withImageUrls } = require("../products/product-image.service");
+
+// Current price and availability of one cart line.
+// Prices come from the live product (not the price saved when the item was
+// added), so the cart always matches what checkout will charge.
+const describeCartItem = (item) => {
+    const product = item.products;
+    const selection = item.product_materials;
+
+    // RLS hides archived products and inactive materials, so a missing
+    // relation means the line can no longer be bought.
+    const materialAvailable =
+        !item.material_id ||
+        Boolean(selection?.is_active && selection?.materials);
+
+    const available =
+        Boolean(product && product.status === "active") && materialAvailable;
+
+    const basePrice = product
+        ? Number(product.sale_price_paise ?? product.base_price_paise)
+        : null;
+
+    const unitPrice = available
+        ? basePrice + Number(selection?.additional_price_paise || 0)
+        : null;
+
+    const { product_materials: _selection, ...rest } = item;
+
+    return {
+        ...rest,
+        products: product
+            ? {
+                ...product,
+                product_images: withImageUrls(product.product_images)
+            }
+            : null,
+        material: selection?.materials
+            ? { id: selection.materials.id, name: selection.materials.name }
+            : null,
+        is_available: available,
+        unit_price_paise: unitPrice,
+        line_total_paise: available ? unitPrice * item.quantity : null,
+        price_changed:
+            available && unitPrice !== Number(item.price_at_addition_paise)
+    };
+};
 
 // ==========================================
 // GET OR CREATE CUSTOMER CART
@@ -70,20 +116,56 @@ const getCart = async (supabase, userId) => {
                 slug,
                 base_price_paise,
                 sale_price_paise,
-                status
+                status,
+                categories (
+                    id,
+                    name
+                ),
+                product_images (
+                    id,
+                    storage_path,
+                    alt_text,
+                    is_primary,
+                    sort_order
+                )
+            ),
+            product_materials (
+                additional_price_paise,
+                is_active,
+                materials (
+                    id,
+                    name
+                )
             )
         `)
         .eq("cart_id", cart.id)
-        .order("created_at", { ascending: false });
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false });
 
     if (error) {
         console.error("[GET CART ITEMS ERROR]:", error);
         throw new ApiError(500, "Unable to retrieve cart items");
     }
 
+    const describedItems = (items || []).map(describeCartItem);
+    const availableItems = describedItems.filter((item) => item.is_available);
+
     return {
         ...cart,
-        items: items || []
+        items: describedItems,
+        summary: {
+            line_count: describedItems.length,
+            item_count: describedItems.reduce(
+                (total, item) => total + item.quantity,
+                0
+            ),
+            subtotal_paise: availableItems.reduce(
+                (total, item) => total + item.line_total_paise,
+                0
+            ),
+            has_unavailable_items:
+                availableItems.length !== describedItems.length
+        }
     };
 };
 

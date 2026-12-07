@@ -1,54 +1,57 @@
 
+import { useEffect, useState } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 
-const AUTH_STORAGE_KEY = "jp_auth_session";
-
-function getStoredSession() {
-  try {
-    const stored =
-      localStorage.getItem(AUTH_STORAGE_KEY) ||
-      sessionStorage.getItem(AUTH_STORAGE_KEY);
-
-    if (!stored) return null;
-
-    const session = JSON.parse(stored);
-
-    if (
-      !session?.access_token ||
-      !session?.user?.id ||
-      !session?.profile?.role
-    ) {
-      return null;
-    }
-
-    // Check session expiry.
-    if (
-      session.expires_at &&
-      session.expires_at <= Math.floor(Date.now() / 1000)
-    ) {
-      localStorage.removeItem(AUTH_STORAGE_KEY);
-      sessionStorage.removeItem(AUTH_STORAGE_KEY);
-      return null;
-    }
-
-    if (session.profile.is_active !== true) {
-      return null;
-    }
-
-    return session;
-  } catch {
-    localStorage.removeItem(AUTH_STORAGE_KEY);
-    sessionStorage.removeItem(AUTH_STORAGE_KEY);
-    return null;
-  }
-}
+import {
+  getAuthSession,
+  getHomePathForRole,
+  isSessionExpired,
+  isUsableSession,
+  refreshAuthSession,
+} from "../services/api";
 
 export default function ProtectedRoute({ allowedRoles }) {
   const location = useLocation();
-  const session = getStoredSession();
+  // Expiry time of the session we already tried to refresh, so a failed
+  // refresh is not retried in a loop but a later expiry still is.
+  const [attemptedExpiry, setAttemptedExpiry] = useState(null);
+
+  const stored = getAuthSession();
+  const session = isUsableSession(stored) ? stored : null;
+  const expired = Boolean(session) && isSessionExpired(session);
+  const canRefresh = expired && Boolean(session.refresh_token);
+  const expiresAt = session?.expires_at ?? null;
+  const refreshAttempted = attemptedExpiry !== null && attemptedExpiry === expiresAt;
+
+  // An expired access token is renewed with the refresh token
+  // instead of sending the user back to the login page.
+  useEffect(() => {
+    if (!canRefresh || refreshAttempted) return;
+
+    let active = true;
+
+    refreshAuthSession().finally(() => {
+      if (active) setAttemptedExpiry(expiresAt);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [canRefresh, refreshAttempted, expiresAt]);
+
+  if (canRefresh && !refreshAttempted) {
+    return (
+      <p
+        role="status"
+        style={{ padding: "48px 16px", textAlign: "center" }}
+      >
+        Restoring your session...
+      </p>
+    );
+  }
 
   // No valid session: redirect to login.
-  if (!session) {
+  if (!session || expired) {
     return (
       <Navigate
         to="/login"
@@ -60,15 +63,9 @@ export default function ProtectedRoute({ allowedRoles }) {
 
   // Authenticated, but wrong account role.
   if (!allowedRoles.includes(session.profile.role)) {
-    if (session.profile.role === "customer") {
-      return <Navigate to="/customer-account" replace />;
-    }
+    const home = getHomePathForRole(session.profile.role);
 
-    if (session.profile.role === "seller") {
-      return <Navigate to="/seller/dashboard" replace />;
-    }
-
-    return <Navigate to="/login" replace />;
+    return <Navigate to={home === "/" ? "/login" : home} replace />;
   }
 
   return <Outlet />;

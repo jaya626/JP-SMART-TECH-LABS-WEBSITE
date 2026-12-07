@@ -18,6 +18,9 @@ const env = require("./config/env");
 // Authentication
 const authRoutes = require("./modules/auth/auth.routes");
 
+// Contact form
+const contactRoutes = require("./modules/contact/contact.routes");
+
 // Customer Categories
 const categoryRoutes = require("./modules/categories/category.routes");
 
@@ -27,6 +30,7 @@ const productImageRoutes = require("./modules/products/product-image.routes");
 const productMaterialRoutes = require("./modules/products/product-material.routes");
 const cartRoutes = require("./modules/cart/cart.routes");
 const wishlistRoutes = require("./modules/wishlist/wishlist.routes");
+const accountRoutes = require("./modules/account/account.routes");
 
 // ==========================================
 // ERROR MIDDLEWARE
@@ -142,6 +146,14 @@ app.use(
 );
 
 // ==========================================
+// PUBLIC CONTACT FORM
+// ==========================================
+
+app.use(
+    `/api/${env.API_VERSION}/contact`,
+    contactRoutes
+);
+
 // ==========================================
 // CUSTOMER CART ROUTES
 // ==========================================
@@ -158,6 +170,16 @@ app.use(
 app.use(
     `/api/${env.API_VERSION}/wishlist`,
     wishlistRoutes
+);
+
+// ==========================================
+// CUSTOMER ACCOUNT ROUTES
+// Profile, addresses and order history
+// ==========================================
+
+app.use(
+    `/api/${env.API_VERSION}/account`,
+    accountRoutes
 );
 
 // ==========================================

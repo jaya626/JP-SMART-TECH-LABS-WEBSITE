@@ -87,6 +87,30 @@ describe("Registration Validation", () => {
         expect(response.statusCode).toBe(400);
     });
 
+    test("should reject a password without an uppercase letter", async () => {
+        const response = await request(app)
+            .post("/register")
+            .send({
+                ...validRegistrationData,
+                password: "securepass123",
+                confirmPassword: "securepass123"
+            });
+
+        expect(response.statusCode).toBe(400);
+    });
+
+    test("should reject a password without a number", async () => {
+        const response = await request(app)
+            .post("/register")
+            .send({
+                ...validRegistrationData,
+                password: "SecurePassword",
+                confirmPassword: "SecurePassword"
+            });
+
+        expect(response.statusCode).toBe(400);
+    });
+
     test("should reject mismatched passwords", async () => {
         const response = await request(app)
             .post("/register")

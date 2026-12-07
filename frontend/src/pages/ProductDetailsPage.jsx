@@ -1,14 +1,23 @@
-
-import { useEffect, useMemo, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 
 import { getProductById } from "../services/productService";
-
-import useCartStore from "../store/cartStore";
-import useWishlistStore from "../store/wishlistStore";
+import { getApiErrorMessage, getAuthSession } from "../services/api";
+import {
+  addCartItem,
+  getCart,
+  removeCartItem,
+  updateCartItem,
+} from "../services/cartService";
+import {
+  addWishlistItem,
+  getWishlist,
+  removeWishlistItem,
+} from "../services/wishlistService";
+import useShopCountsStore from "../store/shopCountsStore";
 
 import "../styles/product-details.css";
 
@@ -18,6 +27,10 @@ const tabs = [
   "Warranty",
   "Reviews",
 ];
+
+const NOTICE_DURATION_MS = 3500;
+const LOGIN_REDIRECT_DELAY_MS = 900;
+const MAX_CART_QUANTITY = 99;
 
 /* =========================================
    ICONS
@@ -59,35 +72,44 @@ function CartIcon() {
    PRODUCT HELPERS
 ========================================= */
 
-const getProductImage = (product) => {
-  const images = product?.product_images || [];
+const formatRupees = (paise) =>
+  `₹${(Number(paise || 0) / 100).toLocaleString("en-IN", {
+    maximumFractionDigits: 2,
+  })}`;
 
-  const primaryImage =
-    images.find((image) => image.is_primary) || images[0];
-
-  return (
-    primaryImage?.public_url ||
-    primaryImage?.image_url ||
-    primaryImage?.url ||
-    product?.image_url ||
-    null
-  );
-};
+const getInitials = (name = "") =>
+  name
+    .split(" ")
+    .map((word) => word[0])
+    .join("")
+    .slice(0, 3)
+    .toUpperCase();
 
 const normalizeProduct = (product) => {
-  const pricePaise =
-    product.sale_price_paise ??
-    product.base_price_paise ??
-    0;
+  const salePaise = product.sale_price_paise;
+  const basePaise = Number(product.base_price_paise ?? 0);
+
+  // The API returns images sorted with the primary image first.
+  const images = (product.product_images || []).filter(
+    (image) => image.image_url
+  );
+
+  // Materials the customer can choose (inactive ones are hidden).
+  const materials = (product.product_materials || [])
+    .filter((item) => item.is_active !== false && item.materials)
+    .map((item) => ({
+      id: item.material_id || item.materials.id,
+      name: item.materials.name || "Material",
+      additionalPaise: Number(item.additional_price_paise || 0),
+    }));
 
   return {
     ...product,
-    id: product.id,
-    name: product.name,
     category: product.categories?.name || "Uncategorized",
-    price: Number(pricePaise) / 100,
-    image: getProductImage(product),
-    stock: null,
+    pricePaise: salePaise != null ? Number(salePaise) : basePaise,
+    originalPaise: salePaise != null ? basePaise : null,
+    images,
+    materials,
   };
 };
 
@@ -99,6 +121,14 @@ export default function ProductDetailsPage() {
   const { productId, id } = useParams();
   const currentProductId = productId ?? id;
 
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const session = getAuthSession();
+  const isCustomer = Boolean(
+    session?.access_token && session?.profile?.role === "customer"
+  );
+
   /* ---------------------------------------
      API STATES
   --------------------------------------- */
@@ -106,50 +136,22 @@ export default function ProductDetailsPage() {
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const [cartItems, setCartItems] = useState([]);
+  const [isWishlisted, setIsWishlisted] = useState(false);
 
   /* ---------------------------------------
      PAGE STATES
   --------------------------------------- */
 
   const [activeTab, setActiveTab] = useState("Description");
+  const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const [selectedMaterialId, setSelectedMaterialId] = useState(null);
+  const [pendingAction, setPendingAction] = useState("");
+  const [notice, setNotice] = useState("");
 
-  /* ---------------------------------------
-     CART STORE
-  --------------------------------------- */
-
-  const cartItems = useCartStore(
-    (state) => state.items
-  );
-
-  const addToCart = useCartStore(
-    (state) => state.addToCart
-  );
-
-  const updateQuantity = useCartStore(
-    (state) => state.updateQuantity
-  );
-
-  const cartQuantity = useMemo(() => {
-    return (
-      cartItems.find(
-        (item) => item.id === currentProductId
-      )?.quantity || 0
-    );
-  }, [cartItems, currentProductId]);
-
-  /* ---------------------------------------
-     WISHLIST STORE
-  --------------------------------------- */
-
-  const wishlist = useWishlistStore(
-    (state) => state.items
-  );
-
-  const toggleWishlist = useWishlistStore(
-    (state) => state.toggleWishlist
-  );
-
-  const isWishlisted = wishlist.includes(currentProductId);
+  const redirectTimerRef = useRef(null);
 
   /* ---------------------------------------
      FETCH PRODUCT DETAILS
@@ -163,32 +165,32 @@ export default function ProductDetailsPage() {
         setLoading(true);
         setError("");
         setProduct(null);
+        setActiveImageIndex(0);
 
         if (!currentProductId) {
           throw new Error("Product ID is missing.");
         }
 
-        const response = await getProductById(
-          currentProductId
-        );
+        const response = await getProductById(currentProductId);
 
         if (!response?.success || !response?.data) {
-          throw new Error(
-            response?.message || "Product not found."
-          );
+          throw new Error(response?.message || "Product not found.");
         }
 
-        if (isMounted) {
-          setProduct(normalizeProduct(response.data));
-        }
+        if (!isMounted) return;
+
+        const normalized = normalizeProduct(response.data);
+
+        setProduct(normalized);
+        setSelectedMaterialId(normalized.materials[0]?.id ?? null);
       } catch (err) {
         console.error("Product details API error:", err);
 
         if (isMounted) {
           setError(
-            err.response?.data?.message ||
-              err.message ||
-              "Unable to load product details."
+            err?.status === 400 || err?.status === 404
+              ? "This product does not exist or is no longer available."
+              : getApiErrorMessage(err, "Unable to load product details.")
           );
         }
       } finally {
@@ -203,7 +205,112 @@ export default function ProductDetailsPage() {
     return () => {
       isMounted = false;
     };
-  }, [currentProductId]);
+  }, [currentProductId, reloadKey]);
+
+  useEffect(() => {
+    if (product?.name) {
+      document.title = `${product.name} | JP Smart Tech Labs`;
+    }
+  }, [product?.name]);
+
+  /* ---------------------------------------
+     CUSTOMER CART AND WISHLIST (SERVER)
+  --------------------------------------- */
+
+  const applyCart = useCallback((cart) => {
+    setCartItems(Array.isArray(cart?.items) ? cart.items : []);
+    useShopCountsStore.getState().setCartFromResponse(cart);
+  }, []);
+
+  useEffect(() => {
+    if (!isCustomer || !currentProductId) {
+      setCartItems([]);
+      setIsWishlisted(false);
+      return undefined;
+    }
+
+    let isMounted = true;
+
+    Promise.allSettled([getCart(), getWishlist()]).then(([cart, wishlist]) => {
+      if (!isMounted) return;
+
+      if (cart.status === "fulfilled") applyCart(cart.value);
+
+      if (wishlist.status === "fulfilled") {
+        setIsWishlisted(
+          (wishlist.value?.items || []).some(
+            (item) => item.product_id === currentProductId
+          )
+        );
+      }
+    });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [isCustomer, currentProductId, applyCart]);
+
+  /* ---------------------------------------
+     NOTICES AND TIMERS
+  --------------------------------------- */
+
+  useEffect(() => {
+    if (!notice) return undefined;
+
+    const timer = window.setTimeout(() => setNotice(""), NOTICE_DURATION_MS);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  useEffect(
+    () => () => window.clearTimeout(redirectTimerRef.current),
+    []
+  );
+
+  const requireCustomerLogin = (action) => {
+    if (isCustomer) return true;
+
+    if (session?.access_token) {
+      setNotice(`Please use a customer account to ${action}.`);
+      return false;
+    }
+
+    setNotice(`Please log in to ${action}. Redirecting to login...`);
+
+    window.clearTimeout(redirectTimerRef.current);
+    redirectTimerRef.current = window.setTimeout(() => {
+      navigate("/login", { state: { from: location } });
+    }, LOGIN_REDIRECT_DELAY_MS);
+
+    return false;
+  };
+
+  /* ---------------------------------------
+     SELECTED CONFIGURATION
+  --------------------------------------- */
+
+  const selectedMaterial = useMemo(
+    () =>
+      product?.materials.find((material) => material.id === selectedMaterialId) ||
+      null,
+    [product, selectedMaterialId]
+  );
+
+  const unitPricePaise =
+    (product?.pricePaise || 0) + (selectedMaterial?.additionalPaise || 0);
+
+  // The cart holds one line per product + material combination.
+  const cartLine = useMemo(
+    () =>
+      cartItems.find(
+        (item) =>
+          item.product_id === currentProductId &&
+          (item.material_id ?? null) === (selectedMaterialId ?? null)
+      ) || null,
+    [cartItems, currentProductId, selectedMaterialId]
+  );
+
+  const cartQuantity = cartLine?.quantity || 0;
+  const isBusy = Boolean(pendingAction);
 
   /* ---------------------------------------
      SHARE PRODUCT
@@ -212,24 +319,22 @@ export default function ProductDetailsPage() {
   const handleShare = async () => {
     const shareUrl = window.location.href;
 
-    const shareData = {
-      title: product.name,
-      text: `Check out ${product.name} at JP Smart Tech Labs!`,
-      url: shareUrl,
-    };
-
     try {
       if (navigator.share) {
-        await navigator.share(shareData);
+        await navigator.share({
+          title: product.name,
+          text: `Check out ${product.name} at JP Smart Tech Labs!`,
+          url: shareUrl,
+        });
       } else if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(shareUrl);
-        alert("Product link copied successfully!");
+        setNotice("Product link copied to your clipboard.");
       } else {
         window.prompt("Copy this product link:", shareUrl);
       }
-    } catch (error) {
-      if (error.name !== "AbortError") {
-        alert("Unable to share this product.");
+    } catch (shareError) {
+      if (shareError?.name !== "AbortError") {
+        setNotice("Unable to share this product.");
       }
     }
   };
@@ -238,41 +343,117 @@ export default function ProductDetailsPage() {
      CART ACTIONS
   --------------------------------------- */
 
-  const handleAddToCart = () => {
-    if (!product) return;
+  const runCartAction = async (key, action, successNotice) => {
+    if (isBusy) return false;
 
-    addToCart(product);
+    setPendingAction(key);
+
+    try {
+      await action();
+      applyCart(await getCart());
+      if (successNotice) setNotice(successNotice);
+      return true;
+    } catch (err) {
+      console.error("Cart action error:", err);
+      setNotice(getApiErrorMessage(err, "Unable to update your cart."));
+      return false;
+    } finally {
+      setPendingAction("");
+    }
+  };
+
+  const handleAddToCart = () => {
+    if (!product || !requireCustomerLogin("add products to your cart")) return;
+
+    runCartAction(
+      "cart",
+      () =>
+        addCartItem({
+          productId: product.id,
+          materialId: selectedMaterialId,
+          quantity: 1,
+        }),
+      `${product.name} added to your cart.`
+    );
   };
 
   const increaseQuantity = () => {
-    if (!product) return;
+    if (!cartLine || cartQuantity >= MAX_CART_QUANTITY) return;
 
-    addToCart(product);
+    runCartAction("cart", () =>
+      updateCartItem(cartLine.id, cartQuantity + 1)
+    );
   };
 
   const decreaseQuantity = () => {
-    if (!product || cartQuantity <= 0) return;
+    if (!cartLine) return;
 
-    updateQuantity(
-      product.id,
-      cartQuantity - 1
+    runCartAction("cart", () =>
+      cartQuantity <= 1
+        ? removeCartItem(cartLine.id)
+        : updateCartItem(cartLine.id, cartQuantity - 1)
     );
   };
 
   /* ---------------------------------------
-     BUY NOW
+     BUY NOW: ensure it is in the cart, then go to the cart
   --------------------------------------- */
 
-  const handleBuyNow = () => {
-    if (!product) return;
+  const handleBuyNow = async () => {
+    if (!product || !requireCustomerLogin("buy this product")) return;
 
-    if (cartQuantity === 0) {
-      addToCart(product);
+    if (cartLine) {
+      navigate("/cart");
+      return;
     }
 
-    alert(
-      "Product added to your cart. Checkout integration will be connected in the next stage."
+    const added = await runCartAction("buy", () =>
+      addCartItem({
+        productId: product.id,
+        materialId: selectedMaterialId,
+        quantity: 1,
+      })
     );
+
+    if (added) navigate("/cart");
+  };
+
+  /* ---------------------------------------
+     WISHLIST
+  --------------------------------------- */
+
+  const handleToggleWishlist = async () => {
+    if (!product || isBusy || !requireCustomerLogin("use the wishlist")) return;
+
+    setPendingAction("wishlist");
+
+    const counts = useShopCountsStore.getState();
+
+    try {
+      if (isWishlisted) {
+        await removeWishlistItem(product.id);
+        setIsWishlisted(false);
+        counts.setWishlistCount(Math.max(0, counts.wishlistCount - 1));
+        setNotice(`${product.name} removed from your wishlist.`);
+      } else {
+        await addWishlistItem(product.id);
+        setIsWishlisted(true);
+        counts.setWishlistCount(counts.wishlistCount + 1);
+        setNotice(`${product.name} added to your wishlist.`);
+      }
+    } catch (err) {
+      // Already in / already removed (e.g. changed in another tab).
+      if (!isWishlisted && err?.status === 409) {
+        setIsWishlisted(true);
+      } else if (isWishlisted && err?.status === 404) {
+        setIsWishlisted(false);
+      } else {
+        console.error("Wishlist update error:", err);
+        setNotice(getApiErrorMessage(err, "Unable to update your wishlist."));
+      }
+    } finally {
+      setPendingAction("");
+    }
   };
 
   /* ---------------------------------------
@@ -304,16 +485,16 @@ export default function ProductDetailsPage() {
       details["Height"] = `${product.height_mm} mm`;
     }
 
+    if (product.materials.length > 0) {
+      details["Available Materials"] = product.materials
+        .map((material) => material.name)
+        .join(", ");
+    }
+
     if (product.is_customizable != null) {
       details["Customization"] = product.is_customizable
         ? "Available"
         : "Not available";
-    }
-
-    if (product.is_featured != null) {
-      details["Featured Product"] = product.is_featured
-        ? "Yes"
-        : "No";
     }
 
     return details;
@@ -336,25 +517,17 @@ export default function ProductDetailsPage() {
                 "Product description is not available yet."}
             </p>
 
-            {product.short_description &&
-              product.description && (
-                <p>{product.short_description}</p>
-              )}
-
-            {product.product_materials?.length > 0 && (
+            {product.materials.length > 0 && (
               <>
                 <h3>Materials</h3>
 
-                {product.product_materials.map(
-                  (material, index) => (
-                    <p key={material.id || index}>
-                      {material.materials?.name ||
-                        material.name ||
-                        material.material_name ||
-                        "Material information"}
-                    </p>
-                  )
-                )}
+                {product.materials.map((material) => (
+                  <p key={material.id}>
+                    {material.name}
+                    {material.additionalPaise > 0 &&
+                      ` (+${formatRupees(material.additionalPaise)})`}
+                  </p>
+                ))}
               </>
             )}
           </div>
@@ -367,22 +540,15 @@ export default function ProductDetailsPage() {
 
             {Object.keys(specifications).length > 0 ? (
               <div className="specification-table">
-                {Object.entries(specifications).map(
-                  ([label, value]) => (
-                    <div
-                      className="specification-row"
-                      key={label}
-                    >
-                      <span>{label}</span>
-                      <strong>{value}</strong>
-                    </div>
-                  )
-                )}
+                {Object.entries(specifications).map(([label, value]) => (
+                  <div className="specification-row" key={label}>
+                    <span>{label}</span>
+                    <strong>{value}</strong>
+                  </div>
+                ))}
               </div>
             ) : (
-              <p>
-                Specifications will be updated soon.
-              </p>
+              <p>Specifications will be updated soon.</p>
             )}
           </div>
         );
@@ -393,7 +559,7 @@ export default function ProductDetailsPage() {
             <h3>Warranty Information</h3>
 
             <div className="warranty-highlight">
-              <span className="warranty-icon">Γ£ô</span>
+              <span className="warranty-icon" aria-hidden="true">✓</span>
 
               <div>
                 <strong>Warranty information unavailable</strong>
@@ -403,7 +569,7 @@ export default function ProductDetailsPage() {
 
             <div className="warranty-details">
               <p>
-                Please contact JP SMART TECH LABS for
+                Please <Link to="/contact">contact JP SMART TECH LABS</Link> for
                 warranty information about this product.
               </p>
             </div>
@@ -416,7 +582,7 @@ export default function ProductDetailsPage() {
             <h3>Customer Reviews</h3>
 
             <div className="no-reviews">
-              <span>Γÿå</span>
+              <span aria-hidden="true">☆</span>
               <h4>No Reviews Yet</h4>
 
               <p>
@@ -442,7 +608,7 @@ export default function ProductDetailsPage() {
       <>
         <Navbar />
 
-        <main className="product-not-found">
+        <main className="product-not-found" aria-busy="true">
           <h2>Loading Product...</h2>
           <p>Please wait while we retrieve the product details.</p>
         </main>
@@ -457,21 +623,28 @@ export default function ProductDetailsPage() {
   ======================================= */
 
   if (error || !product) {
+    const isNotFound = error.startsWith("This product does not exist");
+
     return (
       <>
         <Navbar />
 
         <main className="product-not-found">
-          <h2>Product Not Found</h2>
+          <h2>{isNotFound ? "Product Not Found" : "Unable to Load Product"}</h2>
 
-          <p>
-            {error ||
-              "The product you're looking for does not exist."}
-          </p>
+          <p>{error || "The product you're looking for does not exist."}</p>
 
-          <Link to="/shop">
-            Back to Shop
-          </Link>
+          {!isNotFound && (
+            <button
+              type="button"
+              className="details-retry-btn"
+              onClick={() => setReloadKey((key) => key + 1)}
+            >
+              Try Again
+            </button>
+          )}
+
+          <Link to="/shop">Back to Shop</Link>
         </main>
 
         <Footer />
@@ -483,6 +656,8 @@ export default function ProductDetailsPage() {
      MAIN RENDER
   ======================================= */
 
+  const activeImage = product.images[activeImageIndex] || product.images[0];
+
   return (
     <>
       <Navbar />
@@ -493,14 +668,20 @@ export default function ProductDetailsPage() {
           {/* BREADCRUMB */}
 
           <div className="product-details-topbar">
-            <nav className="product-breadcrumb">
+            <nav className="product-breadcrumb" aria-label="Breadcrumb">
               <Link to="/">Home</Link>
-              <span>/</span>
+              <span aria-hidden="true">/</span>
               <Link to="/shop">Shop</Link>
-              <span>/</span>
-              <span>{product.name}</span>
+              <span aria-hidden="true">/</span>
+              <span aria-current="page">{product.name}</span>
             </nav>
           </div>
+
+          {notice && (
+            <p className="details-notice" role="status" aria-live="polite">
+              {notice}
+            </p>
+          )}
 
           {/* PRODUCT LAYOUT */}
 
@@ -509,10 +690,10 @@ export default function ProductDetailsPage() {
             {/* PRODUCT IMAGE */}
 
             <div className="product-details-image">
-              {product.image ? (
+              {activeImage ? (
                 <img
-                  src={product.image}
-                  alt={product.name}
+                  src={activeImage.image_url}
+                  alt={activeImage.alt_text || product.name}
                   style={{
                     width: "100%",
                     height: "100%",
@@ -522,14 +703,26 @@ export default function ProductDetailsPage() {
                   }}
                 />
               ) : (
-                <span className="product-image-number">
-                  {product.name
-                    .split(" ")
-                    .map((word) => word[0])
-                    .join("")
-                    .slice(0, 3)
-                    .toUpperCase()}
+                <span className="product-image-number" aria-hidden="true">
+                  {getInitials(product.name)}
                 </span>
+              )}
+
+              {product.images.length > 1 && (
+                <div className="details-thumbnails" aria-label="Product images">
+                  {product.images.map((image, index) => (
+                    <button
+                      key={image.id || index}
+                      type="button"
+                      className={index === activeImageIndex ? "active" : ""}
+                      onClick={() => setActiveImageIndex(index)}
+                      aria-label={`Show image ${index + 1} of ${product.images.length}`}
+                      aria-pressed={index === activeImageIndex}
+                    >
+                      <img src={image.image_url} alt="" />
+                    </button>
+                  ))}
+                </div>
               )}
 
               {/* WISHLIST AND SHARE */}
@@ -540,13 +733,10 @@ export default function ProductDetailsPage() {
                   className={`details-icon-btn wishlist-detail-btn ${
                     isWishlisted ? "active" : ""
                   }`}
-                  onClick={() =>
-                    toggleWishlist(product.id)
-                  }
+                  onClick={handleToggleWishlist}
+                  disabled={pendingAction === "wishlist"}
                   aria-label={
-                    isWishlisted
-                      ? "Remove from wishlist"
-                      : "Add to wishlist"
+                    isWishlisted ? "Remove from wishlist" : "Add to wishlist"
                   }
                   aria-pressed={isWishlisted}
                   title="Wishlist"
@@ -570,17 +760,21 @@ export default function ProductDetailsPage() {
 
             <div className="product-information">
 
-              <span className="details-category">
-                {product.category}
-              </span>
+              <span className="details-category">{product.category}</span>
 
               <h1>{product.name}</h1>
 
               <p className="details-price">
-                Γé╣
-                {product.price.toLocaleString("en-IN", {
-                  maximumFractionDigits: 2,
-                })}
+                {formatRupees(unitPricePaise)}
+
+                {product.originalPaise != null && (
+                  <span className="details-original-price">
+                    <span className="sr-only">Original price: </span>
+                    {formatRupees(
+                      product.originalPaise + (selectedMaterial?.additionalPaise || 0)
+                    )}
+                  </span>
+                )}
               </p>
 
               <p className="details-description">
@@ -588,6 +782,30 @@ export default function ProductDetailsPage() {
                   product.description ||
                   "Product description is not available."}
               </p>
+
+              {/* MATERIAL */}
+
+              {product.materials.length > 0 && (
+                <div className="details-material">
+                  <label htmlFor="details-material-select">Material</label>
+
+                  <select
+                    id="details-material-select"
+                    value={selectedMaterialId ?? ""}
+                    onChange={(event) => setSelectedMaterialId(event.target.value)}
+                    disabled={isBusy}
+                  >
+                    {product.materials.map((material) => (
+                      <option key={material.id} value={material.id}>
+                        {material.name}
+                        {material.additionalPaise > 0
+                          ? ` (+${formatRupees(material.additionalPaise)})`
+                          : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               {/* AVAILABILITY */}
 
@@ -605,25 +823,36 @@ export default function ProductDetailsPage() {
                     type="button"
                     className="details-add-cart"
                     onClick={handleAddToCart}
+                    disabled={isBusy}
                   >
                     <CartIcon />
-                    Add to Cart
+                    {pendingAction === "cart" ? "Adding..." : "Add to Cart"}
                   </button>
                 ) : (
-                  <div className="details-quantity-control">
+                  <div
+                    className="details-quantity-control"
+                    aria-busy={pendingAction === "cart"}
+                  >
                     <button
                       type="button"
                       onClick={decreaseQuantity}
-                      aria-label="Decrease quantity"
+                      disabled={isBusy}
+                      aria-label={
+                        cartQuantity <= 1 ? "Remove from cart" : "Decrease quantity"
+                      }
                     >
-                      ΓêÆ
+                      −
                     </button>
 
-                    <span>{cartQuantity}</span>
+                    <span aria-live="polite">
+                      <span className="sr-only">Quantity in cart: </span>
+                      {cartQuantity}
+                    </span>
 
                     <button
                       type="button"
                       onClick={increaseQuantity}
+                      disabled={isBusy || cartQuantity >= MAX_CART_QUANTITY}
                       aria-label="Increase quantity"
                     >
                       +
@@ -635,8 +864,9 @@ export default function ProductDetailsPage() {
                   type="button"
                   className="details-buy-now"
                   onClick={handleBuyNow}
+                  disabled={isBusy}
                 >
-                  Buy Now
+                  {pendingAction === "buy" ? "Please wait..." : "Buy Now"}
                 </button>
 
               </div>
@@ -654,12 +884,12 @@ export default function ProductDetailsPage() {
               {tabs.map((tab) => (
                 <button
                   key={tab}
+                  id={`product-tab-${tab}`}
                   type="button"
                   role="tab"
                   aria-selected={activeTab === tab}
-                  className={
-                    activeTab === tab ? "active" : ""
-                  }
+                  aria-controls="product-tab-panel"
+                  className={activeTab === tab ? "active" : ""}
                   onClick={() => setActiveTab(tab)}
                 >
                   {tab}
@@ -668,8 +898,10 @@ export default function ProductDetailsPage() {
             </div>
 
             <div
+              id="product-tab-panel"
               className="product-tabs-content"
               role="tabpanel"
+              aria-labelledby={`product-tab-${activeTab}`}
             >
               {renderTabContent()}
             </div>
@@ -678,9 +910,7 @@ export default function ProductDetailsPage() {
           {/* CONTINUE SHOPPING */}
 
           <div className="back-to-shop">
-            <Link to="/shop">
-              ΓåÉ Continue Shopping
-            </Link>
+            <Link to="/shop">← Continue Shopping</Link>
           </div>
 
         </div>

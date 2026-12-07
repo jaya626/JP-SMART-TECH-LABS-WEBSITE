@@ -1,6 +1,6 @@
 ﻿
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import {
   UserRound,
   Mail,
@@ -17,12 +17,16 @@ import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 import "../styles/create-account.css";
 
-const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL ||
-  "http://localhost:5000/api/v1"
-).replace(/\/$/, "");
-
-const AUTH_STORAGE_KEY = "jp_auth_session";
+import {
+  clearAuthSession,
+  getApiErrorMessage,
+  getAuthSession,
+  getHomePathForRole,
+  isSessionExpired,
+  isUsableSession,
+  saveAuthSession,
+} from "../services/api";
+import { registerCustomer } from "../services/authService";
 
 export default function CreateAccountPage() {
   const navigate = useNavigate();
@@ -54,12 +58,22 @@ export default function CreateAccountPage() {
   const handleRegister = async (event) => {
     event.preventDefault();
 
+    if (isLoading) return;
+
     setMessage("");
     setMessageType("");
 
     // Validate full name
     if (fullName.trim().length < 2) {
       setMessage("Please enter your full name.");
+      setMessageType("error");
+      return;
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      setMessage("Please enter a valid email address.");
       setMessageType("error");
       return;
     }
@@ -99,55 +113,35 @@ export default function CreateAccountPage() {
     setIsLoading(true);
 
     try {
-      const response = await fetch(`${API_BASE_URL}/auth/register`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          fullName: fullName.trim(),
-          email: email.trim().toLowerCase(),
-          phone: normalizedPhone,
-          password,
-          confirmPassword,
-        }),
+      const result = await registerCustomer({
+        fullName: fullName.trim(),
+        email: normalizedEmail,
+        phone: normalizedPhone,
+        password,
+        confirmPassword,
       });
 
-      const result = await response.json();
-
-      if (!response.ok || !result.success) {
-        throw new Error(
-          result.message || "Account registration failed."
-        );
-      }
-
-      const { user, session } = result.data || {};
+      const { user, session } = result || {};
 
       // Clear previous authentication sessions.
-      localStorage.removeItem(AUTH_STORAGE_KEY);
-      sessionStorage.removeItem(AUTH_STORAGE_KEY);
+      clearAuthSession();
 
       // If Supabase returns a session, authenticate immediately.
       if (session?.access_token && session?.refresh_token && user) {
-        const authSession = {
-          access_token: session.access_token,
-          refresh_token: session.refresh_token,
-          expires_at: session.expires_at,
-          token_type: session.token_type,
-          user,
-          profile: {
-            id: user.id,
-            full_name: fullName.trim(),
-            email: user.email,
-            phone: normalizedPhone,
-            role: "customer",
-            is_active: true,
+        saveAuthSession(
+          {
+            session,
+            user,
+            profile: {
+              id: user.id,
+              full_name: fullName.trim(),
+              email: user.email,
+              phone: normalizedPhone,
+              role: "customer",
+              is_active: true,
+            },
           },
-        };
-
-        sessionStorage.setItem(
-          AUTH_STORAGE_KEY,
-          JSON.stringify(authSession)
+          { remember: false }
         );
 
         navigate("/customer-account", { replace: true });
@@ -157,7 +151,7 @@ export default function CreateAccountPage() {
       // Email confirmation is enabled: no session is expected
       // until the customer confirms their email.
       setMessage(
-        result.data?.message ||
+        result?.message ||
         "Registration successful. Please verify your email before logging in."
       );
 
@@ -168,12 +162,7 @@ export default function CreateAccountPage() {
       setConfirmPassword("");
 
     } catch (error) {
-      setMessage(
-        error.message === "Failed to fetch"
-          ? "Unable to connect to the server. Please check whether the backend is running."
-          : error.message || "Something went wrong. Please try again."
-      );
-
+      setMessage(getApiErrorMessage(error));
       setMessageType("error");
     } finally {
       setIsLoading(false);
@@ -188,6 +177,22 @@ export default function CreateAccountPage() {
     setMessage("Google registration will be connected soon.");
     setMessageType("error");
   };
+
+  // Already signed in: no need to register again.
+  const existingSession = getAuthSession();
+
+  if (
+    !isLoading &&
+    isUsableSession(existingSession) &&
+    !isSessionExpired(existingSession)
+  ) {
+    return (
+      <Navigate
+        to={getHomePathForRole(existingSession.profile.role)}
+        replace
+      />
+    );
+  }
 
   return (
     <>

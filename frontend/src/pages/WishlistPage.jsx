@@ -1,23 +1,24 @@
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 
-import { getProducts } from "../services/productService";
-import { getCategories } from "../services/categoryService";
-import { getAuthSession } from "../services/api";
+import { getApiErrorMessage, getAuthSession } from "../services/api";
 import { getCart, addCartItem } from "../services/cartService";
 import {
+  clearWishlist,
   getWishlist,
   removeWishlistItem,
 } from "../services/wishlistService";
+import useShopCountsStore from "../store/shopCountsStore";
 
 import "../styles/products.css";
 import "../styles/wishlist.css";
 
-const API_PAGE_SIZE = 12;
+const NOTICE_DURATION_MS = 3500;
+const LOGIN_REDIRECT_DELAY_MS = 900;
 
 /* =========================================
    ICONS
@@ -54,54 +55,41 @@ function SearchIcon() {
 }
 
 /* =========================================
-   API HELPERS
+   HELPERS
 ========================================= */
 
-function extractArray(response) {
-  if (Array.isArray(response)) return response;
-  if (Array.isArray(response?.items)) return response.items;
-  if (Array.isArray(response?.data)) return response.data;
-  if (Array.isArray(response?.data?.items)) return response.data.items;
-  if (Array.isArray(response?.data?.data)) return response.data.data;
-  if (Array.isArray(response?.products)) return response.products;
+const getInitials = (name = "") =>
+  name
+    .split(" ")
+    .map((word) => word[0])
+    .join("")
+    .slice(0, 3)
+    .toUpperCase();
 
-  return [];
-}
-
-function extractPagination(response) {
-  return (
-    response?.pagination ||
-    response?.data?.pagination ||
-    response?.data?.data?.pagination ||
-    {}
-  );
-}
-
-function normalizeProduct(product) {
-  const images = product.product_images || [];
-
-  const primaryImage =
-    images.find((image) => image.is_primary) || images[0];
-
-  const pricePaise =
-    product.sale_price_paise ??
-    product.base_price_paise ??
-    0;
+// One wishlist entry from the API (product is nested and may be null
+// when it was archived: such items stay listed so they can be removed).
+function normalizeWishlistItem(item) {
+  const product = item.products;
+  const image = product?.product_images?.[0] || null;
+  const salePaise = product?.sale_price_paise;
+  const basePaise = Number(product?.base_price_paise ?? 0);
 
   return {
-    ...product,
-    id: product.id,
-    name: product.name || "Untitled Product",
-    category: product.categories?.name || "Uncategorized",
-    price: Number(pricePaise) / 100,
-    image:
-      primaryImage?.public_url ||
-      primaryImage?.image_url ||
-      primaryImage?.url ||
-      product.image_url ||
-      null,
+    id: item.product_id,
+    savedAt: item.created_at,
+    name: product?.name || "Product unavailable",
+    category: product?.categories?.name || "Uncategorized",
+    short_description: product?.short_description || "",
+    price: (salePaise != null ? Number(salePaise) : basePaise) / 100,
+    originalPrice: salePaise != null ? basePaise / 100 : null,
+    image: image?.image_url || null,
+    imageAlt: image?.alt_text || product?.name || "",
+    available: product?.status === "active",
   };
 }
+
+const formatRupees = (value) =>
+  value.toLocaleString("en-IN", { maximumFractionDigits: 2 });
 
 /* =========================================
    WISHLIST PAGE
@@ -119,8 +107,6 @@ export default function WishlistPage() {
   );
 
   const [products, setProducts] = useState([]);
-  const [categories, setCategories] = useState(["All"]);
-  const [wishlistIds, setWishlistIds] = useState([]);
   const [cartItems, setCartItems] = useState([]);
 
   const [category, setCategory] = useState("All");
@@ -131,178 +117,65 @@ export default function WishlistPage() {
   const [error, setError] = useState("");
   const [actionNotice, setActionNotice] = useState("");
   const [busyProductIds, setBusyProductIds] = useState([]);
+  const [clearing, setClearing] = useState(false);
+
+  const redirectTimerRef = useRef(null);
 
   /* =========================================
-     LOAD PRODUCTS AND CATEGORIES
+     LOAD WISHLIST (WITH PRODUCTS) AND CART
   ========================================= */
 
-  useEffect(() => {
-    let isMounted = true;
-
-    async function loadProductsAndCategories() {
-      try {
-        setLoading(true);
-        setError("");
-
-        let allProducts = [];
-        let page = 1;
-        let totalPages = 1;
-
-        do {
-          const response = await getProducts({
-            page,
-            limit: API_PAGE_SIZE,
-          });
-
-          const pageProducts = extractArray(response);
-
-          allProducts = [...allProducts, ...pageProducts];
-
-          const pagination = extractPagination(response);
-
-          totalPages = Math.max(
-            1,
-            Number(
-              pagination.totalPages ??
-              pagination.total_pages ??
-              pagination.pages ??
-              1
-            )
-          );
-
-          if (pageProducts.length === 0) break;
-
-          page += 1;
-        } while (page <= totalPages);
-
-        let categoryNames = [];
-
-        try {
-          const categoryResponse = await getCategories();
-
-          categoryNames = extractArray(categoryResponse)
-            .filter((item) => item.is_active !== false)
-            .map((item) => item.name)
-            .filter(Boolean);
-        } catch (categoryError) {
-          console.error(
-            "Wishlist category loading failed:",
-            categoryError
-          );
-        }
-
-        const normalizedProducts = allProducts
-          .filter((product) => product.status === "active")
-          .map(normalizeProduct);
-
-        const fallbackCategories = [
-          ...new Set(
-            normalizedProducts
-              .map((product) => product.category)
-              .filter((name) => name !== "Uncategorized")
-          ),
-        ];
-
-        if (!isMounted) return;
-
-        setProducts(normalizedProducts);
-
-        setCategories([
-          "All",
-          ...new Set(
-            categoryNames.length
-              ? categoryNames
-              : fallbackCategories
-          ),
-        ]);
-      } catch (fetchError) {
-        console.error(
-          "Wishlist product loading failed:",
-          fetchError
-        );
-
-        if (isMounted) {
-          setError(
-            fetchError?.response?.data?.message ||
-            fetchError?.message ||
-            "Unable to load products. Please try again."
-          );
-        }
-      } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
-      }
+  const loadWishlist = useCallback(async () => {
+    if (!isCustomer) {
+      setProducts([]);
+      setCartItems([]);
+      setLoading(false);
+      return;
     }
 
-    loadProductsAndCategories();
+    setLoading(true);
+    setError("");
 
-    return () => {
-      isMounted = false;
-    };
-  }, []);
+    try {
+      const [wishlist, cart] = await Promise.all([
+        getWishlist(),
+        getCart().catch(() => null),
+      ]);
 
-  /* =========================================
-     LOAD CUSTOMER WISHLIST AND CART
-  ========================================= */
+      const items = (wishlist?.items || []).map(normalizeWishlistItem);
 
-  useEffect(() => {
-    let isMounted = true;
+      setProducts(items);
+      useShopCountsStore.getState().setWishlistCount(items.length);
 
-    async function loadCustomerWishlistAndCart() {
-      if (!isCustomer) {
-        setWishlistIds([]);
-        setCartItems([]);
-        return;
+      if (cart) {
+        setCartItems(cart.items || []);
+        useShopCountsStore.getState().setCartFromResponse(cart);
       }
-
-      try {
-        const [wishlistResponse, cartResponse] =
-          await Promise.all([
-            getWishlist(),
-            getCart(),
-          ]);
-
-        if (!isMounted) return;
-
-        const wishlist = extractArray(wishlistResponse);
-        const cart = extractArray(cartResponse);
-
-        setWishlistIds(
-          wishlist
-            .map(
-              (item) =>
-                item.product_id ??
-                item.product?.id ??
-                item.id
-            )
-            .filter(
-              (id) => id !== undefined && id !== null
-            )
-        );
-
-        setCartItems(cart);
-      } catch (loadError) {
-        console.error(
-          "Customer wishlist/cart loading failed:",
-          loadError
-        );
-
-        if (isMounted) {
-          setActionNotice(
-            loadError?.response?.data?.message ||
-            "Unable to load your saved products. Please refresh the page."
-          );
-        }
-      }
+    } catch (loadError) {
+      console.error("Wishlist loading failed:", loadError);
+      setError(
+        getApiErrorMessage(loadError, "Unable to load your wishlist. Please try again.")
+      );
+    } finally {
+      setLoading(false);
     }
-
-    loadCustomerWishlistAndCart();
-
-    return () => {
-      isMounted = false;
-    };
   }, [isCustomer]);
+
+  useEffect(() => {
+    loadWishlist();
+  }, [loadWishlist]);
+
+  useEffect(() => {
+    if (!actionNotice) return undefined;
+
+    const timer = window.setTimeout(() => setActionNotice(""), NOTICE_DURATION_MS);
+    return () => window.clearTimeout(timer);
+  }, [actionNotice]);
+
+  useEffect(
+    () => () => window.clearTimeout(redirectTimerRef.current),
+    []
+  );
 
   /* =========================================
      CUSTOMER LOGIN CHECK
@@ -315,26 +188,42 @@ export default function WishlistPage() {
       `Please log in with a customer account to ${action}. Redirecting to login...`
     );
 
-    window.setTimeout(() => {
+    window.clearTimeout(redirectTimerRef.current);
+    redirectTimerRef.current = window.setTimeout(() => {
       navigate("/login", {
         state: { from: location },
       });
-    }, 900);
+    }, LOGIN_REDIRECT_DELAY_MS);
 
     return false;
   };
 
   /* =========================================
+     CATEGORIES (from the saved products)
+  ========================================= */
+
+  const categories = useMemo(
+    () => [
+      "All",
+      ...new Set(
+        products
+          .filter((product) => product.available)
+          .map((product) => product.category)
+      ),
+    ],
+    [products]
+  );
+
+  // Reset a category filter that no longer has products.
+  useEffect(() => {
+    if (!categories.includes(category)) setCategory("All");
+  }, [categories, category]);
+
+  /* =========================================
      FILTER WISHLIST PRODUCTS
   ========================================= */
 
-  const wishlistProducts = useMemo(
-    () =>
-      products.filter((product) =>
-        wishlistIds.includes(product.id)
-      ),
-    [products, wishlistIds]
-  );
+  const wishlistProducts = products;
 
   const filteredProducts = useMemo(() => {
     let result = [...wishlistProducts];
@@ -352,8 +241,6 @@ export default function WishlistPage() {
         [
           product.name,
           product.short_description,
-          product.description,
-          product.sku,
           product.category,
         ]
           .filter(Boolean)
@@ -373,17 +260,28 @@ export default function WishlistPage() {
       );
     }
 
-    return result;
+    // Unavailable products always go last.
+    return result.sort(
+      (a, b) => Number(b.available) - Number(a.available)
+    );
   }, [wishlistProducts, category, search, sort]);
 
   /* =========================================
-     CART ITEM
+     CART QUANTITY (all materials of a product)
   ========================================= */
 
-  const getCartItem = (productId) =>
-    cartItems.find(
-      (item) => item.product_id === productId
-    );
+  const cartQuantities = useMemo(() => {
+    const quantities = new Map();
+
+    cartItems.forEach((item) => {
+      quantities.set(
+        item.product_id,
+        (quantities.get(item.product_id) || 0) + Number(item.quantity || 0)
+      );
+    });
+
+    return quantities;
+  }, [cartItems]);
 
   /* =========================================
      BUSY STATE
@@ -397,11 +295,21 @@ export default function WishlistPage() {
     );
   };
 
+  const removeLocally = (productId) => {
+    setProducts((current) => {
+      const next = current.filter((item) => item.id !== productId);
+      useShopCountsStore.getState().setWishlistCount(next.length);
+      return next;
+    });
+  };
+
   /* =========================================
      REMOVE FROM WISHLIST
   ========================================= */
 
   const handleRemoveFromWishlist = async (product) => {
+    if (busyProductIds.includes(product.id) || clearing) return;
+
     if (!requireCustomerLogin("manage your wishlist")) {
       return;
     }
@@ -411,23 +319,18 @@ export default function WishlistPage() {
 
     try {
       await removeWishlistItem(product.id);
-
-      setWishlistIds((current) =>
-        current.filter((id) => id !== product.id)
-      );
-
-      setActionNotice(
-        `${product.name} removed from your wishlist.`
-      );
+      removeLocally(product.id);
+      setActionNotice(`${product.name} removed from your wishlist.`);
     } catch (removeError) {
-      console.error(
-        "Remove wishlist item failed:",
-        removeError
-      );
+      // Already removed (for example in another tab).
+      if (removeError?.status === 404) {
+        removeLocally(product.id);
+        return;
+      }
 
+      console.error("Remove wishlist item failed:", removeError);
       setActionNotice(
-        removeError?.response?.data?.message ||
-        "Unable to remove this product from your wishlist."
+        getApiErrorMessage(removeError, "Unable to remove this product from your wishlist.")
       );
     } finally {
       setProductBusy(product.id, false);
@@ -435,7 +338,7 @@ export default function WishlistPage() {
   };
 
   /* =========================================
-     CLEAR WISHLIST
+     CLEAR WISHLIST (one request)
   ========================================= */
 
   const handleClearWishlist = async () => {
@@ -443,7 +346,7 @@ export default function WishlistPage() {
       return;
     }
 
-    if (wishlistIds.length === 0) return;
+    if (products.length === 0 || clearing) return;
 
     const confirmed = window.confirm(
       "Are you sure you want to remove all saved products from your wishlist?"
@@ -451,41 +354,22 @@ export default function WishlistPage() {
 
     if (!confirmed) return;
 
+    setClearing(true);
     setActionNotice("");
 
     try {
-      await Promise.all(
-        wishlistIds.map((id) => removeWishlistItem(id))
-      );
+      await clearWishlist();
 
-      setWishlistIds([]);
+      setProducts([]);
+      useShopCountsStore.getState().setWishlistCount(0);
       setActionNotice("Your wishlist has been cleared.");
     } catch (clearError) {
       console.error("Clear wishlist failed:", clearError);
-
-      try {
-        const refreshed = await getWishlist();
-
-        setWishlistIds(
-          extractArray(refreshed)
-            .map(
-              (item) =>
-                item.product_id ??
-                item.product?.id ??
-                item.id
-            )
-            .filter(
-              (id) => id !== undefined && id !== null
-            )
-        );
-      } catch {
-        // Preserve the current local state if refresh fails.
-      }
-
       setActionNotice(
-        clearError?.response?.data?.message ||
-        "Some wishlist items could not be removed. Please try again."
+        getApiErrorMessage(clearError, "Unable to clear your wishlist. Please try again.")
       );
+    } finally {
+      setClearing(false);
     }
   };
 
@@ -494,6 +378,8 @@ export default function WishlistPage() {
   ========================================= */
 
   const handleAddToCart = async (product) => {
+    if (busyProductIds.includes(product.id) || !product.available) return;
+
     if (!requireCustomerLogin("add products to your cart")) {
       return;
     }
@@ -509,17 +395,14 @@ export default function WishlistPage() {
 
       const refreshedCart = await getCart();
 
-      setCartItems(extractArray(refreshedCart));
+      setCartItems(refreshedCart?.items || []);
+      useShopCountsStore.getState().setCartFromResponse(refreshedCart);
 
-      setActionNotice(
-        `${product.name} added to your cart.`
-      );
+      setActionNotice(`${product.name} added to your cart.`);
     } catch (cartError) {
       console.error("Add to cart failed:", cartError);
-
       setActionNotice(
-        cartError?.response?.data?.message ||
-        "Unable to add this product to your cart."
+        getApiErrorMessage(cartError, "Unable to add this product to your cart.")
       );
     } finally {
       setProductBusy(product.id, false);
@@ -535,6 +418,8 @@ export default function WishlistPage() {
     setSearch("");
     setSort("default");
   };
+
+  const savedCount = products.length;
 
   /* =========================================
      RENDER
@@ -552,16 +437,7 @@ export default function WishlistPage() {
           <div
             role="status"
             aria-live="polite"
-            style={{
-              margin: "12px auto",
-              padding: "12px 18px",
-              maxWidth: "1200px",
-              borderRadius: "10px",
-              background: "#542177",
-              color: "#ffffff",
-              fontSize: "14px",
-              textAlign: "center",
-            }}
+            className="wishlist-notice"
           >
             {actionNotice}
           </div>
@@ -593,6 +469,7 @@ export default function WishlistPage() {
                   onChange={(event) =>
                     setSearch(event.target.value)
                   }
+                  aria-label="Search wishlist"
                 />
               </div>
 
@@ -652,7 +529,7 @@ export default function WishlistPage() {
             <div>
               <h3>
                 Saved Products{" "}
-                <span>({wishlistIds.length})</span>
+                <span>({savedCount})</span>
               </h3>
 
               <p>
@@ -660,14 +537,15 @@ export default function WishlistPage() {
               </p>
             </div>
 
-            {wishlistIds.length > 0 && (
+            {savedCount > 0 && (
               <button
                 type="button"
                 className="wishlist-clear-btn"
                 onClick={handleClearWishlist}
+                disabled={clearing}
               >
                 <HeartIcon filled />
-                Clear Wishlist
+                {clearing ? "Clearing..." : "Clear Wishlist"}
               </button>
             )}
           </div>
@@ -684,12 +562,12 @@ export default function WishlistPage() {
 
           {!loading && error && (
             <div className="shop-empty">
-              <h3>Unable to load products</h3>
+              <h3>Unable to load your wishlist</h3>
               <p>{error}</p>
 
               <button
                 type="button"
-                onClick={() => window.location.reload()}
+                onClick={loadWishlist}
               >
                 Try Again
               </button>
@@ -725,17 +603,17 @@ export default function WishlistPage() {
             !error &&
             isCustomer &&
             filteredProducts.length > 0 && (
-              <section className="products-grid">
+              <section className="products-grid" aria-busy={clearing}>
 
                 {filteredProducts.map((product) => {
-                  const cartItem = getCartItem(product.id);
+                  const cartQuantity = cartQuantities.get(product.id) || 0;
 
                   const busy =
                     busyProductIds.includes(product.id);
 
                   return (
                     <article
-                      className="product-card"
+                      className={`product-card ${product.available ? "" : "is-unavailable"}`}
                       key={product.id}
                     >
 
@@ -744,29 +622,26 @@ export default function WishlistPage() {
                       <div className="product-image">
 
                         <Link
-                          to={`/product/${product.id}`}
+                          to={product.available ? `/product/${product.id}` : "/shop"}
                           className="product-image-link"
                           aria-label={`View ${product.name}`}
                         >
                           {product.image ? (
                             <img
                               src={product.image}
-                              alt={product.name}
+                              alt={product.imageAlt}
                             />
                           ) : (
-                            <span className="product-image-symbol">
-                              {product.name
-                                .split(" ")
-                                .map((word) => word[0])
-                                .join("")
-                                .slice(0, 3)
-                                .toUpperCase()}
+                            <span className="product-image-symbol" aria-hidden="true">
+                              {product.available ? getInitials(product.name) : "!"}
                             </span>
                           )}
                         </Link>
 
                         <span className="product-stock">
-                          Availability on request
+                          {product.available
+                            ? "Availability on request"
+                            : "No longer available"}
                         </span>
 
                         <button
@@ -777,7 +652,7 @@ export default function WishlistPage() {
                           }
                           aria-label={`Remove ${product.name} from wishlist`}
                           title="Remove from wishlist"
-                          disabled={busy}
+                          disabled={busy || clearing}
                         >
                           <HeartIcon filled />
                         </button>
@@ -793,7 +668,7 @@ export default function WishlistPage() {
                         </span>
 
                         <Link
-                          to={`/product/${product.id}`}
+                          to={product.available ? `/product/${product.id}` : "/shop"}
                           className="product-title-link"
                         >
                           <h3>{product.name}</h3>
@@ -802,18 +677,24 @@ export default function WishlistPage() {
                         <div className="product-card-bottom">
 
                           <span className="product-price">
-                            ₹
-                            {product.price.toLocaleString(
-                              "en-IN",
-                              {
-                                maximumFractionDigits: 2,
-                              }
+                            {product.available ? (
+                              <>
+                                ₹{formatRupees(product.price)}
+                                {product.originalPrice != null && (
+                                  <span className="product-old-price">
+                                    <span className="sr-only">Original price: </span>
+                                    ₹{formatRupees(product.originalPrice)}
+                                  </span>
+                                )}
+                              </>
+                            ) : (
+                              "Unavailable"
                             )}
                           </span>
 
-                          {cartItem && (
+                          {cartQuantity > 0 && (
                             <span className="cart-quantity">
-                              Qty: {cartItem.quantity}
+                              In cart: {cartQuantity}
                             </span>
                           )}
 
@@ -824,21 +705,23 @@ export default function WishlistPage() {
                         <button
                           type="button"
                           className={`add-cart-btn ${
-                            cartItem ? "added" : ""
+                            cartQuantity > 0 ? "added" : ""
                           }`}
                           onClick={() =>
                             handleAddToCart(product)
                           }
-                          disabled={busy}
+                          disabled={busy || clearing || !product.available}
                         >
                           <CartIcon />
 
                           <span>
-                            {busy
-                              ? "Please wait..."
-                              : cartItem
-                                ? "Add Another"
-                                : "Add to Cart"}
+                            {!product.available
+                              ? "Unavailable"
+                              : busy
+                                ? "Please wait..."
+                                : cartQuantity > 0
+                                  ? "Add Another"
+                                  : "Add to Cart"}
                           </span>
                         </button>
 
@@ -861,23 +744,18 @@ export default function WishlistPage() {
                 <HeartIcon />
 
                 <h3>
-                  {wishlistIds.length === 0
+                  {savedCount === 0
                     ? "Your wishlist is empty"
-                    : wishlistProducts.length === 0
-                      ? "Saved products are unavailable"
-                      : "No products found"}
+                    : "No products found"}
                 </h3>
 
                 <p>
-                  {wishlistIds.length === 0
+                  {savedCount === 0
                     ? "Explore our collection and save your favourite products."
-                    : wishlistProducts.length === 0
-                      ? "Your saved products are not currently available in the active product collection."
-                      : "Try changing your search or category filters."}
+                    : "Try changing your search or category filters."}
                 </p>
 
-                {wishlistIds.length === 0 ||
-                wishlistProducts.length === 0 ? (
+                {savedCount === 0 ? (
                   <Link
                     to="/shop"
                     className="wishlist-shop-link"

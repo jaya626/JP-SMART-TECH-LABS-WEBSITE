@@ -1,5 +1,14 @@
 
 const authService = require("./auth.service");
+const { verifyTurnstileToken } = require("../../utils/turnstile");
+
+const getBearerToken = (req) => {
+    const authHeader = req.headers.authorization;
+
+    return authHeader?.startsWith("Bearer ")
+        ? authHeader.substring(7).trim()
+        : null;
+};
 
 // ==========================================
 // CUSTOMER REGISTRATION
@@ -30,6 +39,8 @@ const register = async (req, res, next) => {
 
 const login = async (req, res, next) => {
     try {
+        await verifyTurnstileToken(req.body.captchaToken, req.ip);
+
         const result = await authService.loginCustomer({
             email: req.body.email,
             password: req.body.password,
@@ -52,12 +63,7 @@ const login = async (req, res, next) => {
 
 const logout = async (req, res, next) => {
     try {
-        const authHeader = req.headers.authorization;
-        const accessToken = authHeader?.startsWith("Bearer ")
-            ? authHeader.substring(7).trim()
-            : null;
-
-        const result = await authService.logoutCustomer(accessToken);
+        const result = await authService.logoutCustomer(getBearerToken(req));
 
         return res.status(200).json({
             success: true,
@@ -106,10 +112,69 @@ const refreshSession = async (req, res, next) => {
     }
 };
 
+// ==========================================
+// FORGOT PASSWORD (SEND RESET EMAIL)
+// ==========================================
+
+const forgotPassword = async (req, res, next) => {
+    try {
+        const result = await authService.requestPasswordReset(req.body.email);
+
+        return res.status(200).json({
+            success: true,
+            message: result.message
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+// ==========================================
+// RESET PASSWORD (RECOVERY TOKEN IN BEARER HEADER)
+// ==========================================
+
+const resetPassword = async (req, res, next) => {
+    try {
+        const result = await authService.resetPassword(
+            getBearerToken(req),
+            req.body.password
+        );
+
+        return res.status(200).json({
+            success: true,
+            message: result.message
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+// POST /api/v1/auth/change-password
+const changePassword = async (req, res, next) => {
+    try {
+        const result = await authService.changePassword({
+            email: req.user.email,
+            accessToken: req.accessToken,
+            currentPassword: req.body.currentPassword,
+            newPassword: req.body.newPassword
+        });
+
+        return res.status(200).json({
+            success: true,
+            message: result.message
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
 module.exports = {
+    changePassword,
     register,
     login,
     logout,
     getCurrentUser,
-    refreshSession
+    refreshSession,
+    forgotPassword,
+    resetPassword
 };

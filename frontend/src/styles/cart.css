@@ -805,3 +805,72 @@
   }
 
 }
+
+
+/* ==========================================
+   CART ADDITIONS
+   (messages, pending rows, clear cart, a11y)
+========================================== */
+
+.jp-cart-error,
+.jp-cart-info {
+  margin: 0 0 16px;
+  padding: 11px 16px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+
+.jp-cart-error {
+  background: #fdecec;
+  color: #a03030;
+}
+
+.jp-cart-info {
+  background: #f5e8f5;
+  color: #542177;
+}
+
+.jp-cart-product.is-pending {
+  opacity: 0.6;
+  transition: opacity 0.2s ease;
+}
+
+.jp-cart-bottom-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.jp-cart-bottom-actions .jp-continue-bottom {
+  margin-top: 0;
+}
+
+.jp-cart-page button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.jp-cart-checkout[aria-disabled="true"] {
+  pointer-events: none;
+  opacity: 0.6;
+}
+
+.jp-cart-page button:focus-visible,
+.jp-cart-page a:focus-visible {
+  outline: 2px solid #542177;
+  outline-offset: 2px;
+}
+
+.jp-cart-page .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}

@@ -23,6 +23,6 @@ export const removeWishlistItem = async (productId) => {
 
 // Clear the customer's wishlist
 export const clearWishlist = async () => {
-  const response = await api.delete("/wishlist");
+  const response = await api.delete("/wishlist/items");
   return response.data.data;
 };

@@ -580,3 +580,35 @@
   }
 }
 
+
+
+/* ============================================
+   CONTACT FORM ADDITIONS
+============================================ */
+
+.contact-form-notice.is-error {
+  background: #fdecec;
+  color: #a03030;
+}
+
+.contact-submit-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.contact-char-count {
+  display: block;
+  margin-top: 4px;
+  color: #8c8193;
+  font-size: 10px;
+  text-align: right;
+}
+
+/* Honeypot field: off-screen, never shown to people */
+.contact-honeypot {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}

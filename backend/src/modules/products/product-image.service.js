@@ -84,6 +84,43 @@ const deleteProductImage = async (storagePath) => {
 };
 
 // ==========================================
+// PUBLIC IMAGE URLS
+// getPublicUrl only builds a string; it makes no network request.
+// ==========================================
+
+const getPublicImageUrl = (storagePath) => {
+    if (!storagePath) {
+        return null;
+    }
+
+    const { data } = supabaseAdmin.storage
+        .from(BUCKET_NAME)
+        .getPublicUrl(storagePath);
+
+    return data?.publicUrl || null;
+};
+
+// Adds image_url to each image and orders them: primary first, then sort_order.
+const withImageUrls = (images) => {
+    if (!Array.isArray(images)) {
+        return [];
+    }
+
+    return images
+        .map((image) => ({
+            ...image,
+            image_url: getPublicImageUrl(image.storage_path)
+        }))
+        .sort((a, b) => {
+            if (a.is_primary !== b.is_primary) {
+                return a.is_primary ? -1 : 1;
+            }
+
+            return (a.sort_order ?? 0) - (b.sort_order ?? 0);
+        });
+};
+
+// ==========================================
 // EXPORTS
 // ==========================================
 
@@ -91,5 +128,7 @@ module.exports = {
     uploadProductImage,
     deleteProductImage,
     generateFileName,
+    getPublicImageUrl,
+    withImageUrls,
     BUCKET_NAME
 };

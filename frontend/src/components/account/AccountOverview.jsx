@@ -1,4 +1,5 @@
-﻿import {
+﻿import { Link } from "react-router-dom";
+import {
   Package,
   Truck,
   CheckCircle,
@@ -6,75 +7,85 @@
   ArrowUpRight,
   ArrowRight,
   Clock,
-  UserRound
+  UserRound,
+  ShoppingBag,
+  ShoppingCart,
+  MapPin,
 } from "lucide-react";
 
-const statistics = [
-  {
-    title: "Total Orders",
-    value: "12",
-    icon: Package,
-    description: "All your orders",
-    color: "purple"
-  },
-  {
-    title: "Active Orders",
-    value: "03",
-    icon: Truck,
-    description: "Currently processing",
-    color: "orange"
-  },
-  {
-    title: "Completed",
-    value: "09",
-    icon: CheckCircle,
-    description: "Successfully delivered",
-    color: "green"
-  },
-  {
-    title: "Wishlist Items",
-    value: "05",
-    icon: Heart,
-    description: "Saved products",
-    color: "pink"
-  }
-];
+import {
+  ACTIVE_ORDER_STATUSES,
+  formatPaise,
+  formatOrderDate,
+  statusLabel,
+  orderTitle,
+  orderNumber,
+} from "../../utils/orderFormat";
 
-const recentOrders = [
-  {
-    id: "#JP10245",
-    product: "3D Printed Prototype",
-    date: "25 Nov 2026",
-    amount: "₹2,500",
-    status: "Delivered"
-  },
-  {
-    id: "#JP10244",
-    product: "PLA Filament - 1.75mm",
-    date: "23 Nov 2026",
-    amount: "₹850",
-    status: "Processing"
-  },
-  {
-    id: "#JP10243",
-    product: "Custom 3D Model",
-    date: "20 Nov 2026",
-    amount: "₹1,800",
-    status: "Shipped"
-  }
-];
+const pad = (value) => String(value).padStart(2, "0");
 
-const AccountOverview = ({ onNavigate }) => {
+const AccountOverview = ({
+  profile,
+  orders = [],
+  ordersLoading,
+  ordersError,
+  wishlistCount = 0,
+  cartCount = 0,
+  onNavigate,
+}) => {
+  const displayName = profile?.full_name?.trim() || "Customer";
+  const firstName = displayName.split(" ")[0];
+
+  const activeOrders = orders.filter((order) =>
+    ACTIVE_ORDER_STATUSES.includes(order.status)
+  ).length;
+  const completedOrders = orders.filter((order) => order.status === "delivered").length;
+  const recentOrders = orders.slice(0, 3);
+  const loadingValue = ordersLoading ? "…" : null;
+
+  const statistics = [
+    {
+      title: "Total Orders",
+      value: loadingValue ?? pad(orders.length),
+      icon: Package,
+      description: "All your orders",
+      color: "purple",
+      onClick: () => onNavigate("orders"),
+    },
+    {
+      title: "Active Orders",
+      value: loadingValue ?? pad(activeOrders),
+      icon: Truck,
+      description: "Currently processing",
+      color: "orange",
+      onClick: () => onNavigate("orders"),
+    },
+    {
+      title: "Completed",
+      value: loadingValue ?? pad(completedOrders),
+      icon: CheckCircle,
+      description: "Successfully delivered",
+      color: "green",
+      onClick: () => onNavigate("orders"),
+    },
+    {
+      title: "Wishlist Items",
+      value: pad(wishlistCount),
+      icon: Heart,
+      description: "Saved products",
+      color: "pink",
+      onClick: () => onNavigate("wishlist"),
+    },
+  ];
+
   return (
     <div className="account-overview">
 
       <section className="account-welcome-section">
         <div>
-          <span className="account-welcome-label">
-            CUSTOMER DASHBOARD
-          </span>
+          <span className="account-welcome-label">CUSTOMER DASHBOARD</span>
 
-          <h2>Hello, Customer 👋</h2>
+          <h2>Hello, {firstName} 👋</h2>
 
           <p>
             Welcome back to JP SMART TECH LABS.
@@ -82,12 +93,19 @@ const AccountOverview = ({ onNavigate }) => {
             from one place.
           </p>
 
-          <button
-            className="account-welcome-button"
-            onClick={() => onNavigate("orders")}
-          >
-            View My Orders <ArrowRight size={16} />
-          </button>
+          <div className="account-welcome-actions">
+            <Link to="/shop" className="account-welcome-button">
+              <ShoppingBag size={16} /> Go to Shop
+            </Link>
+
+            <button
+              type="button"
+              className="account-welcome-button secondary"
+              onClick={() => onNavigate("orders")}
+            >
+              View My Orders <ArrowRight size={16} />
+            </button>
+          </div>
         </div>
 
         <div className="account-welcome-icon">
@@ -95,12 +113,64 @@ const AccountOverview = ({ onNavigate }) => {
         </div>
       </section>
 
+      {/* QUICK LINKS */}
+      <section className="account-quick-links" aria-label="Shortcuts">
+        <Link to="/shop" className="account-quick-link">
+          <ShoppingBag size={20} />
+          <div>
+            <strong>Shop</strong>
+            <span>Browse all products</span>
+          </div>
+          <ArrowRight size={16} />
+        </Link>
+
+        <Link to="/wishlist" className="account-quick-link">
+          <Heart size={20} />
+          <div>
+            <strong>Wishlist</strong>
+            <span>
+              {wishlistCount} saved {wishlistCount === 1 ? "item" : "items"}
+            </span>
+          </div>
+          <ArrowRight size={16} />
+        </Link>
+
+        <Link to="/cart" className="account-quick-link">
+          <ShoppingCart size={20} />
+          <div>
+            <strong>Cart</strong>
+            <span>
+              {cartCount} {cartCount === 1 ? "item" : "items"} in cart
+            </span>
+          </div>
+          <ArrowRight size={16} />
+        </Link>
+
+        <button
+          type="button"
+          className="account-quick-link"
+          onClick={() => onNavigate("addresses")}
+        >
+          <MapPin size={20} />
+          <div>
+            <strong>Addresses</strong>
+            <span>Manage delivery locations</span>
+          </div>
+          <ArrowRight size={16} />
+        </button>
+      </section>
+
       <section className="account-stats-grid">
         {statistics.map((item) => {
           const Icon = item.icon;
 
           return (
-            <div className="account-stat-card" key={item.title}>
+            <button
+              type="button"
+              className="account-stat-card"
+              key={item.title}
+              onClick={item.onClick}
+            >
               <div className={`account-stat-icon ${item.color}`}>
                 <Icon size={22} />
               </div>
@@ -111,11 +181,8 @@ const AccountOverview = ({ onNavigate }) => {
                 <p>{item.description}</p>
               </div>
 
-              <ArrowUpRight
-                size={17}
-                className="account-stat-arrow"
-              />
-            </div>
+              <ArrowUpRight size={17} className="account-stat-arrow" />
+            </button>
           );
         })}
       </section>
@@ -123,49 +190,56 @@ const AccountOverview = ({ onNavigate }) => {
       <section className="account-overview-bottom">
 
         <div className="account-recent-orders">
-
           <div className="account-section-heading">
             <div>
               <h3>Recent Orders</h3>
               <p>Track your latest purchases</p>
             </div>
 
-            <button onClick={() => onNavigate("orders")}>
+            <button type="button" onClick={() => onNavigate("orders")}>
               View All <ArrowRight size={15} />
             </button>
           </div>
 
           <div className="account-orders-list">
-            {recentOrders.map((order) => (
-              <div className="account-order-row" key={order.id}>
-
-                <div className="account-order-product-icon">
-                  <Package size={21} />
-                </div>
-
-                <div className="account-order-details">
-                  <strong>{order.product}</strong>
-                  <span>
-                    {order.id} · {order.date}
-                  </span>
-                </div>
-
-                <div className="account-order-right">
-                  <strong>{order.amount}</strong>
-
-                  <span className={`order-status ${order.status.toLowerCase()}`}>
-                    {order.status}
-                  </span>
-                </div>
-
+            {ordersLoading ? (
+              <p className="account-orders-empty">Loading your orders...</p>
+            ) : ordersError ? (
+              <p className="account-orders-empty">{ordersError}</p>
+            ) : recentOrders.length === 0 ? (
+              <div className="account-orders-empty">
+                <p>You haven't placed any orders yet.</p>
+                <Link to="/shop" className="account-link-button">
+                  Start Shopping <ArrowRight size={15} />
+                </Link>
               </div>
-            ))}
-          </div>
+            ) : (
+              recentOrders.map((order) => (
+                <div className="account-order-row" key={order.id}>
+                  <div className="account-order-product-icon">
+                    <Package size={21} />
+                  </div>
 
+                  <div className="account-order-details">
+                    <strong>{orderTitle(order)}</strong>
+                    <span>
+                      {orderNumber(order)} · {formatOrderDate(order.placed_at)}
+                    </span>
+                  </div>
+
+                  <div className="account-order-right">
+                    <strong>{formatPaise(order.total_paise)}</strong>
+                    <span className={`order-status ${order.status}`}>
+                      {statusLabel(order.status)}
+                    </span>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
         </div>
 
         <div className="account-profile-summary">
-
           <div className="account-section-heading">
             <div>
               <h3>My Profile</h3>
@@ -175,15 +249,13 @@ const AccountOverview = ({ onNavigate }) => {
             <UserRound size={20} />
           </div>
 
-          <div className="account-profile-avatar">C</div>
+          <div className="account-profile-avatar">
+            {displayName.charAt(0).toUpperCase()}
+          </div>
 
-          <h3 className="account-profile-name">
-            Customer Name
-          </h3>
+          <h3 className="account-profile-name">{displayName}</h3>
 
-          <p className="account-profile-email">
-            customer@example.com
-          </p>
+          <p className="account-profile-email">{profile?.email || ""}</p>
 
           <div className="account-profile-divider" />
 
@@ -194,16 +266,23 @@ const AccountOverview = ({ onNavigate }) => {
 
           <div className="account-profile-info">
             <span>Member Since</span>
-            <strong>2026</strong>
+            <strong>
+              {profile?.created_at
+                ? new Date(profile.created_at).toLocaleDateString("en-IN", {
+                    month: "short",
+                    year: "numeric",
+                  })
+                : "—"}
+            </strong>
           </div>
 
           <button
+            type="button"
             className="account-edit-profile"
             onClick={() => onNavigate("profile")}
           >
             Edit Profile <ArrowRight size={16} />
           </button>
-
         </div>
 
       </section>
@@ -221,7 +300,7 @@ const AccountOverview = ({ onNavigate }) => {
           </p>
         </div>
 
-        <button onClick={() => onNavigate("orders")}>
+        <button type="button" onClick={() => onNavigate("orders")}>
           Track Orders
         </button>
       </section>

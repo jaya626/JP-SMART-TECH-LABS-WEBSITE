@@ -1,4 +1,5 @@
-﻿import { useState } from "react";
+﻿import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   Package,
   Search,
@@ -7,70 +8,77 @@ import {
   Truck,
   CheckCircle,
   Clock,
-  CreditCard,
   MapPin,
-  CalendarDays
+  Loader2,
+  RefreshCw,
+  ShoppingBag,
 } from "lucide-react";
 
-const sampleOrders = [
-  {
-    id: "JP10245",
-    product: "3D Printed Prototype",
-    date: "25 Nov 2026",
-    amount: 2500,
-    status: "Delivered",
-    payment: "Paid",
-    method: "UPI"
-  },
-  {
-    id: "JP10244",
-    product: "PLA Filament - 1.75mm",
-    date: "23 Nov 2026",
-    amount: 850,
-    status: "Processing",
-    payment: "Paid",
-    method: "Card"
-  },
-  {
-    id: "JP10243",
-    product: "Custom 3D Model",
-    date: "20 Nov 2026",
-    amount: 1800,
-    status: "Shipped",
-    payment: "Paid",
-    method: "UPI"
-  },
-  {
-    id: "JP10242",
-    product: "PETG Filament - 1.75mm",
-    date: "18 Nov 2026",
-    amount: 1200,
-    status: "Cancelled",
-    payment: "Refunded",
-    method: "UPI"
-  }
+import {
+  formatPaise,
+  formatOrderDate,
+  statusLabel,
+  paymentLabel,
+  orderTitle,
+  orderNumber,
+} from "../../utils/orderFormat";
+
+const TIMELINE = [
+  { status: "pending", title: "Order Placed", description: "Your order has been received." },
+  { status: "confirmed", title: "Confirmed", description: "Your order has been confirmed." },
+  { status: "processing", title: "Processing", description: "Your product is being prepared." },
+  { status: "shipped", title: "Shipped", description: "Your package has been dispatched." },
+  { status: "delivered", title: "Delivered", description: "Your order has been delivered." },
 ];
 
-const OrdersSection = () => {
-  const [orders] = useState(sampleOrders);
+const STAGE_INDEX = Object.fromEntries(TIMELINE.map((stage, index) => [stage.status, index]));
+
+// Date each status was reached, from the order's status history.
+const statusDates = (order) => {
+  const dates = { pending: order.placed_at };
+  for (const entry of order.order_status_history || []) {
+    if (entry.new_status && !dates[entry.new_status]) {
+      dates[entry.new_status] = entry.created_at;
+    }
+  }
+  return dates;
+};
+
+const OrdersSection = ({ orders = [], isLoading, error, onRetry }) => {
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState("All");
+  const [filter, setFilter] = useState("all");
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [trackingOrder, setTrackingOrder] = useState(null);
 
-  const filteredOrders = orders.filter((order) => {
-    const matchesSearch =
-      order.id.toLowerCase().includes(search.toLowerCase()) ||
-      order.product.toLowerCase().includes(search.toLowerCase());
+  const counts = useMemo(() => {
+    const byStatus = (status) => orders.filter((order) => order.status === status).length;
+    return {
+      processing: byStatus("pending") + byStatus("confirmed") + byStatus("processing"),
+      shipped: byStatus("shipped"),
+      delivered: byStatus("delivered"),
+    };
+  }, [orders]);
 
-    const matchesFilter =
-      filter === "All" || order.status === filter;
+  const filteredOrders = useMemo(() => {
+    const term = search.trim().toLowerCase();
 
-    return matchesSearch && matchesFilter;
-  });
+    return orders.filter((order) => {
+      const matchesSearch =
+        !term ||
+        orderNumber(order).toLowerCase().includes(term) ||
+        (order.order_items || []).some((item) =>
+          (item.product_name || "").toLowerCase().includes(term)
+        );
 
-  const formatAmount = (amount) =>
-    "₹" + amount.toLocaleString("en-IN");
+      const matchesFilter = filter === "all" || order.status === filter;
+
+      return matchesSearch && matchesFilter;
+    });
+  }, [orders, search, filter]);
+
+  const trackingStage = trackingOrder ? STAGE_INDEX[trackingOrder.status] ?? 0 : 0;
+  const trackingDates = trackingOrder ? statusDates(trackingOrder) : {};
+  const trackingShipment = trackingOrder?.shipments?.[0];
 
   return (
     <div className="orders-section">
@@ -84,13 +92,12 @@ const OrdersSection = () => {
 
         <div className="orders-total-badge">
           <Package size={17} />
-          {orders.length} Orders
+          {orders.length} {orders.length === 1 ? "Order" : "Orders"}
         </div>
       </div>
 
       {/* ORDER SUMMARY */}
       <div className="orders-summary-grid">
-
         <div className="orders-summary-card">
           <Package size={22} />
           <span>Total Orders</span>
@@ -100,176 +107,182 @@ const OrdersSection = () => {
         <div className="orders-summary-card">
           <Clock size={22} />
           <span>Processing</span>
-          <h3>
-            {orders.filter(o => o.status === "Processing").length}
-          </h3>
+          <h3>{counts.processing}</h3>
         </div>
 
         <div className="orders-summary-card">
           <Truck size={22} />
           <span>Shipped</span>
-          <h3>
-            {orders.filter(o => o.status === "Shipped").length}
-          </h3>
+          <h3>{counts.shipped}</h3>
         </div>
 
         <div className="orders-summary-card">
           <CheckCircle size={22} />
           <span>Delivered</span>
-          <h3>
-            {orders.filter(o => o.status === "Delivered").length}
-          </h3>
+          <h3>{counts.delivered}</h3>
         </div>
-
       </div>
 
       {/* SEARCH AND FILTER */}
       <div className="orders-toolbar">
-
         <div className="orders-search">
           <Search size={18} />
-
           <input
-            type="text"
-            placeholder="Search by order ID or product..."
+            type="search"
+            placeholder="Search by order number or product..."
+            aria-label="Search orders"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(event) => setSearch(event.target.value)}
           />
         </div>
 
         <select
           value={filter}
-          onChange={(e) => setFilter(e.target.value)}
+          onChange={(event) => setFilter(event.target.value)}
+          aria-label="Filter orders by status"
         >
-          <option value="All">All Orders</option>
-          <option value="Processing">Processing</option>
-          <option value="Shipped">Shipped</option>
-          <option value="Delivered">Delivered</option>
-          <option value="Cancelled">Cancelled</option>
+          <option value="all">All Orders</option>
+          <option value="pending">Pending</option>
+          <option value="confirmed">Confirmed</option>
+          <option value="processing">Processing</option>
+          <option value="shipped">Shipped</option>
+          <option value="delivered">Delivered</option>
+          <option value="cancelled">Cancelled</option>
         </select>
-
       </div>
 
       {/* ORDERS TABLE */}
       <div className="orders-table-card">
-
         <div className="orders-table-heading">
           <div>
             <h3>Order History</h3>
-            <p>Your recent purchases and payment information.</p>
+            <p>Your purchases and payment information.</p>
           </div>
         </div>
 
         <div className="orders-table-scroll">
-          <table className="customer-orders-table">
-
-            <thead>
-              <tr>
-                <th>ORDER ID</th>
-                <th>PRODUCT</th>
-                <th>DATE</th>
-                <th>AMOUNT</th>
-                <th>STATUS</th>
-                <th>PAYMENT</th>
-                <th>ACTION</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {filteredOrders.map((order) => (
-                <tr key={order.id}>
-
-                  <td className="order-id">
-                    #{order.id}
-                  </td>
-
-                  <td className="order-product">
-                    <Package size={17} />
-                    {order.product}
-                  </td>
-
-                  <td>{order.date}</td>
-
-                  <td className="order-amount">
-                    {formatAmount(order.amount)}
-                  </td>
-
-                  <td>
-                    <span className={
-                      "order-table-status " +
-                      order.status.toLowerCase()
-                    }>
-                      {order.status}
-                    </span>
-                  </td>
-
-                  <td>
-                    <span className={
-                      "order-payment-status " +
-                      order.payment.toLowerCase()
-                    }>
-                      {order.payment}
-                    </span>
-                  </td>
-
-                  <td>
-                    <div className="order-action-buttons">
-                      <button
-                        className="order-view-button"
-                        onClick={() => setSelectedOrder(order)}
-                        aria-label={`View order ${order.id}`}
-                        title="View Order"
-                      >
-                        <Eye size={17} />
-                      </button>
-
-                      {order.status !== "Cancelled" && (
-                        <button
-                          className="order-track-button"
-                          onClick={() => setTrackingOrder(order)}
-                          title="Track Order"
-                          aria-label={`Track order ${order.id}`}
-                        >
-                          <Truck size={17} />
-                        </button>
-                      )}
-                    </div>
-                  </td>
-
-                </tr>
-              ))}
-            </tbody>
-
-          </table>
-
-          {filteredOrders.length === 0 && (
-            <div className="orders-empty-state">
-              <Package size={35} />
-              <h3>No orders found</h3>
-              <p>Try another search or filter.</p>
+          {isLoading ? (
+            <div className="account-state">
+              <Loader2 size={26} className="account-spin" />
+              <p>Loading your orders...</p>
             </div>
-          )}
+          ) : error ? (
+            <div className="account-state error">
+              <p>{error}</p>
+              <button type="button" onClick={onRetry}>
+                <RefreshCw size={15} /> Try Again
+              </button>
+            </div>
+          ) : orders.length === 0 ? (
+            <div className="orders-empty-state">
+              <ShoppingBag size={35} />
+              <h3>No orders yet</h3>
+              <p>When you place an order, it will appear here.</p>
+              <Link to="/shop" className="account-link-button">
+                Go to Shop
+              </Link>
+            </div>
+          ) : (
+            <>
+              <table className="customer-orders-table">
+                <thead>
+                  <tr>
+                    <th>ORDER</th>
+                    <th>PRODUCT</th>
+                    <th>DATE</th>
+                    <th>AMOUNT</th>
+                    <th>STATUS</th>
+                    <th>PAYMENT</th>
+                    <th>ACTION</th>
+                  </tr>
+                </thead>
 
+                <tbody>
+                  {filteredOrders.map((order) => (
+                    <tr key={order.id}>
+                      <td className="order-id">{orderNumber(order)}</td>
+
+                      <td className="order-product">
+                        <Package size={17} />
+                        {orderTitle(order)}
+                      </td>
+
+                      <td>{formatOrderDate(order.placed_at)}</td>
+
+                      <td className="order-amount">{formatPaise(order.total_paise)}</td>
+
+                      <td>
+                        <span className={`order-table-status ${order.status}`}>
+                          {statusLabel(order.status)}
+                        </span>
+                      </td>
+
+                      <td>
+                        <span className={`order-payment-status ${String(order.payment_status || "").toLowerCase()}`}>
+                          {paymentLabel(order.payment_status)}
+                        </span>
+                      </td>
+
+                      <td>
+                        <div className="order-action-buttons">
+                          <button
+                            type="button"
+                            className="order-view-button"
+                            onClick={() => setSelectedOrder(order)}
+                            aria-label={`View order ${orderNumber(order)}`}
+                            title="View Order"
+                          >
+                            <Eye size={17} />
+                          </button>
+
+                          {order.status !== "cancelled" && (
+                            <button
+                              type="button"
+                              className="order-track-button"
+                              onClick={() => setTrackingOrder(order)}
+                              title="Track Order"
+                              aria-label={`Track order ${orderNumber(order)}`}
+                            >
+                              <Truck size={17} />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+
+              {filteredOrders.length === 0 && (
+                <div className="orders-empty-state">
+                  <Package size={35} />
+                  <h3>No orders found</h3>
+                  <p>Try another search or filter.</p>
+                </div>
+              )}
+            </>
+          )}
         </div>
       </div>
 
       {/* ORDER TRACKING MODAL */}
       {trackingOrder && (
-        <div
-          className="order-modal-overlay"
-          onClick={() => setTrackingOrder(null)}
-        >
+        <div className="order-modal-overlay" onClick={() => setTrackingOrder(null)}>
           <div
             className="order-tracking-modal"
-            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Track your order"
+            onClick={(event) => event.stopPropagation()}
           >
             <div className="order-modal-header">
               <div>
                 <h3>Track Your Order</h3>
-                <p>#{trackingOrder.id}</p>
+                <p>{orderNumber(trackingOrder)}</p>
               </div>
 
               <button
+                type="button"
                 onClick={() => setTrackingOrder(null)}
                 aria-label="Close tracking"
               >
@@ -283,104 +296,63 @@ const OrdersSection = () => {
               </div>
 
               <div>
-                <strong>{trackingOrder.product}</strong>
-                <span>Order date: {trackingOrder.date}</span>
+                <strong>{orderTitle(trackingOrder)}</strong>
+                <span>Order date: {formatOrderDate(trackingOrder.placed_at)}</span>
               </div>
 
-              <span className={
-                "order-table-status " +
-                trackingOrder.status.toLowerCase()
-              }>
-                {trackingOrder.status}
+              <span className={`order-table-status ${trackingOrder.status}`}>
+                {statusLabel(trackingOrder.status)}
               </span>
             </div>
 
-            {trackingOrder.status === "Cancelled" ? (
-              <div className="tracking-cancelled-message">
-                <X size={25} />
-                <strong>Order Cancelled</strong>
-                <p>This order is no longer being processed.</p>
+            {trackingShipment?.tracking_number || trackingShipment?.awb_number ? (
+              <div className="tracking-demo-notice">
+                <MapPin size={18} />
+                <span>
+                  {trackingShipment.courier_provider || "Courier"} · Tracking number{" "}
+                  <strong>{trackingShipment.tracking_number || trackingShipment.awb_number}</strong>
+                  {trackingShipment.estimated_delivery_at &&
+                    ` · Expected by ${formatOrderDate(trackingShipment.estimated_delivery_at)}`}
+                </span>
               </div>
-            ) : (
-              <>
-                <div className="tracking-demo-notice">
-                  <MapPin size={18} />
-                  <span>
-                    Sample tracking timeline. Live delivery updates
-                    will be available after backend integration.
-                  </span>
-                </div>
+            ) : null}
 
-                <div className="tracking-timeline">
-                  {[
-                    {
-                      title: "Order Placed",
-                      description: "Your order has been received.",
-                      status: "All orders"
-                    },
-                    {
-                      title: "Processing",
-                      description: "Your product is being prepared.",
-                      status: "Processing"
-                    },
-                    {
-                      title: "Shipped",
-                      description: "Your package has been dispatched.",
-                      status: "Shipped"
-                    },
-                    {
-                      title: "Out for Delivery",
-                      description: "Your package is on its way.",
-                      status: "Out for Delivery"
-                    },
-                    {
-                      title: "Delivered",
-                      description: "Your order has been delivered.",
-                      status: "Delivered"
+            <div className="tracking-timeline">
+              {TIMELINE.map((stage, index) => {
+                const completed = index <= trackingStage;
+                const active = index === trackingStage;
+                const reachedAt = completed ? trackingDates[stage.status] : null;
+
+                return (
+                  <div
+                    className={
+                      "tracking-timeline-item " +
+                      (completed ? "completed " : "") +
+                      (active ? "active" : "")
                     }
-                  ].map((stage, index) => {
-                    const currentStage = {
-                      Processing: 1,
-                      Shipped: 2,
-                      Delivered: 4
-                    }[trackingOrder.status] ?? 0;
+                    key={stage.status}
+                  >
+                    <div className="tracking-timeline-marker">
+                      {completed ? <CheckCircle size={19} /> : <Clock size={19} />}
+                    </div>
 
-                    const completed = index <= currentStage;
-                    const active = index === currentStage;
-
-                    return (
-                      <div
-                        className={
-                          "tracking-timeline-item " +
-                          (completed ? "completed " : "") +
-                          (active ? "active" : "")
-                        }
-                        key={stage.title}
-                      >
-                        <div className="tracking-timeline-marker">
-                          {completed
-                            ? <CheckCircle size={19} />
-                            : <Clock size={19} />
-                          }
-                        </div>
-
-                        <div className="tracking-timeline-content">
-                          <strong>{stage.title}</strong>
-                          <p>{stage.description}</p>
-                          {active && (
-                            <span className="tracking-current-label">
-                              Current Status
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </>
-            )}
+                    <div className="tracking-timeline-content">
+                      <strong>{stage.title}</strong>
+                      <p>
+                        {stage.description}
+                        {reachedAt && ` ${formatOrderDate(reachedAt, true)}`}
+                      </p>
+                      {active && (
+                        <span className="tracking-current-label">Current Status</span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
 
             <button
+              type="button"
               className="order-modal-close"
               onClick={() => setTrackingOrder(null)}
             >
@@ -392,22 +364,22 @@ const OrdersSection = () => {
 
       {/* ORDER DETAILS MODAL */}
       {selectedOrder && (
-        <div
-          className="order-modal-overlay"
-          onClick={() => setSelectedOrder(null)}
-        >
+        <div className="order-modal-overlay" onClick={() => setSelectedOrder(null)}>
           <div
             className="order-details-modal"
-            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Order details"
+            onClick={(event) => event.stopPropagation()}
           >
-
             <div className="order-modal-header">
               <div>
                 <h3>Order Details</h3>
-                <p>#{selectedOrder.id}</p>
+                <p>{orderNumber(selectedOrder)}</p>
               </div>
 
               <button
+                type="button"
                 onClick={() => setSelectedOrder(null)}
                 aria-label="Close order details"
               >
@@ -415,41 +387,104 @@ const OrdersSection = () => {
               </button>
             </div>
 
-            <div className="order-modal-product">
-              <Package size={27} />
-              <div>
-                <strong>{selectedOrder.product}</strong>
-                <span>Order placed on {selectedOrder.date}</span>
+            {(selectedOrder.order_items || []).map((item) => (
+              <div className="order-modal-product" key={item.id}>
+                <Package size={27} />
+                <div>
+                  <strong>
+                    {item.product_name}
+                    {item.material_name ? ` · ${item.material_name}` : ""}
+                  </strong>
+                  <span>
+                    {item.quantity} × {formatPaise(item.unit_price_paise)} ={" "}
+                    {formatPaise(item.line_total_paise)}
+                  </span>
+                </div>
               </div>
+            ))}
+
+            <div className="order-modal-info">
+              <span>Placed On</span>
+              <strong>{formatOrderDate(selectedOrder.placed_at, true)}</strong>
             </div>
 
             <div className="order-modal-info">
-              <span>Order Amount</span>
-              <strong>{formatAmount(selectedOrder.amount)}</strong>
+              <span>Subtotal</span>
+              <strong>{formatPaise(selectedOrder.subtotal_paise)}</strong>
+            </div>
+
+            {Number(selectedOrder.shipping_paise) > 0 && (
+              <div className="order-modal-info">
+                <span>Shipping</span>
+                <strong>{formatPaise(selectedOrder.shipping_paise)}</strong>
+              </div>
+            )}
+
+            {Number(selectedOrder.tax_paise) > 0 && (
+              <div className="order-modal-info">
+                <span>Tax</span>
+                <strong>{formatPaise(selectedOrder.tax_paise)}</strong>
+              </div>
+            )}
+
+            {Number(selectedOrder.discount_paise) > 0 && (
+              <div className="order-modal-info">
+                <span>Discount</span>
+                <strong>−{formatPaise(selectedOrder.discount_paise)}</strong>
+              </div>
+            )}
+
+            <div className="order-modal-info">
+              <span>Order Total</span>
+              <strong>{formatPaise(selectedOrder.total_paise)}</strong>
             </div>
 
             <div className="order-modal-info">
               <span>Order Status</span>
-              <strong>{selectedOrder.status}</strong>
+              <strong>{statusLabel(selectedOrder.status)}</strong>
             </div>
 
             <div className="order-modal-info">
               <span>Payment Status</span>
-              <strong>{selectedOrder.payment}</strong>
+              <strong>{paymentLabel(selectedOrder.payment_status)}</strong>
             </div>
 
-            <div className="order-modal-info">
-              <span>Payment Method</span>
-              <strong>{selectedOrder.method}</strong>
-            </div>
+            {selectedOrder.payments?.[0]?.payment_method && (
+              <div className="order-modal-info">
+                <span>Payment Method</span>
+                <strong>{paymentLabel(selectedOrder.payments[0].payment_method)}</strong>
+              </div>
+            )}
+
+            {selectedOrder.status === "cancelled" && selectedOrder.cancellation_reason && (
+              <div className="order-modal-info">
+                <span>Cancellation Reason</span>
+                <strong>{selectedOrder.cancellation_reason}</strong>
+              </div>
+            )}
+
+            {selectedOrder.shipping_address?.city && (
+              <div className="order-modal-info">
+                <span>Deliver To</span>
+                <strong>
+                  {[
+                    selectedOrder.shipping_address.full_name,
+                    selectedOrder.shipping_address.city,
+                    selectedOrder.shipping_address.postal_code,
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
+                </strong>
+              </div>
+            )}
 
             <button
+              type="button"
               className="order-modal-close"
               onClick={() => setSelectedOrder(null)}
             >
               Close
             </button>
-
           </div>
         </div>
       )}
@@ -459,4 +494,3 @@ const OrdersSection = () => {
 };
 
 export default OrdersSection;
-

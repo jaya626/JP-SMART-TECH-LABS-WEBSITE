@@ -727,3 +727,117 @@
 /* SPACE BETWEEN NAVBAR AND BREADCRUMB */
 .product-details-topbar{margin-top:45px!important;padding-top:10px!important}
 .product-breadcrumb{margin-top:0!important}
+
+
+/* ============================================
+   PRODUCT DETAILS ADDITIONS
+   (notices, sale price, material, gallery, states)
+============================================ */
+
+.product-details-page .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.details-notice {
+  margin: 0 0 16px;
+  padding: 11px 16px;
+  border-radius: 10px;
+  background: #542177;
+  color: #fff;
+  font-size: 13px;
+  text-align: center;
+}
+
+.details-original-price {
+  margin-left: 10px;
+  color: #9a90a3;
+  font-size: 16px;
+  font-weight: 600;
+  text-decoration: line-through;
+}
+
+.details-material {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 320px;
+  margin: 0 0 18px;
+}
+
+.details-material label {
+  color: #542177;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.details-material select {
+  padding: 10px 12px;
+  border: 1px solid #e3d6ea;
+  border-radius: 9px;
+  background: #fff;
+  color: #2c2433;
+  font: inherit;
+  font-size: 14px;
+}
+
+.details-thumbnails {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  display: flex;
+  gap: 8px;
+  transform: translateX(-50%);
+}
+
+.details-thumbnails button {
+  width: 52px;
+  height: 52px;
+  padding: 3px;
+  border: 2px solid transparent;
+  border-radius: 9px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.details-thumbnails button.active {
+  border-color: #542177;
+}
+
+.details-thumbnails img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.product-information button:disabled,
+.details-icon-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.product-details-page button:focus-visible,
+.product-details-page a:focus-visible,
+.product-details-page select:focus-visible {
+  outline: 2px solid #542177;
+  outline-offset: 2px;
+}
+
+.details-retry-btn {
+  margin-top: 15px;
+  padding: 12px 22px;
+  border: 1px solid #542177;
+  border-radius: 9px;
+  background: #fff;
+  color: #542177;
+  font: inherit;
+  cursor: pointer;
+}

@@ -40,6 +40,12 @@ const validateUUID = (value) => isUUID(value);
 const PRODUCT_STATUSES = ["draft", "active", "archived"];
 
 // ==========================================
+// PRODUCT LIST SORT OPTIONS
+// ==========================================
+
+const PRODUCT_SORT_OPTIONS = ["newest", "price_asc", "price_desc", "name_asc"];
+
+// ==========================================
 // CREATE PRODUCT VALIDATION
 // ==========================================
 
@@ -274,7 +280,28 @@ const listProductsValidator = [
     query("maxPrice")
         .optional()
         .isInt({ min: 0 })
-        .withMessage("Maximum price must be non-negative"),
+        .withMessage("Maximum price must be non-negative")
+        .bail()
+        .custom((value, { req }) => {
+            if (
+                req.query.minPrice !== undefined &&
+                Number(value) < Number(req.query.minPrice)
+            ) {
+                throw new Error("Maximum price cannot be less than minimum price");
+            }
+
+            return true;
+        }),
+
+    query("featured")
+        .optional()
+        .isIn(["true", "false"])
+        .withMessage("Featured must be true or false"),
+
+    query("sort")
+        .optional()
+        .isIn(PRODUCT_SORT_OPTIONS)
+        .withMessage(`Sort must be one of: ${PRODUCT_SORT_OPTIONS.join(", ")}`),
 
     validateRequest
 ];
@@ -285,6 +312,7 @@ const listProductsValidator = [
 
 module.exports = {
     PRODUCT_STATUSES,
+    PRODUCT_SORT_OPTIONS,
     validateRequest,
     createProductValidator,
     updateProductValidator,

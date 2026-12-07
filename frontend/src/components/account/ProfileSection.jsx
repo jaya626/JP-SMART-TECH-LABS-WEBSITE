@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+﻿import { useEffect, useState } from "react";
 import SecuritySection from "./SecuritySection";
 import {
   UserRound,
@@ -9,33 +9,91 @@ import {
   Pencil,
   Save,
   X,
-  Camera
+  ArrowRight,
 } from "lucide-react";
 
-const ProfileSection = () => {
+import { updateProfile } from "../../services/accountService";
+import { getApiErrorMessage } from "../../services/api";
+
+const toForm = (profile) => ({
+  fullName: profile?.full_name || "",
+  phone: profile?.phone || "",
+});
+
+const formatDate = (value) =>
+  value
+    ? new Date(value).toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      })
+    : "—";
+
+const ProfileSection = ({ profile, onProfileUpdated, onNavigate }) => {
   const [isEditing, setIsEditing] = useState(false);
+  const [form, setForm] = useState(() => toForm(profile));
+  const [isSaving, setIsSaving] = useState(false);
+  const [message, setMessage] = useState(null);
 
-  const [profile, setProfile] = useState({
-    firstName: "Customer",
-    lastName: "Name",
-    email: "customer@example.com",
-    phone: "",
-    address: "",
-    city: "",
-    pincode: "",
-  });
+  // Keep the form in step with the loaded profile while not editing.
+  useEffect(() => {
+    if (!isEditing) setForm(toForm(profile));
+  }, [profile, isEditing]);
 
-  const handleChange = (e) => {
-    setProfile({
-      ...profile,
-      [e.target.name]: e.target.value,
-    });
+  useEffect(() => {
+    if (message?.type !== "success") return undefined;
+    const timer = setTimeout(() => setMessage(null), 3500);
+    return () => clearTimeout(timer);
+  }, [message]);
+
+  const displayName = profile?.full_name?.trim() || "Customer";
+
+  const handleChange = (event) => {
+    setForm((previous) => ({
+      ...previous,
+      [event.target.name]: event.target.value,
+    }));
   };
 
-  const handleSave = (e) => {
-    e.preventDefault();
+  const cancelEdit = () => {
+    setForm(toForm(profile));
     setIsEditing(false);
-    alert("Profile updated successfully!");
+    setMessage(null);
+  };
+
+  const handleSave = async (event) => {
+    event.preventDefault();
+    if (isSaving) return;
+
+    const fullName = form.fullName.trim();
+    const phone = form.phone.trim();
+
+    if (fullName.length < 2) {
+      setMessage({ type: "error", text: "Full name must be at least 2 characters." });
+      return;
+    }
+
+    if (phone && !/^\+?[0-9]{10,15}$/.test(phone.replace(/[\s\-()]/g, ""))) {
+      setMessage({ type: "error", text: "Enter a valid phone number (10 to 15 digits)." });
+      return;
+    }
+
+    setIsSaving(true);
+    setMessage(null);
+
+    try {
+      const updated = await updateProfile({ fullName, phone });
+      onProfileUpdated?.(updated);
+      setIsEditing(false);
+      setMessage({ type: "success", text: "Profile updated successfully." });
+    } catch (error) {
+      setMessage({
+        type: "error",
+        text: getApiErrorMessage(error, "Unable to update your profile."),
+      });
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -49,8 +107,13 @@ const ProfileSection = () => {
 
         {!isEditing && (
           <button
+            type="button"
             className="profile-edit-button"
-            onClick={() => setIsEditing(true)}
+            onClick={() => {
+              setMessage(null);
+              setIsEditing(true);
+            }}
+            disabled={!profile}
           >
             <Pencil size={16} />
             Edit Profile
@@ -64,19 +127,16 @@ const ProfileSection = () => {
 
         <div className="profile-user-details">
           <div className="profile-user-avatar">
-            {profile.firstName.charAt(0).toUpperCase()}
-            <span className="profile-camera-icon">
-              <Camera size={14} />
-            </span>
+            {displayName.charAt(0).toUpperCase()}
           </div>
 
           <div className="profile-user-text">
-            <h2>{profile.firstName} {profile.lastName}</h2>
+            <h2>{displayName}</h2>
             <p>Customer Account</p>
           </div>
         </div>
 
-        <form onSubmit={handleSave} className="profile-form">
+        <form onSubmit={handleSave} className="profile-form" noValidate>
 
           <div className="profile-form-heading">
             <h3>Basic Information</h3>
@@ -85,127 +145,89 @@ const ProfileSection = () => {
 
           <div className="profile-form-grid">
 
-            <div className="profile-input-group">
-              <label>First Name</label>
+            <div className="profile-input-group profile-full-width">
+              <label htmlFor="profile-full-name">Full Name</label>
               <div className="profile-input-wrapper">
                 <UserRound size={17} />
                 <input
+                  id="profile-full-name"
                   type="text"
-                  name="firstName"
-                  value={profile.firstName}
+                  name="fullName"
+                  value={form.fullName}
                   onChange={handleChange}
-                  disabled={!isEditing}
+                  disabled={!isEditing || isSaving}
+                  maxLength={100}
+                  autoComplete="name"
                   required
                 />
               </div>
             </div>
 
             <div className="profile-input-group">
-              <label>Last Name</label>
-              <div className="profile-input-wrapper">
-                <UserRound size={17} />
-                <input
-                  type="text"
-                  name="lastName"
-                  value={profile.lastName}
-                  onChange={handleChange}
-                  disabled={!isEditing}
-                />
-              </div>
-            </div>
-
-            <div className="profile-input-group">
-              <label>Email Address</label>
+              <label htmlFor="profile-email">Email Address</label>
               <div className="profile-input-wrapper">
                 <Mail size={17} />
                 <input
+                  id="profile-email"
                   type="email"
-                  name="email"
-                  value={profile.email}
-                  onChange={handleChange}
-                  disabled={!isEditing}
-                  required
+                  value={profile?.email || ""}
+                  disabled
+                  readOnly
+                  aria-describedby="profile-email-hint"
                 />
               </div>
+              <small id="profile-email-hint" className="profile-field-hint">
+                Your login email cannot be changed here.
+              </small>
             </div>
 
             <div className="profile-input-group">
-              <label>Phone Number</label>
+              <label htmlFor="profile-phone">Phone Number</label>
               <div className="profile-input-wrapper">
                 <Phone size={17} />
                 <input
+                  id="profile-phone"
                   type="tel"
                   name="phone"
-                  value={profile.phone}
+                  value={form.phone}
                   onChange={handleChange}
-                  disabled={!isEditing}
+                  disabled={!isEditing || isSaving}
                   placeholder="Enter phone number"
-                />
-              </div>
-            </div>
-
-          </div>
-
-          <div className="profile-form-heading profile-address-heading">
-            <h3>Address Information</h3>
-            <span>Delivery location</span>
-          </div>
-
-          <div className="profile-form-grid">
-
-            <div className="profile-input-group profile-full-width">
-              <label>Street Address</label>
-              <div className="profile-input-wrapper">
-                <MapPin size={17} />
-                <input
-                  type="text"
-                  name="address"
-                  value={profile.address}
-                  onChange={handleChange}
-                  disabled={!isEditing}
-                  placeholder="Enter your street address"
+                  maxLength={20}
+                  autoComplete="tel"
                 />
               </div>
             </div>
 
             <div className="profile-input-group">
-              <label>City</label>
-              <div className="profile-input-wrapper">
-                <MapPin size={17} />
-                <input
-                  type="text"
-                  name="city"
-                  value={profile.city}
-                  onChange={handleChange}
-                  disabled={!isEditing}
-                  placeholder="Enter city"
-                />
-              </div>
-            </div>
-
-            <div className="profile-input-group">
-              <label>PIN Code</label>
+              <label htmlFor="profile-member-since">Member Since</label>
               <div className="profile-input-wrapper">
                 <CalendarDays size={17} />
                 <input
+                  id="profile-member-since"
                   type="text"
-                  name="pincode"
-                  value={profile.pincode}
-                  onChange={handleChange}
-                  disabled={!isEditing}
-                  placeholder="Enter PIN code"
+                  value={formatDate(profile?.created_at)}
+                  disabled
+                  readOnly
                 />
               </div>
             </div>
 
           </div>
+
+          {message && (
+            <p className={`account-notice ${message.type}`} role={message.type === "error" ? "alert" : "status"}>
+              {message.text}
+            </p>
+          )}
 
           {isEditing && (
             <div className="profile-form-actions">
               <button
                 type="button"
                 className="profile-cancel-button"
-                onClick={() => setIsEditing(false)}
+                onClick={cancelEdit}
+                disabled={isSaving}
               >
                 <X size={16} />
                 Cancel
@@ -214,12 +236,28 @@ const ProfileSection = () => {
               <button
                 type="submit"
                 className="profile-save-button"
+                disabled={isSaving}
               >
                 <Save size={16} />
-                Save Changes
+                {isSaving ? "Saving..." : "Save Changes"}
               </button>
             </div>
           )}
+
+          <div className="profile-form-heading profile-address-heading">
+            <h3>Address Information</h3>
+            <span>Delivery locations</span>
+          </div>
+
+          <button
+            type="button"
+            className="profile-address-link"
+            onClick={() => onNavigate?.("addresses")}
+          >
+            <MapPin size={17} />
+            Manage your delivery addresses in My Addresses
+            <ArrowRight size={16} />
+          </button>
 
         </form>
 
@@ -232,5 +270,3 @@ const ProfileSection = () => {
 };
 
 export default ProfileSection;
-
-

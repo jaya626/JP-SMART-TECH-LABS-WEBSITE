@@ -97,7 +97,13 @@ export default function CheckoutPage() {
               productId: cartItem.product_id,
               name: product.name || "Untitled Product",
               quantity: Number(cartItem.quantity || 1),
-              price: Number(cartItem.price_at_addition_paise || 0) / 100,
+              // Current price from the cart API (matches the cart page).
+              price:
+                Number(
+                  cartItem.unit_price_paise ??
+                    cartItem.price_at_addition_paise ??
+                    0
+                ) / 100,
               image,
             };
           })
