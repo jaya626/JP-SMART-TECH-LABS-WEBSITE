@@ -888,3 +888,54 @@
     width: 100%;
   }
 }
+
+/* Added statuses and notes (appended) */
+.inbox-status.in-progress {
+  color: #2f5fb3;
+  background: #e5eefc;
+}
+
+.inbox-status.spam {
+  color: #b42318;
+  background: #fde8e6;
+}
+
+.inbox-notes-box {
+  margin-top: 18px;
+}
+
+.inbox-notes-box label {
+  display: block;
+  margin-bottom: 8px;
+  color: #542177;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.inbox-notes-box textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 11px 13px;
+  border: 1px solid #e4d5ea;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 13px;
+  resize: vertical;
+}
+
+.inbox-notes-box button {
+  margin-top: 8px;
+  padding: 8px 14px;
+  border: 1px solid #542177;
+  border-radius: 9px;
+  background: #ffffff;
+  color: #542177;
+  font-family: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.inbox-notes-box button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

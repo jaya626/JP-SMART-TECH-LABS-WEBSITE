@@ -1,5 +1,4 @@
-﻿
-import { useEffect, useMemo, useState } from "react";
+﻿import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import {
@@ -10,19 +9,33 @@ import {
   LockKeyhole,
   User,
   Phone,
-  Mail,
   PackageCheck,
   CheckCircle2,
   LocateFixed,
   LoaderCircle,
   AlertCircle,
+  Plus,
+  Wallet,
+  Banknote,
+  CreditCard,
+  Truck,
+  X,
 } from "lucide-react";
 
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 
 import { getCart } from "../services/cartService";
-import { getProductById } from "../services/productService";
+import { getAddresses, createAddress } from "../services/accountService";
+import {
+  getCheckoutQuote,
+  placeOrder,
+  verifyOnlinePayment,
+  cancelOnlinePayment,
+  loadRazorpay,
+} from "../services/checkoutService";
+import { getApiErrorMessage } from "../services/api";
+import useShopCountsStore from "../store/shopCountsStore";
 
 import "../styles/checkout.css";
 
@@ -30,18 +43,39 @@ import "../styles/checkout.css";
    HELPERS
 ========================================= */
 
-const formatPrice = (price) =>
-  `â‚¹${Number(price).toLocaleString("en-IN")}`;
+const formatPaise = (paise) =>
+  `₹${(Number(paise || 0) / 100).toLocaleString("en-IN", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  })}`;
 
-const initialAddress = {
+const emptyAddress = {
   fullName: "",
   phone: "",
-  email: "",
-  address: "",
+  addressLine1: "",
   addressLine2: "",
+  landmark: "",
   city: "",
   state: "",
-  pincode: "",
+  postalCode: "",
+  latitude: null,
+  longitude: null,
+};
+
+const describeAddress = (address) =>
+  [
+    address.address_line1,
+    address.address_line2,
+    address.landmark,
+    `${address.city}, ${address.state} - ${address.postal_code}`,
+  ]
+    .filter(Boolean)
+    .join(", ");
+
+const deliveryEstimate = (zone) => {
+  if (!zone) return "";
+  if (zone.min_days === zone.max_days) return `Delivery in about ${zone.max_days} day${zone.max_days === 1 ? "" : "s"}`;
+  return `Delivery in ${zone.min_days}–${zone.max_days} days`;
 };
 
 /* =========================================
@@ -49,160 +83,144 @@ const initialAddress = {
 ========================================= */
 
 export default function CheckoutPage() {
-  /* CUSTOMER BACKEND CART */
+  const setCartCount = useShopCountsStore((state) => state.setCartCount);
 
-  const [items, setItems] = useState([]);
-  const [cartLoading, setCartLoading] = useState(true);
-  const [cartError, setCartError] = useState("");
+  /* PAGE DATA */
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [cartImages, setCartImages] = useState({});
+  const [addresses, setAddresses] = useState([]);
+  const [selectedAddressId, setSelectedAddressId] = useState(null);
 
-  useEffect(() => {
-    let isMounted = true;
+  /* QUOTE (server-side prices) */
+  const [quote, setQuote] = useState(null);
+  const [quoting, setQuoting] = useState(false);
+  const [quoteError, setQuoteError] = useState("");
+  const quoteRequest = useRef(0);
 
-    const fetchCustomerCart = async () => {
-      try {
-        setCartLoading(true);
-        setCartError("");
-
-        const cart = await getCart();
-        const cartItems = Array.isArray(cart?.items) ? cart.items : [];
-
-        const normalizedItems = await Promise.all(
-          cartItems.map(async (cartItem) => {
-            const product = cartItem.products || {};
-            let image = null;
-
-            try {
-              const response = await getProductById(cartItem.product_id);
-              const details =
-                response?.data?.data ||
-                response?.data ||
-                response;
-
-              const images = details?.product_images || [];
-              const primaryImage =
-                images.find((item) => item.is_primary) || images[0];
-
-              image =
-                primaryImage?.public_url ||
-                primaryImage?.image_url ||
-                primaryImage?.url ||
-                details?.image_url ||
-                null;
-            } catch (productError) {
-              console.warn("Unable to fetch checkout product image:", productError);
-            }
-
-            return {
-              id: cartItem.id,
-              productId: cartItem.product_id,
-              name: product.name || "Untitled Product",
-              quantity: Number(cartItem.quantity || 1),
-              // Current price from the cart API (matches the cart page).
-              price:
-                Number(
-                  cartItem.unit_price_paise ??
-                    cartItem.price_at_addition_paise ??
-                    0
-                ) / 100,
-              image,
-            };
-          })
-        );
-
-        if (isMounted) setItems(normalizedItems);
-      } catch (error) {
-        console.error("Checkout cart error:", error);
-        if (isMounted) {
-          setCartError(error?.message || "Unable to load your cart.");
-        }
-      } finally {
-        if (isMounted) setCartLoading(false);
-      }
-    };
-
-    fetchCustomerCart();
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
-  /* STATES */
-
-  const [address, setAddress] = useState(initialAddress);
-
-  const [savedAddress, setSavedAddress] = useState(null);
-
-  const [showAddressForm, setShowAddressForm] = useState(true);
-
+  /* ADDRESS FORM */
+  const [showAddressForm, setShowAddressForm] = useState(false);
+  const [address, setAddress] = useState(emptyAddress);
+  const [savingAddress, setSavingAddress] = useState(false);
+  const [addressError, setAddressError] = useState("");
   const [locationLoading, setLocationLoading] = useState(false);
-
   const [locationError, setLocationError] = useState("");
 
-  const [coupon, setCoupon] = useState("");
+  /* COUPON */
+  const [couponInput, setCouponInput] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState("");
+  const [couponMessage, setCouponMessage] = useState({ type: "", text: "" });
 
-  const [couponMessage, setCouponMessage] = useState("");
+  /* PAYMENT */
+  const [paymentMethod, setPaymentMethod] = useState("");
+  const [notes, setNotes] = useState("");
+  const [placing, setPlacing] = useState(false);
+  const [message, setMessage] = useState({ type: "", text: "" });
+  const [placedOrder, setPlacedOrder] = useState(null);
 
-  const [message, setMessage] = useState("");
-
-  const [messageType, setMessageType] = useState("");
-
-  /* =========================================
-     CART PRODUCTS
-  ========================================= */
-
-  const cartProducts = useMemo(() => items, [items]);
-
-  /* =========================================
-     PRICE CALCULATIONS
-  ========================================= */
-
-  const subtotal = cartProducts.reduce(
-    (total, item) =>
-      total + item.price * item.quantity,
-    0
+  const selectedAddress = useMemo(
+    () => addresses.find((item) => item.id === selectedAddressId) || null,
+    [addresses, selectedAddressId]
   );
 
-  const totalItems = cartProducts.reduce(
-    (total, item) =>
-      total + item.quantity,
-    0
-  );
-
-  // Shipping will be connected to the backend later.
-  const shipping = 0;
-
-  // Coupon validation will be connected to the backend later.
-  const discount = 0;
-
-  const total = subtotal + shipping - discount;
-
   /* =========================================
-     INPUT HANDLING
+     LOAD CART, ADDRESSES
   ========================================= */
 
-  const handleChange = (e) => {
-    const { name, value } = e.target;
+  const loadPage = useCallback(async () => {
+    setLoading(true);
+    setLoadError("");
 
-    setAddress((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
+    try {
+      const [cart, savedAddresses] = await Promise.all([getCart(), getAddresses()]);
 
-    setMessage("");
+      // Product images by product, from the cart response.
+      const images = {};
+      for (const item of cart?.items || []) {
+        const image = item.products?.product_images?.[0];
+        if (image?.image_url) images[item.product_id] = image.image_url;
+      }
+      setCartImages(images);
+
+      setAddresses(savedAddresses);
+      const preferred = savedAddresses.find((item) => item.is_default) || savedAddresses[0] || null;
+      setSelectedAddressId(preferred?.id || null);
+      setShowAddressForm(savedAddresses.length === 0);
+    } catch (error) {
+      setLoadError(getApiErrorMessage(error, "Unable to load your cart."));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadPage();
+  }, [loadPage]);
+
+  /* =========================================
+     PRICE THE CART (re-run when address or coupon changes)
+  ========================================= */
+
+  const refreshQuote = useCallback(
+    async (couponCode = appliedCoupon) => {
+      const requestId = ++quoteRequest.current;
+      setQuoting(true);
+
+      try {
+        const data = await getCheckoutQuote({
+          postalCode: selectedAddress?.postal_code,
+          city: selectedAddress?.city,
+          state: selectedAddress?.state,
+          couponCode: couponCode || undefined,
+        });
+
+        if (requestId !== quoteRequest.current) return null;
+        setQuote(data);
+        setQuoteError("");
+        return data;
+      } catch (error) {
+        if (requestId === quoteRequest.current) {
+          const text = getApiErrorMessage(error, "Unable to price your cart.");
+          setQuoteError(text);
+          setMessage({ type: "error", text });
+        }
+        return null;
+      } finally {
+        if (requestId === quoteRequest.current) setQuoting(false);
+      }
+    },
+    [selectedAddress, appliedCoupon]
+  );
+
+  useEffect(() => {
+    if (!loading && !loadError && !placedOrder) refreshQuote();
+  }, [loading, loadError, placedOrder, refreshQuote]);
+
+  // Keep the chosen payment method valid for the current quote.
+  useEffect(() => {
+    if (!quote) return;
+    const available = [
+      ...(quote.online_available ? ["online"] : []),
+      ...(quote.cod_available ? ["cod"] : []),
+    ];
+    if (!available.includes(paymentMethod)) setPaymentMethod(available[0] || "");
+  }, [quote, paymentMethod]);
+
+  /* =========================================
+     ADDRESS FORM
+  ========================================= */
+
+  const handleChange = (event) => {
+    const { name, value } = event.target;
+    setAddress((previous) => ({ ...previous, [name]: value }));
+    setAddressError("");
   };
-
-  /* =========================================
-     LIVE LOCATION
-  ========================================= */
 
   const handleLiveLocation = () => {
     setLocationError("");
 
     if (!navigator.geolocation) {
-      setLocationError(
-        "Your browser does not support location services."
-      );
+      setLocationError("Your browser does not support location services.");
       return;
     }
 
@@ -213,907 +231,881 @@ export default function CheckoutPage() {
         const { latitude, longitude } = position.coords;
 
         try {
-          const url =
-            `https://nominatim.openstreetmap.org/reverse` +
-            `?format=jsonv2&lat=${latitude}&lon=${longitude}`;
-
-          const response = await fetch(url);
-
-          if (!response.ok) {
-            throw new Error("Address lookup failed");
-          }
+          const response = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${latitude}&lon=${longitude}`
+          );
+          if (!response.ok) throw new Error("Address lookup failed");
 
           const data = await response.json();
-
           const place = data.address || {};
 
-          const street = [
-            place.house_number,
-            place.road,
-            place.neighbourhood,
-            place.suburb,
-            place.residential,
-          ]
+          const street = [place.house_number, place.road, place.neighbourhood, place.suburb, place.residential]
             .filter(Boolean)
             .join(", ");
+          const city = place.city || place.town || place.village || place.municipality || place.county || "";
+          const postcode = String(place.postcode || "").replace(/\D/g, "").slice(0, 6);
 
-          const city =
-            place.city ||
-            place.town ||
-            place.village ||
-            place.municipality ||
-            place.county ||
-            "";
-
-          const postcode = String(place.postcode || "")
-            .replace(/\D/g, "")
-            .slice(0, 6);
-
-          setAddress((prev) => ({
-            ...prev,
-            address:
-              street ||
-              data.display_name ||
-              prev.address,
-            city: city || prev.city,
-            state: place.state || prev.state,
-            pincode: postcode || prev.pincode,
+          setAddress((previous) => ({
+            ...previous,
+            addressLine1: street || data.display_name || previous.addressLine1,
+            city: city || previous.city,
+            state: place.state || previous.state,
+            postalCode: postcode || previous.postalCode,
+            latitude: Number(latitude.toFixed(6)),
+            longitude: Number(longitude.toFixed(6)),
           }));
-
-          setLocationError("");
-
-        } catch (error) {
-          console.error("Location error:", error);
-
-          setLocationError(
-            "Unable to retrieve your address. Please enter it manually."
-          );
+        } catch {
+          setLocationError("Unable to retrieve your address. Please enter it manually.");
         } finally {
           setLocationLoading(false);
         }
       },
-
       (error) => {
         setLocationLoading(false);
-
         if (error.code === error.PERMISSION_DENIED) {
-          setLocationError(
-            "Location permission denied. Please allow location access."
-          );
+          setLocationError("Location permission denied. Please allow location access.");
         } else if (error.code === error.TIMEOUT) {
-          setLocationError(
-            "Location request timed out. Please try again."
-          );
+          setLocationError("Location request timed out. Please try again.");
         } else {
-          setLocationError(
-            "Unable to detect location. Please try again."
-          );
+          setLocationError("Unable to detect location. Please try again.");
         }
       },
-
-      {
-        enableHighAccuracy: true,
-        timeout: 15000,
-        maximumAge: 0,
-      }
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
     );
   };
 
-  /* =========================================
-     SAVE ADDRESS
-  ========================================= */
+  const handleSaveAddress = async (event) => {
+    event.preventDefault();
+    setAddressError("");
 
-  const handleSaveAddress = (e) => {
-    e.preventDefault();
+    const value = {
+      fullName: address.fullName.trim(),
+      phone: address.phone.replace(/[\s-]/g, ""),
+      addressLine1: address.addressLine1.trim(),
+      addressLine2: address.addressLine2.trim(),
+      landmark: address.landmark.trim(),
+      city: address.city.trim(),
+      state: address.state.trim(),
+      postalCode: address.postalCode.trim(),
+    };
 
-    setMessage("");
-    setMessageType("");
+    if (value.fullName.length < 2) return setAddressError("Please enter a valid full name.");
+    if (!/^(\+91)?[6-9]\d{9}$/.test(value.phone)) return setAddressError("Enter a valid 10-digit Indian mobile number.");
+    if (value.addressLine1.length < 5) return setAddressError("Please enter your complete delivery address.");
+    if (value.city.length < 2 || value.state.length < 2) return setAddressError("Please enter a valid city and state.");
+    if (!/^[1-9]\d{5}$/.test(value.postalCode)) return setAddressError("Please enter a valid 6-digit PIN code.");
 
-    const name = address.fullName.trim();
-    const phone = address.phone.trim();
-    const email = address.email.trim();
-    const street = address.address.trim();
-    const city = address.city.trim();
-    const state = address.state.trim();
-    const pincode = address.pincode.trim();
+    setSavingAddress(true);
 
-    if (name.length < 2) {
-      setMessage("Please enter a valid full name.");
-      setMessageType("error");
-      return;
+    try {
+      const saved = await createAddress({
+        ...value,
+        addressType: "home",
+        isDefault: addresses.length === 0,
+        ...(address.latitude !== null ? { latitude: address.latitude, longitude: address.longitude } : {}),
+      });
+
+      const updated = await getAddresses();
+      setAddresses(updated);
+      setSelectedAddressId(saved?.id || updated[0]?.id || null);
+      setShowAddressForm(false);
+      setAddress(emptyAddress);
+    } catch (error) {
+      setAddressError(getApiErrorMessage(error, "Unable to save the address."));
+    } finally {
+      setSavingAddress(false);
     }
-
-    if (!/^[6-9]\d{9}$/.test(phone)) {
-      setMessage("Enter a valid 10-digit Indian mobile number.");
-      setMessageType("error");
-      return;
-    }
-
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setMessage("Please enter a valid email address.");
-      setMessageType("error");
-      return;
-    }
-
-    if (street.length < 5) {
-      setMessage("Please enter your complete delivery address.");
-      setMessageType("error");
-      return;
-    }
-
-    if (city.length < 2 || state.length < 2) {
-      setMessage("Please enter a valid city and state.");
-      setMessageType("error");
-      return;
-    }
-
-    if (!/^[1-9]\d{5}$/.test(pincode)) {
-      setMessage("Please enter a valid 6-digit Indian pincode.");
-      setMessageType("error");
-      return;
-    }
-
-    setSavedAddress({
-      ...address,
-      fullName: name,
-      phone,
-      email,
-      address: street,
-      city,
-      state,
-      pincode,
-    });
-
-    setShowAddressForm(false);
-    setMessage("Delivery address saved successfully.");
-    setMessageType("success");
-  };
-
-  /* =========================================
-     EDIT ADDRESS
-  ========================================= */
-
-  const handleEditAddress = () => {
-    setAddress({ ...savedAddress });
-    setShowAddressForm(true);
-    setMessage("");
-    setMessageType("");
   };
 
   /* =========================================
      COUPON
   ========================================= */
 
-  const handleCoupon = () => {
-    if (!coupon.trim()) {
-      setCouponMessage("Please enter a coupon code.");
+  const handleCoupon = async () => {
+    const code = couponInput.trim().toUpperCase();
+    if (!code) {
+      setCouponMessage({ type: "error", text: "Please enter a coupon code." });
       return;
     }
 
-    setCouponMessage(
-      "Coupon validation is not available yet."
-    );
+    const data = await refreshQuote(code);
+    if (!data) return;
+
+    if (data.coupon) {
+      setAppliedCoupon(code);
+      setCouponMessage({ type: "success", text: `Coupon applied. You save ${formatPaise(data.discount_paise)}.` });
+    } else {
+      setAppliedCoupon("");
+      setCouponMessage({ type: "error", text: data.coupon_error || "This coupon code is not valid." });
+    }
+  };
+
+  const removeCoupon = () => {
+    setAppliedCoupon("");
+    setCouponInput("");
+    setCouponMessage({ type: "", text: "" });
   };
 
   /* =========================================
      PLACE ORDER
   ========================================= */
 
-  const handlePlaceOrder = (e) => {
-    e.preventDefault();
+  const finishOrder = (order) => {
+    setCartCount(0);
+    setPlacedOrder(order);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
-    if (!savedAddress) {
-      setMessage("Please save your delivery address first.");
-      setMessageType("error");
+  const payOnline = async (order) => {
+    const Razorpay = await loadRazorpay();
+    const payment = order.payment;
+
+    return new Promise((resolve) => {
+      let settled = false;
+      const settle = (value) => {
+        if (!settled) {
+          settled = true;
+          resolve(value);
+        }
+      };
+
+      const gateway = new Razorpay({
+        key: payment.key_id,
+        order_id: payment.razorpay_order_id,
+        amount: payment.amount_paise,
+        currency: payment.currency,
+        name: payment.name,
+        description: payment.description,
+        prefill: payment.prefill,
+        theme: { color: "#54217a" },
+        handler: async (response) => {
+          try {
+            await verifyOnlinePayment(order.order_id, {
+              razorpayOrderId: response.razorpay_order_id,
+              razorpayPaymentId: response.razorpay_payment_id,
+              razorpaySignature: response.razorpay_signature,
+            });
+            settle({ paid: true });
+          } catch (error) {
+            settle({ paid: false, error: getApiErrorMessage(error, "Payment could not be verified.") });
+          }
+        },
+        modal: {
+          ondismiss: async () => {
+            try {
+              await cancelOnlinePayment(order.order_id);
+            } catch {
+              // The next checkout cancels it anyway.
+            }
+            settle({ paid: false, error: "Payment was cancelled. Your cart is still here, so you can try again." });
+          },
+        },
+      });
+
+      gateway.on("payment.failed", (response) => {
+        // Razorpay keeps the window open so the customer can retry.
+        setMessage({
+          type: "error",
+          text: response?.error?.description || "The payment failed. You can try again in the payment window.",
+        });
+      });
+
+      gateway.open();
+    });
+  };
+
+  const handlePlaceOrder = async (event) => {
+    event.preventDefault();
+    setMessage({ type: "", text: "" });
+
+    if (!selectedAddress) {
+      setMessage({ type: "error", text: "Please add or choose a delivery address." });
+      return;
+    }
+    if (!paymentMethod) {
+      setMessage({ type: "error", text: "Please choose a payment method." });
       return;
     }
 
-    setMessage(
-      "Address verified. Payment and order creation will be enabled after backend integration."
-    );
+    setPlacing(true);
 
-    setMessageType("success");
+    try {
+      const order = await placeOrder({
+        addressId: selectedAddress.id,
+        paymentMethod,
+        couponCode: appliedCoupon || undefined,
+        notes: notes.trim() || undefined,
+      });
+
+      if (paymentMethod === "cod") {
+        finishOrder(order);
+        return;
+      }
+
+      const result = await payOnline(order);
+      if (result.paid) {
+        finishOrder(order);
+      } else {
+        setMessage({ type: "error", text: result.error });
+        refreshQuote();
+      }
+    } catch (error) {
+      setMessage({ type: "error", text: getApiErrorMessage(error, "Unable to place your order.") });
+      refreshQuote();
+    } finally {
+      setPlacing(false);
+    }
   };
 
   /* =========================================
-     EMPTY CART
+     PAGE STATES
   ========================================= */
 
-  if (cartLoading) {
-    return (
-      <>
-        <Navbar />
-        <main className="jp-checkout-page">
-          <section className="jp-checkout-empty">
-            <LoaderCircle size={32} className="jp-location-spinner" />
-            <h2>Loading Your Cart...</h2>
-            <p>Please wait while we retrieve your cart.</p>
-          </section>
-        </main>
-        <Footer />
-      </>
+  const shell = (content) => (
+    <>
+      <Navbar />
+      <main className="jp-checkout-page">{content}</main>
+      <Footer />
+    </>
+  );
+
+  if (!loading && !quote && quoteError && !loadError && !placedOrder) {
+    return shell(
+      <section className="jp-checkout-empty">
+        <AlertCircle size={32} />
+        <h2>Unable to Load Checkout</h2>
+        <p>{quoteError}</p>
+        <button type="button" className="jp-checkout-shop-btn" onClick={() => refreshQuote()}>
+          Try Again
+        </button>
+      </section>
     );
   }
 
-  if (cartError) {
-    return (
-      <>
-        <Navbar />
-        <main className="jp-checkout-page">
-          <section className="jp-checkout-empty">
-            <AlertCircle size={32} />
-            <h2>Unable to Load Your Cart</h2>
-            <p>{cartError}</p>
-            <button
-              type="button"
-              className="jp-checkout-shop-btn"
-              onClick={() => window.location.reload()}
-            >
-              Try Again
-            </button>
-          </section>
-        </main>
-        <Footer />
-      </>
+  if (loading || (!quote && !loadError && !placedOrder)) {
+    return shell(
+      <section className="jp-checkout-empty">
+        <LoaderCircle size={32} className="jp-location-spinner" />
+        <h2>Loading Your Cart...</h2>
+        <p>Please wait while we retrieve your cart.</p>
+      </section>
     );
   }
 
-  if (cartProducts.length === 0) {
-    return (
-      <>
-        <Navbar />
-
-        <main className="jp-checkout-page">
-          <section className="jp-checkout-empty">
-
-            <div className="jp-checkout-empty-icon">
-              <PackageCheck size={38} />
-            </div>
-
-            <h2>Your Cart is Empty</h2>
-
-            <p>
-              Add some products before proceeding to checkout.
-            </p>
-
-            <Link
-              to="/shop"
-              className="jp-checkout-shop-btn"
-            >
-              Explore Products
-            </Link>
-
-          </section>
-        </main>
-
-        <Footer />
-      </>
+  if (loadError) {
+    return shell(
+      <section className="jp-checkout-empty">
+        <AlertCircle size={32} />
+        <h2>Unable to Load Your Cart</h2>
+        <p>{loadError}</p>
+        <button type="button" className="jp-checkout-shop-btn" onClick={loadPage}>
+          Try Again
+        </button>
+      </section>
     );
   }
+
+  if (placedOrder) {
+    return shell(
+      <section className="jp-checkout-empty jp-order-success">
+        <div className="jp-checkout-empty-icon">
+          <CheckCircle2 size={38} />
+        </div>
+        <h2>Thank You! Your Order is Placed</h2>
+        <p>
+          Order number <strong>{placedOrder.order_number}</strong> ·{" "}
+          {formatPaise(placedOrder.total_paise)}
+        </p>
+        <p>
+          {placedOrder.payment_method === "cod"
+            ? "Please keep the amount ready to pay when your order is delivered."
+            : "Your payment was received. We will start preparing your order."}
+        </p>
+        <div className="jp-order-success-actions">
+          <Link to="/customer-account?section=orders" className="jp-checkout-shop-btn">
+            View My Orders
+          </Link>
+          <Link to="/shop" className="jp-checkout-back">
+            Continue Shopping
+          </Link>
+        </div>
+      </section>
+    );
+  }
+
+  const items = quote.items || [];
+  const problems = quote.problems || [];
+
+  if (items.length === 0 && problems.length === 0) {
+    return shell(
+      <section className="jp-checkout-empty">
+        <div className="jp-checkout-empty-icon">
+          <PackageCheck size={38} />
+        </div>
+        <h2>Your Cart is Empty</h2>
+        <p>Add some products before proceeding to checkout.</p>
+        <Link to="/shop" className="jp-checkout-shop-btn">
+          Explore Products
+        </Link>
+      </section>
+    );
+  }
+
+  const totalItems = items.reduce((total, item) => total + Number(item.quantity), 0);
+  const undeliverable = Boolean(selectedAddress) && quote.deliverable === false;
+  const noPaymentMethod = !quote.online_available && !quote.cod_available;
+  const blockedReason = !quote.accept_orders
+    ? "The store is not taking orders right now. Please try again later."
+    : problems.length > 0
+      ? "Please fix the items marked in your cart."
+      : !selectedAddress
+        ? "Add a delivery address to continue."
+        : undeliverable
+          ? `Sorry, we do not deliver to PIN code ${selectedAddress.postal_code} yet.`
+          : noPaymentMethod
+            ? "No payment method is available for this address right now."
+            : "";
+  const canPlaceOrder = !blockedReason && !placing && !quoting && Boolean(paymentMethod);
 
   /* =========================================
      MAIN RENDER
   ========================================= */
 
-  return (
-    <>
-      <Navbar />
+  return shell(
+    <div className="jp-checkout-container">
 
-      <main className="jp-checkout-page">
+      {/* PAGE HEADER */}
+      <header className="jp-checkout-header">
+        <div>
+          <span className="jp-checkout-eyebrow">JP SMART TECH LABS CHECKOUT</span>
+          <h1>Complete Your Order</h1>
+          <p>Choose a delivery address, review your order and pay.</p>
+        </div>
 
-        <div className="jp-checkout-container">
+        <Link to="/cart" className="jp-checkout-back">
+          <ArrowLeft size={15} />
+          Back to Cart
+        </Link>
+      </header>
 
-          {/* PAGE HEADER */}
+      <div className="jp-checkout-layout">
 
-          <header className="jp-checkout-header">
+        {/* =================================
+            LEFT SECTION
+        ================================= */}
+        <section className="jp-checkout-left">
 
-            <div>
-              <span className="jp-checkout-eyebrow">
-                JP SMART TECH LABS CHECKOUT
-              </span>
-
-              <h1>Complete Your Order</h1>
-
-              <p>
-                Enter your delivery details and review your order.
-              </p>
+          {/* DELIVERY ADDRESS */}
+          <div className="jp-checkout-card">
+            <div className="jp-checkout-section-heading">
+              <div className="jp-checkout-section-icon">
+                <MapPin size={19} />
+              </div>
+              <div>
+                <h2>Delivery Address</h2>
+                <p>Select where you would like your order delivered.</p>
+              </div>
             </div>
 
-            <Link
-              to="/cart"
-              className="jp-checkout-back"
-            >
-              <ArrowLeft size={15} />
-              Back to Cart
-            </Link>
+            <div className="jp-checkout-card-divider" />
 
-          </header>
-
-          {/* MAIN CHECKOUT LAYOUT */}
-
-          <div className="jp-checkout-layout">
-
-            {/* =================================
-                LEFT SECTION
-            ================================= */}
-
-            <section className="jp-checkout-left">
-
-              {/* DELIVERY ADDRESS */}
-
-              <div className="jp-checkout-card">
-
-                <div className="jp-checkout-section-heading">
-
-                  <div className="jp-checkout-section-icon">
-                    <MapPin size={19} />
-                  </div>
-
-                  <div>
-                    <h2>Delivery Address</h2>
-
-                    <p>
-                      Select where you would like your order delivered.
-                    </p>
-                  </div>
-
-                </div>
-
-                <div className="jp-checkout-card-divider" />
-
-                {/* SAVED ADDRESS */}
-
-                {savedAddress && !showAddressForm && (
-
-                  <div className="jp-saved-address">
-
-                    <div className="jp-saved-address-top">
-
-                      <div>
-                        <CheckCircle2 size={16} />
-                        <strong>Delivery Address Saved</strong>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={handleEditAddress}
-                      >
-                        Edit
-                      </button>
-
-                    </div>
-
-                    <h3>{savedAddress.fullName}</h3>
-
-                    <p>{savedAddress.phone}</p>
-
-                    <p>{savedAddress.email}</p>
-
-                    <p>{savedAddress.address}</p>
-
-                    {savedAddress.addressLine2 && (
-                      <p>{savedAddress.addressLine2}</p>
-                    )}
-
-                    <p>
-                      {savedAddress.city},{" "}
-                      {savedAddress.state} -{" "}
-                      {savedAddress.pincode}
-                    </p>
-
-                  </div>
-                )}
-
-                {/* ADDRESS FORM */}
-
-                {showAddressForm && (
-
-                  <form
-                    className="jp-address-form"
-                    onSubmit={handleSaveAddress}
-                    noValidate
+            {addresses.length > 0 && (
+              <div className="jp-address-options" role="radiogroup" aria-label="Delivery address">
+                {addresses.map((item) => (
+                  <label
+                    key={item.id}
+                    className={`jp-address-option ${item.id === selectedAddressId ? "selected" : ""}`}
                   >
-
-                    {/* FORM HEADING */}
-
-                    <div className="jp-address-form-heading">
-
-                      <div>
-                        <h3>Add New Address</h3>
-
-                        <p>
-                          Enter your delivery information.
-                        </p>
-                      </div>
-
-                      <button
-                        type="button"
-                        className="jp-live-location-btn"
-                        onClick={handleLiveLocation}
-                        disabled={locationLoading}
-                      >
-                        {locationLoading ? (
-                          <LoaderCircle
-                            size={14}
-                            className="jp-location-spinner"
-                          />
-                        ) : (
-                          <LocateFixed size={14} />
-                        )}
-
-                        {locationLoading
-                          ? "Detecting..."
-                          : "Use Live Location"}
-                      </button>
-
+                    <input
+                      type="radio"
+                      name="deliveryAddress"
+                      value={item.id}
+                      checked={item.id === selectedAddressId}
+                      onChange={() => setSelectedAddressId(item.id)}
+                    />
+                    <div>
+                      <strong>
+                        {item.full_name}
+                        {item.is_default && <span className="jp-address-default">Default</span>}
+                      </strong>
+                      <p>{describeAddress(item)}</p>
+                      <p>{item.phone}</p>
                     </div>
-
-                    {locationError && (
-                      <p
-                        className="jp-location-error"
-                        role="alert"
-                      >
-                        <AlertCircle size={14} />
-                        {locationError}
-                      </p>
-                    )}
-
-                    {/* NAME AND PHONE */}
-
-                    <div className="jp-form-grid">
-
-                      <div className="jp-form-group">
-
-                        <label htmlFor="fullName">
-                          Full Name
-                        </label>
-
-                        <div className="jp-input-wrapper">
-
-                          <User size={15} />
-
-                          <input
-                            id="fullName"
-                            name="fullName"
-                            type="text"
-                            placeholder="Enter your full name"
-                            value={address.fullName}
-                            onChange={handleChange}
-                            autoComplete="name"
-                            minLength={2}
-                            maxLength={60}
-                            required
-                          />
-
-                        </div>
-                      </div>
-
-                      <div className="jp-form-group">
-
-                        <label htmlFor="phone">
-                          Phone Number
-                        </label>
-
-                        <div className="jp-input-wrapper">
-
-                          <Phone size={15} />
-
-                          <input
-                            id="phone"
-                            name="phone"
-                            type="tel"
-                            placeholder="10-digit mobile number"
-                            value={address.phone}
-                            onChange={handleChange}
-                            autoComplete="tel"
-                            inputMode="numeric"
-                            pattern="[6-9][0-9]{9}"
-                            maxLength={10}
-                            title="Enter a valid 10-digit Indian mobile number"
-                            required
-                          />
-
-                        </div>
-                      </div>
-
-                    </div>
-
-                    {/* EMAIL */}
-
-                    <div className="jp-form-group">
-
-                      <label htmlFor="email">
-                        Email Address
-                      </label>
-
-                      <div className="jp-input-wrapper">
-
-                        <Mail size={15} />
-
-                        <input
-                          id="email"
-                          name="email"
-                          type="email"
-                          placeholder="Enter your email address"
-                          value={address.email}
-                          onChange={handleChange}
-                          autoComplete="email"
-                          maxLength={100}
-                          required
-                        />
-
-                      </div>
-                    </div>
-
-                    {/* ADDRESS */}
-
-                    <div className="jp-form-group">
-
-                      <label htmlFor="address">
-                        Address
-                      </label>
-
-                      <div className="jp-input-wrapper jp-textarea-wrapper">
-
-                        <MapPin size={15} />
-
-                        <textarea
-                          id="address"
-                          name="address"
-                          placeholder="House / Flat / Street / Area"
-                          value={address.address}
-                          onChange={handleChange}
-                          autoComplete="street-address"
-                          minLength={5}
-                          maxLength={200}
-                          rows={3}
-                          required
-                        />
-
-                      </div>
-                    </div>
-
-                    {/* ADDRESS LINE 2 */}
-
-                    <div className="jp-form-group">
-
-                      <label htmlFor="addressLine2">
-                        Address Line 2 (Optional)
-                      </label>
-
-                      <input
-                        className="jp-plain-input"
-                        id="addressLine2"
-                        name="addressLine2"
-                        type="text"
-                        placeholder="Apartment, landmark, etc."
-                        value={address.addressLine2}
-                        onChange={handleChange}
-                        maxLength={120}
-                      />
-
-                    </div>
-
-                    {/* CITY AND STATE */}
-
-                    <div className="jp-form-grid">
-
-                      <div className="jp-form-group">
-
-                        <label htmlFor="city">
-                          City
-                        </label>
-
-                        <input
-                          className="jp-plain-input"
-                          id="city"
-                          name="city"
-                          type="text"
-                          placeholder="City"
-                          value={address.city}
-                          onChange={handleChange}
-                          autoComplete="address-level2"
-                          minLength={2}
-                          maxLength={60}
-                          required
-                        />
-
-                      </div>
-
-                      <div className="jp-form-group">
-
-                        <label htmlFor="state">
-                          State
-                        </label>
-
-                        <input
-                          className="jp-plain-input"
-                          id="state"
-                          name="state"
-                          type="text"
-                          placeholder="State"
-                          value={address.state}
-                          onChange={handleChange}
-                          autoComplete="address-level1"
-                          minLength={2}
-                          maxLength={60}
-                          required
-                        />
-
-                      </div>
-
-                    </div>
-
-                    {/* PINCODE */}
-
-                    <div className="jp-form-group jp-pincode-group">
-
-                      <label htmlFor="pincode">
-                        Pincode
-                      </label>
-
-                      <input
-                        className="jp-plain-input"
-                        id="pincode"
-                        name="pincode"
-                        type="text"
-                        inputMode="numeric"
-                        placeholder="6-digit pincode"
-                        value={address.pincode}
-                        onChange={handleChange}
-                        autoComplete="postal-code"
-                        pattern="[1-9][0-9]{5}"
-                        maxLength={6}
-                        required
-                      />
-
-                    </div>
-
-                    {/* SAVE ADDRESS */}
-
-                    <button
-                      type="submit"
-                      className="jp-save-address-btn"
-                    >
-                      <CheckCircle2 size={14} />
-                      Save Address
-                    </button>
-
-                  </form>
-                )}
-
+                  </label>
+                ))}
               </div>
+            )}
 
-              {/* =================================
-                  COUPON SECTION
-              ================================= */}
+            {undeliverable && (
+              <p className="jp-location-error" role="alert">
+                <AlertCircle size={14} />
+                We do not deliver to PIN code {selectedAddress.postal_code} yet. Please choose another address.
+              </p>
+            )}
 
-              <div className="jp-checkout-card jp-coupon-card">
+            {!showAddressForm && (
+              <button
+                type="button"
+                className="jp-add-address-btn"
+                onClick={() => {
+                  setShowAddressForm(true);
+                  setAddressError("");
+                }}
+              >
+                <Plus size={14} />
+                Add a New Address
+              </button>
+            )}
 
-                <div className="jp-checkout-section-heading">
-
-                  <div className="jp-checkout-section-icon">
-                    <Tag size={18} />
-                  </div>
-
+            {/* ADDRESS FORM */}
+            {showAddressForm && (
+              <form className="jp-address-form" onSubmit={handleSaveAddress} noValidate>
+                <div className="jp-address-form-heading">
                   <div>
-                    <h2>Coupon</h2>
-                    <p>Have a coupon code?</p>
+                    <h3>Add New Address</h3>
+                    <p>It will be saved to your account for next time.</p>
                   </div>
-
-                </div>
-
-                <div className="jp-coupon-form">
-
-                  <input
-                    type="text"
-                    placeholder="Enter coupon code"
-                    value={coupon}
-                    onChange={(e) => {
-                      setCoupon(e.target.value.toUpperCase());
-                      setCouponMessage("");
-                    }}
-                  />
 
                   <button
                     type="button"
-                    onClick={handleCoupon}
-                    disabled={!coupon.trim()}
+                    className="jp-live-location-btn"
+                    onClick={handleLiveLocation}
+                    disabled={locationLoading}
                   >
-                    Apply
+                    {locationLoading ? (
+                      <LoaderCircle size={14} className="jp-location-spinner" />
+                    ) : (
+                      <LocateFixed size={14} />
+                    )}
+                    {locationLoading ? "Detecting..." : "Use Live Location"}
                   </button>
-
                 </div>
 
-                {couponMessage && (
-                  <p className="jp-coupon-message">
-                    {couponMessage}
+                {locationError && (
+                  <p className="jp-location-error" role="alert">
+                    <AlertCircle size={14} />
+                    {locationError}
                   </p>
                 )}
 
-              </div>
-
-            </section>
-
-            {/* =================================
-                RIGHT SECTION - ORDER SUMMARY
-            ================================= */}
-
-            <aside className="jp-checkout-summary">
-
-              <div className="jp-checkout-summary-heading">
-
-                <h2>Your Order</h2>
-
-                <span>
-                  {totalItems}{" "}
-                  {totalItems === 1 ? "Item" : "Items"}
-                </span>
-
-              </div>
-
-              {/* PRODUCTS */}
-
-              <div className="jp-checkout-products">
-
-                {cartProducts.map((item) => (
-
-                  <div
-                    className="jp-checkout-product"
-                    key={item.id}
-                  >
-
-                    <div className="jp-checkout-product-image">
-
-                      {item.image ? (
-                        <img
-                          src={item.image}
-                          alt={item.name}
-                        />
-                      ) : (
-                        <PackageCheck size={23} />
-                      )}
-
+                <div className="jp-form-grid">
+                  <div className="jp-form-group">
+                    <label htmlFor="fullName">Full Name</label>
+                    <div className="jp-input-wrapper">
+                      <User size={15} />
+                      <input
+                        id="fullName"
+                        name="fullName"
+                        type="text"
+                        placeholder="Enter your full name"
+                        value={address.fullName}
+                        onChange={handleChange}
+                        autoComplete="name"
+                        maxLength={100}
+                        required
+                      />
                     </div>
-
-                    <div className="jp-checkout-product-info">
-
-                      <h3>{item.name}</h3>
-
-                      <p>Qty: {item.quantity}</p>
-
-                    </div>
-
-                    <strong>
-                      {formatPrice(item.price * item.quantity)}
-                    </strong>
-
                   </div>
 
-                ))}
-
-              </div>
-
-              <div className="jp-checkout-summary-divider" />
-
-              {/* SUBTOTAL */}
-
-              <div className="jp-checkout-price-row">
-
-                <span>Subtotal</span>
-
-                <strong>
-                  {formatPrice(subtotal)}
-                </strong>
-
-              </div>
-
-              {/* SHIPPING */}
-
-              <div className="jp-checkout-price-row">
-
-                <span>Shipping</span>
-
-                <strong>
-                  To be confirmed
-                </strong>
-
-              </div>
-
-              {/* DISCOUNT */}
-
-              {discount > 0 && (
-
-                <div className="jp-checkout-price-row jp-discount-row">
-
-                  <span>Discount</span>
-
-                  <strong>
-                    -{formatPrice(discount)}
-                  </strong>
-
+                  <div className="jp-form-group">
+                    <label htmlFor="phone">Phone Number</label>
+                    <div className="jp-input-wrapper">
+                      <Phone size={15} />
+                      <input
+                        id="phone"
+                        name="phone"
+                        type="tel"
+                        placeholder="10-digit mobile number"
+                        value={address.phone}
+                        onChange={handleChange}
+                        autoComplete="tel"
+                        inputMode="numeric"
+                        maxLength={13}
+                        required
+                      />
+                    </div>
+                  </div>
                 </div>
 
-              )}
+                <div className="jp-form-group">
+                  <label htmlFor="addressLine1">Address</label>
+                  <div className="jp-input-wrapper jp-textarea-wrapper">
+                    <MapPin size={15} />
+                    <textarea
+                      id="addressLine1"
+                      name="addressLine1"
+                      placeholder="House / Flat / Street / Area"
+                      value={address.addressLine1}
+                      onChange={handleChange}
+                      autoComplete="street-address"
+                      maxLength={255}
+                      rows={3}
+                      required
+                    />
+                  </div>
+                </div>
 
-              <div className="jp-checkout-summary-divider" />
+                <div className="jp-form-grid">
+                  <div className="jp-form-group">
+                    <label htmlFor="addressLine2">Address Line 2 (Optional)</label>
+                    <input
+                      className="jp-plain-input"
+                      id="addressLine2"
+                      name="addressLine2"
+                      type="text"
+                      placeholder="Apartment, floor, etc."
+                      value={address.addressLine2}
+                      onChange={handleChange}
+                      maxLength={255}
+                    />
+                  </div>
 
-              {/* TOTAL */}
+                  <div className="jp-form-group">
+                    <label htmlFor="landmark">Landmark (Optional)</label>
+                    <input
+                      className="jp-plain-input"
+                      id="landmark"
+                      name="landmark"
+                      type="text"
+                      placeholder="Near..."
+                      value={address.landmark}
+                      onChange={handleChange}
+                      maxLength={150}
+                    />
+                  </div>
+                </div>
 
-              <div className="jp-checkout-total">
+                <div className="jp-form-grid">
+                  <div className="jp-form-group">
+                    <label htmlFor="city">City</label>
+                    <input
+                      className="jp-plain-input"
+                      id="city"
+                      name="city"
+                      type="text"
+                      placeholder="City"
+                      value={address.city}
+                      onChange={handleChange}
+                      autoComplete="address-level2"
+                      maxLength={100}
+                      required
+                    />
+                  </div>
 
-                <span>Total</span>
+                  <div className="jp-form-group">
+                    <label htmlFor="state">State</label>
+                    <input
+                      className="jp-plain-input"
+                      id="state"
+                      name="state"
+                      type="text"
+                      placeholder="State"
+                      value={address.state}
+                      onChange={handleChange}
+                      autoComplete="address-level1"
+                      maxLength={100}
+                      required
+                    />
+                  </div>
+                </div>
 
-                <strong>
-                  {formatPrice(total)}
-                </strong>
+                <div className="jp-form-group jp-pincode-group">
+                  <label htmlFor="postalCode">PIN Code</label>
+                  <input
+                    className="jp-plain-input"
+                    id="postalCode"
+                    name="postalCode"
+                    type="text"
+                    inputMode="numeric"
+                    placeholder="6-digit PIN code"
+                    value={address.postalCode}
+                    onChange={handleChange}
+                    autoComplete="postal-code"
+                    maxLength={6}
+                    required
+                  />
+                </div>
 
-              </div>
+                {addressError && (
+                  <p className="jp-location-error" role="alert">
+                    <AlertCircle size={14} />
+                    {addressError}
+                  </p>
+                )}
 
-              <p className="jp-checkout-shipping-note">
-                Final shipping charges will be confirmed before payment.
-              </p>
+                <div className="jp-address-form-actions">
+                  <button type="submit" className="jp-save-address-btn" disabled={savingAddress}>
+                    {savingAddress ? <LoaderCircle size={14} className="jp-location-spinner" /> : <CheckCircle2 size={14} />}
+                    {savingAddress ? "Saving..." : "Save & Deliver Here"}
+                  </button>
 
-              {/* PLACE ORDER */}
-
-              <form onSubmit={handlePlaceOrder}>
-
-                <button
-                  type="submit"
-                  className="jp-place-order-btn"
-                >
-                  <LockKeyhole size={15} />
-                  Place Order
-                </button>
-
+                  {addresses.length > 0 && (
+                    <button
+                      type="button"
+                      className="jp-cancel-address-btn"
+                      onClick={() => {
+                        setShowAddressForm(false);
+                        setAddress(emptyAddress);
+                        setAddressError("");
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </div>
               </form>
-
-              {/* FEEDBACK MESSAGE */}
-
-              {message && (
-
-                <div
-                  className={`jp-checkout-message ${messageType}`}
-                  role="status"
-                >
-                  {message}
-                </div>
-
-              )}
-
-              {/* SECURITY */}
-
-              <div className="jp-checkout-security">
-
-                <ShieldCheck size={17} />
-
-                <span>
-                  Your information is securely protected.
-                </span>
-
-              </div>
-
-              <div className="jp-checkout-trust">
-
-                <PackageCheck size={15} />
-
-                <span>
-                  Quality assured products
-                </span>
-
-              </div>
-
-            </aside>
-
+            )}
           </div>
 
-        </div>
+          {/* PAYMENT METHOD */}
+          <div className="jp-checkout-card">
+            <div className="jp-checkout-section-heading">
+              <div className="jp-checkout-section-icon">
+                <Wallet size={18} />
+              </div>
+              <div>
+                <h2>Payment Method</h2>
+                <p>Choose how you would like to pay.</p>
+              </div>
+            </div>
 
-      </main>
+            <div className="jp-checkout-card-divider" />
 
-      <Footer />
-    </>
+            <div className="jp-payment-options" role="radiogroup" aria-label="Payment method">
+              {quote.online_available && (
+                <label className={`jp-payment-option ${paymentMethod === "online" ? "selected" : ""}`}>
+                  <input
+                    type="radio"
+                    name="paymentMethod"
+                    value="online"
+                    checked={paymentMethod === "online"}
+                    onChange={() => setPaymentMethod("online")}
+                  />
+                  <CreditCard size={18} />
+                  <div>
+                    <strong>Pay Online</strong>
+                    <p>UPI, cards, net banking and wallets, secured by Razorpay.</p>
+                  </div>
+                </label>
+              )}
+
+              {quote.cod_available && (
+                <label className={`jp-payment-option ${paymentMethod === "cod" ? "selected" : ""}`}>
+                  <input
+                    type="radio"
+                    name="paymentMethod"
+                    value="cod"
+                    checked={paymentMethod === "cod"}
+                    onChange={() => setPaymentMethod("cod")}
+                  />
+                  <Banknote size={18} />
+                  <div>
+                    <strong>Cash on Delivery</strong>
+                    <p>Pay in cash or UPI when your order arrives.</p>
+                  </div>
+                </label>
+              )}
+
+              {noPaymentMethod && (
+                <p className="jp-location-error">
+                  <AlertCircle size={14} />
+                  No payment method is available{selectedAddress ? " for this address" : ""} right now.
+                </p>
+              )}
+            </div>
+
+            <div className="jp-form-group jp-order-notes">
+              <label htmlFor="orderNotes">Order Notes (Optional)</label>
+              <textarea
+                id="orderNotes"
+                className="jp-plain-input"
+                rows={2}
+                maxLength={500}
+                placeholder="Anything we should know about your order or delivery?"
+                value={notes}
+                onChange={(event) => setNotes(event.target.value)}
+              />
+            </div>
+          </div>
+
+          {/* COUPON */}
+          <div className="jp-checkout-card jp-coupon-card">
+            <div className="jp-checkout-section-heading">
+              <div className="jp-checkout-section-icon">
+                <Tag size={18} />
+              </div>
+              <div>
+                <h2>Coupon</h2>
+                <p>Have a coupon code?</p>
+              </div>
+            </div>
+
+            {appliedCoupon && quote.coupon ? (
+              <div className="jp-coupon-applied">
+                <CheckCircle2 size={16} />
+                <span>
+                  <strong>{quote.coupon.code}</strong> applied · You save {formatPaise(quote.discount_paise)}
+                </span>
+                <button type="button" onClick={removeCoupon} aria-label="Remove coupon">
+                  <X size={15} />
+                </button>
+              </div>
+            ) : (
+              <div className="jp-coupon-form">
+                <input
+                  type="text"
+                  placeholder="Enter coupon code"
+                  value={couponInput}
+                  maxLength={50}
+                  onChange={(event) => {
+                    setCouponInput(event.target.value.toUpperCase());
+                    setCouponMessage({ type: "", text: "" });
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      handleCoupon();
+                    }
+                  }}
+                />
+                <button type="button" onClick={handleCoupon} disabled={!couponInput.trim() || quoting}>
+                  Apply
+                </button>
+              </div>
+            )}
+
+            {couponMessage.text && (
+              <p className={`jp-coupon-message ${couponMessage.type}`}>{couponMessage.text}</p>
+            )}
+            {appliedCoupon && quote.coupon_error && (
+              <p className="jp-coupon-message error">{quote.coupon_error}</p>
+            )}
+          </div>
+        </section>
+
+        {/* =================================
+            RIGHT SECTION - ORDER SUMMARY
+        ================================= */}
+        <aside className="jp-checkout-summary">
+          <div className="jp-checkout-summary-heading">
+            <h2>Your Order</h2>
+            <span>
+              {totalItems} {totalItems === 1 ? "Item" : "Items"}
+            </span>
+          </div>
+
+          <div className="jp-checkout-products">
+            {items.map((item) => (
+              <div className="jp-checkout-product" key={item.cart_item_id}>
+                <div className="jp-checkout-product-image">
+                  {cartImages[item.product_id] ? (
+                    <img src={cartImages[item.product_id]} alt={item.product_name} />
+                  ) : (
+                    <PackageCheck size={23} />
+                  )}
+                </div>
+                <div className="jp-checkout-product-info">
+                  <h3>{item.product_name}</h3>
+                  <p>
+                    Qty: {item.quantity}
+                    {item.material_name ? ` · ${item.material_name}` : ""}
+                  </p>
+                </div>
+                <strong>{formatPaise(item.line_total_paise)}</strong>
+              </div>
+            ))}
+          </div>
+
+          {problems.length > 0 && (
+            <div className="jp-checkout-message error" role="alert">
+              {problems.map((problem) => (
+                <p key={problem}>{problem}</p>
+              ))}
+              <Link to="/cart">Update your cart</Link>
+            </div>
+          )}
+
+          <div className="jp-checkout-summary-divider" />
+
+          <div className="jp-checkout-price-row">
+            <span>Subtotal</span>
+            <strong>{formatPaise(quote.subtotal_paise)}</strong>
+          </div>
+
+          {quote.discount_paise > 0 && (
+            <div className="jp-checkout-price-row jp-discount-row">
+              <span>Discount{quote.coupon ? ` (${quote.coupon.code})` : ""}</span>
+              <strong>-{formatPaise(quote.discount_paise)}</strong>
+            </div>
+          )}
+
+          <div className="jp-checkout-price-row">
+            <span>Shipping</span>
+            <strong>
+              {!selectedAddress
+                ? "Add address"
+                : undeliverable
+                  ? "Not available"
+                  : quote.shipping_paise > 0
+                    ? formatPaise(quote.shipping_paise)
+                    : "Free"}
+            </strong>
+          </div>
+
+          <div className="jp-checkout-summary-divider" />
+
+          <div className="jp-checkout-total">
+            <span>Total</span>
+            <strong>{formatPaise(quote.total_paise)}</strong>
+          </div>
+
+          <p className="jp-checkout-shipping-note">
+            {quote.zone ? (
+              <>
+                <Truck size={12} /> {deliveryEstimate(quote.zone)}
+                {quote.zone.free_above_paise && quote.shipping_paise > 0
+                  ? ` · Free delivery on orders above ${formatPaise(quote.zone.free_above_paise)}`
+                  : ""}
+              </>
+            ) : (
+              "Prices include all taxes."
+            )}
+          </p>
+
+          <form onSubmit={handlePlaceOrder}>
+            <button type="submit" className="jp-place-order-btn" disabled={!canPlaceOrder}>
+              {placing ? <LoaderCircle size={15} className="jp-location-spinner" /> : <LockKeyhole size={15} />}
+              {placing
+                ? "Placing Order..."
+                : paymentMethod === "online"
+                  ? `Pay ${formatPaise(quote.total_paise)}`
+                  : "Place Order"}
+            </button>
+          </form>
+
+          {blockedReason && !message.text && (
+            <div className="jp-checkout-message error" role="status">
+              {blockedReason}
+            </div>
+          )}
+
+          {message.text && (
+            <div className={`jp-checkout-message ${message.type}`} role="status">
+              {message.text}
+            </div>
+          )}
+
+          <div className="jp-checkout-security">
+            <ShieldCheck size={17} />
+            <span>Your information is securely protected.</span>
+          </div>
+
+          <div className="jp-checkout-trust">
+            <PackageCheck size={15} />
+            <span>Quality assured products</span>
+          </div>
+        </aside>
+      </div>
+    </div>
   );
 }
-
-

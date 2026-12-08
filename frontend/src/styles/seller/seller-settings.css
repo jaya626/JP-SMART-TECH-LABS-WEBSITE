@@ -877,3 +877,21 @@
     bottom: 13px;
   }
 }
+
+/* Live settings additions (appended) */
+.settings-toast.error {
+  background: #b42318;
+}
+
+.settings-field-hint {
+  display: block;
+  margin-top: 6px;
+  color: #96859f;
+  font-size: 11px;
+}
+
+.settings-field input:disabled {
+  background: #f6f2f8;
+  color: #77717d;
+  cursor: not-allowed;
+}

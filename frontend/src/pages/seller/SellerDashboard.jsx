@@ -1,18 +1,23 @@
-﻿
-import { useState } from "react";
+﻿import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 
 import {
   IndianRupee,
   ShoppingBag,
   Package,
-  Users,
   TrendingUp,
   TrendingDown,
   ArrowUpRight,
   Clock,
   CheckCircle,
   Truck,
-  AlertCircle
+  AlertCircle,
+  AlertTriangle,
+  XCircle,
+  Mail,
+  Star,
+  Palette,
+  Minus
 } from "lucide-react";
 
 import {
@@ -26,130 +31,181 @@ import {
 } from "recharts";
 
 import "../../styles/seller/seller-dashboard.css";
+import { getAnalytics, getSellerDashboard } from "../../services/sellerService";
+import { getApiErrorMessage } from "../../services/api";
+import { formatDate, formatRupees } from "../../utils/sellerFormat";
+import { SellerError, SellerLoading } from "../../components/seller/SellerState";
+
+const STATUS_DISPLAY = {
+  pending: { label: "Pending", className: "pending", icon: AlertCircle },
+  confirmed: { label: "Confirmed", className: "processing", icon: Clock },
+  processing: { label: "Processing", className: "processing", icon: Clock },
+  shipped: { label: "Shipped", className: "shipped", icon: Truck },
+  delivered: { label: "Delivered", className: "completed", icon: CheckCircle },
+  cancelled: { label: "Cancelled", className: "cancelled", icon: XCircle }
+};
+
+// "+12.5%" style change from last month, or null when there is nothing to compare.
+const percentChange = (current, previous) => {
+  if (!previous) return current ? { text: "New", positive: true } : null;
+  const change = ((current - previous) / previous) * 100;
+  return {
+    text: `${change >= 0 ? "+" : ""}${change.toFixed(1)}%`,
+    positive: change >= 0
+  };
+};
+
+const padCount = (value) => String(value || 0).padStart(2, "0");
 
 const SellerDashboard = () => {
+  const navigate = useNavigate();
+
+  const [dashboard, setDashboard] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
 
   // CHART FILTER
-
   const [chartPeriod, setChartPeriod] = useState("monthly");
+  const [periodSeries, setPeriodSeries] = useState({});
+  const [chartError, setChartError] = useState("");
 
-  // SAMPLE SALES DATA
+  const loadPage = useCallback(async () => {
+    setLoading(true);
+    setLoadError("");
+    try {
+      setDashboard(await getSellerDashboard());
+    } catch (error) {
+      setLoadError(getApiErrorMessage(error, "Unable to load your dashboard."));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
-  const salesData = {
-    weekly: [
-      { name: "Mon", revenue: 4200 },
-      { name: "Tue", revenue: 6500 },
-      { name: "Wed", revenue: 5100 },
-      { name: "Thu", revenue: 8500 },
-      { name: "Fri", revenue: 7200 },
-      { name: "Sat", revenue: 10500 },
-      { name: "Sun", revenue: 9200 }
-    ],
+  useEffect(() => {
+    loadPage();
+  }, [loadPage]);
 
-    monthly: [
-      { name: "Jan", revenue: 18000 },
-      { name: "Feb", revenue: 24000 },
-      { name: "Mar", revenue: 21000 },
-      { name: "Apr", revenue: 32000 },
-      { name: "May", revenue: 28000 },
-      { name: "Jun", revenue: 39000 },
-      { name: "Jul", revenue: 35000 },
-      { name: "Aug", revenue: 42000 },
-      { name: "Sep", revenue: 38000 },
-      { name: "Oct", revenue: 47000 },
-      { name: "Nov", revenue: 52000 },
-      { name: "Dec", revenue: 49000 }
-    ],
+  // Weekly and yearly revenue come from the analytics endpoint.
+  useEffect(() => {
+    if (chartPeriod === "monthly" || periodSeries[chartPeriod]) return;
 
-    yearly: [
-      { name: "2022", revenue: 180000 },
-      { name: "2023", revenue: 290000 },
-      { name: "2024", revenue: 410000 },
-      { name: "2025", revenue: 520000 },
-      { name: "2026", revenue: 680000 }
-    ]
-  };
+    let cancelled = false;
+    setChartError("");
+
+    getAnalytics(chartPeriod)
+      .then((data) => {
+        if (!cancelled) {
+          setPeriodSeries((current) => ({ ...current, [chartPeriod]: data.series || [] }));
+        }
+      })
+      .catch((error) => {
+        if (!cancelled) setChartError(getApiErrorMessage(error, "Unable to load this chart."));
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [chartPeriod, periodSeries]);
+
+  if (loading) {
+    return (
+      <div className="seller-dashboard">
+        <SellerLoading label="Loading your dashboard..." />
+      </div>
+    );
+  }
+
+  if (loadError || !dashboard) {
+    return (
+      <div className="seller-dashboard">
+        <SellerError message={loadError || "Unable to load your dashboard."} onRetry={loadPage} />
+      </div>
+    );
+  }
+
+  const byMonth = dashboard.revenue.by_month || [];
+  const thisMonth = byMonth[byMonth.length - 1] || { revenue_paise: 0, orders: 0 };
+  const lastMonth = byMonth[byMonth.length - 2] || { revenue_paise: 0, orders: 0 };
+
+  const chartSource =
+    chartPeriod === "monthly"
+      ? byMonth.map((row) => ({ label: row.label, revenue_paise: row.revenue_paise }))
+      : periodSeries[chartPeriod] || [];
+
+  const chartData = chartSource.map((row) => ({
+    name: row.label,
+    revenue: Number(row.revenue_paise || 0) / 100
+  }));
+
+  const chartTotal = chartSource.reduce((sum, row) => sum + Number(row.revenue_paise || 0), 0);
+
+  const byStatus = dashboard.orders.by_status || {};
 
   // STATISTICS
 
   const stats = [
     {
-      title: "Total Revenue",
-      value: "₹1,24,500",
-      change: "+12.5%",
-      positive: true,
+      title: "Revenue This Month",
+      value: formatRupees(thisMonth.revenue_paise),
+      change: percentChange(thisMonth.revenue_paise, lastMonth.revenue_paise),
       icon: IndianRupee,
       color: "purple"
     },
     {
-      title: "Total Orders",
-      value: "156",
-      change: "+8.2%",
-      positive: true,
+      title: "Orders This Month",
+      value: String(thisMonth.orders),
+      change: percentChange(thisMonth.orders, lastMonth.orders),
       icon: ShoppingBag,
       color: "orange"
     },
     {
       title: "Active Products",
-      value: "48",
-      change: "+4.5%",
-      positive: true,
+      value: String(dashboard.products.active),
+      note: `${dashboard.products.draft} draft`,
       icon: Package,
       color: "pink"
     },
     {
-      title: "Customers",
-      value: "92",
-      change: "-2.1%",
-      positive: false,
-      icon: Users,
+      title: "Low Stock Items",
+      value: String(dashboard.low_stock_count),
+      note: dashboard.low_stock_count ? "Restock soon" : "All stocked",
+      icon: AlertTriangle,
       color: "purple"
     }
   ];
 
-  // RECENT ORDERS
-
-  const orders = [
+  const attention = [
     {
-      id: "#JP1001",
-      customer: "Arun Kumar",
-      product: "Custom 3D Printed Model",
-      date: "29 Nov 2026",
-      amount: "₹2,500",
-      status: "Processing"
+      label: "New Enquiries",
+      count: dashboard.attention.new_messages,
+      icon: Mail,
+      to: "/seller/inbox",
+      className: "pending"
     },
     {
-      id: "#JP1002",
-      customer: "Priya S",
-      product: "PLA Filament - White",
-      date: "29 Nov 2026",
-      amount: "₹850",
-      status: "Completed"
+      label: "Reviews to Moderate",
+      count: dashboard.attention.pending_reviews,
+      icon: Star,
+      to: "/seller/reviews",
+      className: "processing"
     },
     {
-      id: "#JP1003",
-      customer: "Rahul M",
-      product: "PETG Filament - Black",
-      date: "28 Nov 2026",
-      amount: "₹1,200",
-      status: "Pending"
+      label: "Open Custom Requests",
+      count: dashboard.attention.open_custom_requests,
+      icon: Palette,
+      to: "/seller/custom-studio",
+      className: "shipped"
     },
     {
-      id: "#JP1004",
-      customer: "Karthik R",
-      product: "Custom Studio Printing",
-      date: "28 Nov 2026",
-      amount: "₹3,400",
-      status: "Shipped"
+      label: "Orders to Fulfil",
+      count: dashboard.orders.awaiting_action,
+      icon: ShoppingBag,
+      to: "/seller/orders",
+      className: "completed"
     }
   ];
 
-  const statusIcon = {
-    Processing: Clock,
-    Completed: CheckCircle,
-    Pending: AlertCircle,
-    Shipped: Truck
-  };
+  const monthLabel = new Date().toLocaleDateString("en-IN", { month: "long", year: "numeric" });
 
   return (
     <div className="seller-dashboard">
@@ -175,9 +231,7 @@ const SellerDashboard = () => {
 
           <button
             className="seller-welcome-btn"
-            onClick={() =>
-              window.location.assign("/seller/products")
-            }
+            onClick={() => navigate("/seller/products")}
           >
             Manage Products
             <ArrowUpRight size={17} />
@@ -209,11 +263,11 @@ const SellerDashboard = () => {
 
           <div>
             <h2>Business Overview</h2>
-            <p>Here's what's happening with your store.</p>
+            <p>Here&apos;s what&apos;s happening with your store.</p>
           </div>
 
           <span className="seller-date-label">
-            November 2026
+            {monthLabel}
           </span>
 
         </div>
@@ -241,19 +295,28 @@ const SellerDashboard = () => {
 
                 <div className="seller-stat-bottom">
 
-                  <span className={stat.positive ? "positive" : "negative"}>
-
-                    {stat.positive ? (
-                      <TrendingUp size={14} />
-                    ) : (
-                      <TrendingDown size={14} />
-                    )}
-
-                    {stat.change}
-
-                  </span>
-
-                  <small>vs last month</small>
+                  {stat.change ? (
+                    <>
+                      <span className={stat.change.positive ? "positive" : "negative"}>
+                        {stat.change.positive ? (
+                          <TrendingUp size={14} />
+                        ) : (
+                          <TrendingDown size={14} />
+                        )}
+                        {stat.change.text}
+                      </span>
+                      <small>vs last month</small>
+                    </>
+                  ) : stat.note ? (
+                    <small>{stat.note}</small>
+                  ) : (
+                    <>
+                      <span className="positive">
+                        <Minus size={14} />
+                      </span>
+                      <small>No sales last month</small>
+                    </>
+                  )}
 
                 </div>
 
@@ -281,7 +344,7 @@ const SellerDashboard = () => {
 
             <div>
               <h3>Sales Overview</h3>
-              <p>Track your store revenue performance</p>
+              <p>Revenue from paid orders (excluding tax)</p>
             </div>
 
             <select
@@ -300,11 +363,14 @@ const SellerDashboard = () => {
 
           <div className="seller-revenue-highlight">
 
-            <h2>₹1,24,500</h2>
+            <h2>{formatRupees(chartTotal)}</h2>
 
             <span>
-              <TrendingUp size={14} />
-              12.5%
+              {chartPeriod === "weekly"
+                ? "Last 12 weeks"
+                : chartPeriod === "yearly"
+                ? "Last 5 years"
+                : "Last 12 months"}
             </span>
 
           </div>
@@ -314,119 +380,126 @@ const SellerDashboard = () => {
 
           <div className="seller-area-chart">
 
-            <ResponsiveContainer width="100%" height="100%">
+            {chartError ? (
+              <SellerError message={chartError} />
+            ) : chartPeriod !== "monthly" && !periodSeries[chartPeriod] ? (
+              <SellerLoading label="Loading chart..." />
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
 
-              <AreaChart
-                data={salesData[chartPeriod]}
-                margin={{
-                  top: 12,
-                  right: 10,
-                  left: 0,
-                  bottom: 0
-                }}
-              >
-
-                <defs>
-
-                  <linearGradient
-                    id="sellerPurpleGradient"
-                    x1="0"
-                    y1="0"
-                    x2="0"
-                    y2="1"
-                  >
-
-                    <stop
-                      offset="0%"
-                      stopColor="#542177"
-                      stopOpacity={0.35}
-                    />
-
-                    <stop
-                      offset="95%"
-                      stopColor="#542177"
-                      stopOpacity={0.02}
-                    />
-
-                  </linearGradient>
-
-                </defs>
-
-
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  vertical={false}
-                  stroke="#EDE4F0"
-                />
-
-
-                <XAxis
-                  dataKey="name"
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{
-                    fill: "#96859F",
-                    fontSize: 10
+                <AreaChart
+                  data={chartData}
+                  margin={{
+                    top: 12,
+                    right: 10,
+                    left: 0,
+                    bottom: 0
                   }}
-                  dy={10}
-                  minTickGap={12}
-                />
+                >
+
+                  <defs>
+
+                    <linearGradient
+                      id="sellerPurpleGradient"
+                      x1="0"
+                      y1="0"
+                      x2="0"
+                      y2="1"
+                    >
+
+                      <stop
+                        offset="0%"
+                        stopColor="#542177"
+                        stopOpacity={0.35}
+                      />
+
+                      <stop
+                        offset="95%"
+                        stopColor="#542177"
+                        stopOpacity={0.02}
+                      />
+
+                    </linearGradient>
+
+                  </defs>
 
 
-                <YAxis
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{
-                    fill: "#96859F",
-                    fontSize: 10
-                  }}
-                  tickFormatter={(value) =>
-                    `₹${value >= 1000 ? `${value / 1000}k` : value}`
-                  }
-                  width={48}
-                />
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    vertical={false}
+                    stroke="#EDE4F0"
+                  />
 
 
-                <Tooltip
-                  formatter={(value) => [
-                    `₹${Number(value).toLocaleString("en-IN")}`,
-                    "Revenue"
-                  ]}
-                  contentStyle={{
-                    borderRadius: "12px",
-                    border: "1px solid #EDE4F0",
-                    boxShadow: "0 5px 20px rgba(84,33,119,0.12)",
-                    fontSize: "12px"
-                  }}
-                />
+                  <XAxis
+                    dataKey="name"
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{
+                      fill: "#96859F",
+                      fontSize: 10
+                    }}
+                    dy={10}
+                    minTickGap={12}
+                  />
 
 
-                <Area
-                  type="monotone"
-                  dataKey="revenue"
-                  stroke="#542177"
-                  strokeWidth={3}
-                  fill="url(#sellerPurpleGradient)"
-                  activeDot={{
-                    r: 6,
-                    fill: "#FFA239",
-                    stroke: "#FFFFFF",
-                    strokeWidth: 3
-                  }}
-                  dot={false}
-                  animationDuration={900}
-                />
+                  <YAxis
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{
+                      fill: "#96859F",
+                      fontSize: 10
+                    }}
+                    tickFormatter={(value) =>
+                      `₹${value >= 1000 ? `${value / 1000}k` : value}`
+                    }
+                    width={48}
+                  />
 
-              </AreaChart>
 
-            </ResponsiveContainer>
+                  <Tooltip
+                    formatter={(value) => [
+                      `₹${Number(value).toLocaleString("en-IN")}`,
+                      "Revenue"
+                    ]}
+                    contentStyle={{
+                      borderRadius: "12px",
+                      border: "1px solid #EDE4F0",
+                      boxShadow: "0 5px 20px rgba(84,33,119,0.12)",
+                      fontSize: "12px"
+                    }}
+                  />
+
+
+                  <Area
+                    type="monotone"
+                    dataKey="revenue"
+                    stroke="#542177"
+                    strokeWidth={3}
+                    fill="url(#sellerPurpleGradient)"
+                    activeDot={{
+                      r: 6,
+                      fill: "#FFA239",
+                      stroke: "#FFFFFF",
+                      strokeWidth: 3
+                    }}
+                    dot={false}
+                    animationDuration={900}
+                  />
+
+                </AreaChart>
+
+              </ResponsiveContainer>
+            )}
 
           </div>
 
 
           <small className="seller-chart-note">
-            Illustrative sample revenue data. Actual figures will
-            be connected to the backend.
+            {chartTotal === 0
+              ? "No paid orders in this period yet."
+              : "Paid orders, minus discounts and refunds, plus shipping charged."}
           </small>
 
         </div>
@@ -440,7 +513,7 @@ const SellerDashboard = () => {
 
             <div>
               <h3>Order Summary</h3>
-              <p>Current order status</p>
+              <p>Orders from the last 12 months</p>
             </div>
 
           </div>
@@ -456,7 +529,7 @@ const SellerDashboard = () => {
               </div>
 
               <div>
-                <strong>12</strong>
+                <strong>{padCount(byStatus.pending)}</strong>
                 <span>Pending Orders</span>
               </div>
 
@@ -470,8 +543,8 @@ const SellerDashboard = () => {
               </div>
 
               <div>
-                <strong>08</strong>
-                <span>Processing Orders</span>
+                <strong>{padCount((byStatus.confirmed || 0) + (byStatus.processing || 0))}</strong>
+                <span>Confirmed / Processing</span>
               </div>
 
             </div>
@@ -484,7 +557,7 @@ const SellerDashboard = () => {
               </div>
 
               <div>
-                <strong>06</strong>
+                <strong>{padCount(byStatus.shipped)}</strong>
                 <span>Shipped Orders</span>
               </div>
 
@@ -498,13 +571,90 @@ const SellerDashboard = () => {
               </div>
 
               <div>
-                <strong>130</strong>
-                <span>Completed Orders</span>
+                <strong>{padCount(byStatus.delivered)}</strong>
+                <span>Delivered Orders</span>
               </div>
 
             </div>
 
           </div>
+
+        </div>
+
+      </section>
+
+
+      {/* NEEDS ATTENTION */}
+
+      <section className="seller-dashboard-grid">
+
+        <div className="seller-dashboard-card seller-quick-card">
+
+          <div className="seller-card-heading">
+            <div>
+              <h3>Needs Attention</h3>
+              <p>Items waiting for you</p>
+            </div>
+          </div>
+
+          <div className="seller-order-summary">
+            {attention.map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  type="button"
+                  className="seller-summary-item seller-summary-link"
+                  key={item.label}
+                  onClick={() => navigate(item.to)}
+                >
+                  <div className={`summary-icon ${item.className}`}>
+                    <Icon size={18} />
+                  </div>
+                  <div>
+                    <strong>{padCount(item.count)}</strong>
+                    <span>{item.label}</span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+        </div>
+
+        <div className="seller-dashboard-card seller-quick-card">
+
+          <div className="seller-card-heading">
+            <div>
+              <h3>Low Stock</h3>
+              <p>Active products at or below their alert level</p>
+            </div>
+
+            <button
+              className="seller-view-all"
+              onClick={() => navigate("/seller/inventory")}
+            >
+              Inventory
+              <ArrowUpRight size={15} />
+            </button>
+          </div>
+
+          {dashboard.low_stock.length ? (
+            <ul className="seller-low-stock-list">
+              {dashboard.low_stock.map((item) => (
+                <li key={item.id}>
+                  <div>
+                    <strong>{item.name}</strong>
+                    <span>{item.sku}</span>
+                  </div>
+                  <b className={item.available <= 0 ? "empty" : "low"}>
+                    {item.has_record ? `${Math.max(item.available, 0)} left` : "No stock added"}
+                  </b>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="seller-chart-note">All active products are above their alert level.</p>
+          )}
 
         </div>
 
@@ -524,9 +674,7 @@ const SellerDashboard = () => {
 
           <button
             className="seller-view-all"
-            onClick={() =>
-              window.location.assign("/seller/orders")
-            }
+            onClick={() => navigate("/seller/orders")}
           >
             View All
             <ArrowUpRight size={15} />
@@ -542,9 +690,9 @@ const SellerDashboard = () => {
             <thead>
 
               <tr>
-                <th>Order ID</th>
+                <th>Order No.</th>
                 <th>Customer</th>
-                <th>Product</th>
+                <th>Items</th>
                 <th>Date</th>
                 <th>Amount</th>
                 <th>Status</th>
@@ -555,37 +703,36 @@ const SellerDashboard = () => {
 
             <tbody>
 
-              {orders.map((order) => {
+              {dashboard.recent_orders.map((order) => {
 
-                const StatusIcon = statusIcon[order.status];
+                const display = STATUS_DISPLAY[order.status] || STATUS_DISPLAY.pending;
+                const StatusIcon = display.icon;
 
                 return (
 
                   <tr key={order.id}>
 
                     <td className="seller-order-id">
-                      {order.id}
+                      #{order.order_number}
                     </td>
 
                     <td>{order.customer}</td>
 
-                    <td>{order.product}</td>
+                    <td>{order.items} item(s)</td>
 
-                    <td>{order.date}</td>
+                    <td>{formatDate(order.placed_at)}</td>
 
                     <td className="seller-order-amount">
-                      {order.amount}
+                      {formatRupees(order.total_paise, { decimals: true })}
                     </td>
 
                     <td>
 
-                      <span
-                        className={`seller-status ${order.status.toLowerCase()}`}
-                      >
+                      <span className={`seller-status ${display.className}`}>
 
                         <StatusIcon size={13} />
 
-                        {order.status}
+                        {display.label}
 
                       </span>
 
@@ -596,6 +743,14 @@ const SellerDashboard = () => {
                 );
 
               })}
+
+              {dashboard.recent_orders.length === 0 && (
+                <tr>
+                  <td colSpan="6" className="seller-chart-note">
+                    No orders yet. They will appear here as customers buy from your shop.
+                  </td>
+                </tr>
+              )}
 
             </tbody>
 
@@ -610,4 +765,3 @@ const SellerDashboard = () => {
 };
 
 export default SellerDashboard;
-

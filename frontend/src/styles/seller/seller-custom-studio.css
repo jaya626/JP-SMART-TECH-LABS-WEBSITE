@@ -1094,3 +1094,57 @@
     font-size: 19px;
   }
 }
+
+/* =========================================
+   LIVE DATA ADDITIONS
+========================================= */
+
+.custom-status.cancelled {
+  color: #6b7280;
+  background: #f3f4f6;
+}
+
+.custom-status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 6px 0 14px;
+}
+
+.custom-secondary-button.danger {
+  border-color: #f3c4c4;
+  color: #b42318;
+}
+
+.custom-secondary-button:disabled,
+.custom-primary-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.custom-reject-form {
+  margin-bottom: 14px;
+  padding: 14px;
+  border: 1px solid #f3c4c4;
+  border-radius: 12px;
+  background: #fff8f8;
+}
+
+.custom-contact-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #128c4a;
+  text-decoration: none;
+}
+
+.custom-contact-link:hover {
+  text-decoration: underline;
+}
+
+.custom-detail-grid a {
+  color: inherit;
+}

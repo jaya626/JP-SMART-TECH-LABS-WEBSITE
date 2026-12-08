@@ -1260,3 +1260,9 @@
     height: 74px;
   }
 }
+
+/* Rejected status (appended) */
+.review-status-badge.rejected {
+  color: #b42318;
+  background: #fde8e6;
+}

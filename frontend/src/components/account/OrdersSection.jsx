@@ -449,7 +449,12 @@ const OrdersSection = ({ orders = [], isLoading, error, onRetry }) => {
               <strong>{paymentLabel(selectedOrder.payment_status)}</strong>
             </div>
 
-            {selectedOrder.payments?.[0]?.payment_method && (
+            {selectedOrder.payment_method === "cod" ? (
+              <div className="order-modal-info">
+                <span>Payment Method</span>
+                <strong>Cash on Delivery</strong>
+              </div>
+            ) : selectedOrder.payments?.[0]?.payment_method && (
               <div className="order-modal-info">
                 <span>Payment Method</span>
                 <strong>{paymentLabel(selectedOrder.payments[0].payment_method)}</strong>

@@ -70,8 +70,8 @@ function App() {
       <Route element={<ProtectedRoute allowedRoles={["customer"]} />}>
         <Route path="/cart" element={<CartPage />} />
         <Route path="/wishlist" element={<WishlistPage />} />
+        <Route path="/checkout" element={<CheckoutPage />} />
       </Route>
-      <Route path="/checkout" element={<CheckoutPage />} />
 
       {/* CUSTOMER ACCOUNT - CUSTOMER ROLE ONLY */}
 

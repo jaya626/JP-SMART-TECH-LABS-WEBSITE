@@ -1346,3 +1346,136 @@
     flex-direction: column;
   }
 }
+
+/* =========================================
+   LIVE ORDER ACTIONS (appended)
+========================================= */
+
+.seller-orders-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.orders-refresh-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 16px;
+  border: 1px solid #e4d5ea;
+  border-radius: 11px;
+  background: #ffffff;
+  color: #542177;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.orders-status.delivered {
+  color: #21815d;
+  background: #e3f6ed;
+}
+
+.orders-payment.failed,
+.orders-payment.refunded,
+.orders-payment.partly-refunded {
+  color: #c34f4f;
+  background: #ffeded;
+}
+
+.shadowfax-tracking-badge.delivered {
+  color: #21815d;
+  background: #e3f6ed;
+}
+
+.orders-status-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.orders-inline-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.orders-action-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.orders-action-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #542177;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.orders-action-fields label.full {
+  grid-column: 1 / -1;
+}
+
+.orders-action-fields input,
+.orders-action-fields select,
+.orders-action-fields textarea {
+  padding: 10px 12px;
+  border: 1px solid #e4d5ea;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #30283a;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.orders-action-error {
+  margin: 0;
+  color: #b42318;
+  font-size: 13px;
+}
+
+.orders-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 16px;
+  border: 1px solid #542177;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #542177;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.orders-action-btn.primary {
+  align-self: flex-end;
+  background: #542177;
+  color: #ffffff;
+}
+
+.orders-action-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.orders-modal-footer {
+  gap: 10px;
+}
+
+@media (max-width: 640px) {
+  .orders-action-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .seller-orders-header {
+    flex-direction: column;
+  }
+}

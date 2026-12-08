@@ -1,4 +1,4 @@
-﻿import { useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Plus,
   Search,
@@ -9,7 +9,6 @@ import {
   Clock3,
   XCircle,
   Pencil,
-  Trash2,
   Eye,
   X,
   Copy,
@@ -19,71 +18,18 @@ import {
   AlertCircle,
   ToggleLeft,
   ToggleRight,
+  Loader2,
 } from "lucide-react";
 
 import "../../styles/seller/seller-coupons.css";
-
-const initialCoupons = [
-  {
-    id: "JPCPN001",
-    code: "WELCOME10",
-    discountType: "Percentage",
-    discountValue: 10,
-    minOrder: 500,
-    maxDiscount: 200,
-    usageLimit: 100,
-    usedCount: 24,
-    perCustomer: 1,
-    startDate: "2026-11-01",
-    expiryDate: "2026-12-31",
-    status: "Active",
-  },
-  {
-    id: "JPCPN002",
-    code: "PRINT200",
-    discountType: "Fixed",
-    discountValue: 200,
-    minOrder: 1500,
-    maxDiscount: 200,
-    usageLimit: 50,
-    usedCount: 18,
-    perCustomer: 1,
-    startDate: "2026-11-01",
-    expiryDate: "2026-12-15",
-    status: "Active",
-  },
-  {
-    id: "JPCPN003",
-    code: "FESTIVE20",
-    discountType: "Percentage",
-    discountValue: 20,
-    minOrder: 1000,
-    maxDiscount: 500,
-    usageLimit: 200,
-    usedCount: 0,
-    perCustomer: 2,
-    startDate: "2026-12-10",
-    expiryDate: "2026-12-31",
-    status: "Scheduled",
-  },
-  {
-    id: "JPCPN004",
-    code: "OLDPRINT50",
-    discountType: "Fixed",
-    discountValue: 50,
-    minOrder: 300,
-    maxDiscount: 50,
-    usageLimit: 100,
-    usedCount: 100,
-    perCustomer: 1,
-    startDate: "2026-09-01",
-    expiryDate: "2026-10-31",
-    status: "Expired",
-  },
-];
+import { getCoupons, createCoupon, updateCoupon } from "../../services/sellerService";
+import { getApiErrorMessage } from "../../services/api";
+import { fromPaise, toDateInput, toPaise } from "../../utils/sellerFormat";
+import { SellerError, SellerLoading, SellerNotice } from "../../components/seller/SellerState";
 
 const emptyForm = {
   code: "",
+  description: "",
   discountType: "Percentage",
   discountValue: "",
   minOrder: "",
@@ -95,8 +41,16 @@ const emptyForm = {
   status: "Active",
 };
 
+const STATE_LABELS = {
+  active: "Active",
+  scheduled: "Scheduled",
+  expired: "Expired",
+  inactive: "Inactive",
+  exhausted: "Limit Reached",
+};
+
 const formatDate = (date) => {
-  if (!date) return "â€”";
+  if (!date) return "No expiry";
 
   return new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", {
     day: "2-digit",
@@ -105,34 +59,37 @@ const formatDate = (date) => {
   });
 };
 
-const getCouponStatus = (coupon) => {
-  if (coupon.status === "Inactive") return "Inactive";
+// API coupon -> the shape this page shows (rupees and whole percentages)
+const toViewCoupon = (coupon) => {
+  const percentage = coupon.discount_type === "percentage";
 
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-
-  const start = coupon.startDate
-    ? new Date(`${coupon.startDate}T00:00:00`)
-    : null;
-
-  const expiry = coupon.expiryDate
-    ? new Date(`${coupon.expiryDate}T23:59:59`)
-    : null;
-
-  if (expiry && expiry < today) return "Expired";
-  if (start && start > today) return "Scheduled";
-  if (
-    coupon.usageLimit > 0 &&
-    coupon.usedCount >= coupon.usageLimit
-  ) {
-    return "Limit Reached";
-  }
-
-  return "Active";
+  return {
+    id: coupon.id,
+    code: coupon.code,
+    description: coupon.description || "",
+    discountType: percentage ? "Percentage" : "Fixed",
+    discountValue: percentage ? coupon.discount_value / 100 : fromPaise(coupon.discount_value),
+    minOrder: fromPaise(coupon.min_order_paise) || 0,
+    maxDiscount: coupon.max_discount_paise ? fromPaise(coupon.max_discount_paise) : 0,
+    usageLimit: coupon.max_uses || 0,
+    usedCount: coupon.usage_count || 0,
+    perCustomer: coupon.max_uses_per_user || 1,
+    startDate: toDateInput(coupon.starts_at),
+    expiryDate: toDateInput(coupon.expires_at),
+    status: coupon.is_active ? "Active" : "Inactive",
+    currentStatus: STATE_LABELS[coupon.state] || "Active",
+  };
 };
 
+// Dates are whole days in the seller's time zone.
+const startOfDay = (date) => new Date(`${date}T00:00:00`).toISOString();
+const endOfDay = (date) => new Date(`${date}T23:59:59`).toISOString();
+
 export default function SellerCoupons() {
-  const [coupons, setCoupons] = useState(initialCoupons);
+  const [coupons, setCoupons] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [notice, setNotice] = useState(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [showModal, setShowModal] = useState(false);
@@ -141,38 +98,52 @@ export default function SellerCoupons() {
   const [selectedCoupon, setSelectedCoupon] = useState(null);
   const [form, setForm] = useState(emptyForm);
   const [error, setError] = useState("");
-  const codeInputRef = useRef(null);
+  const [saving, setSaving] = useState(false);
+  const [busyId, setBusyId] = useState(null);
 
-  const couponsWithStatus = useMemo(
-    () =>
-      coupons.map((coupon) => ({
-        ...coupon,
-        currentStatus: getCouponStatus(coupon),
-      })),
-    [coupons]
-  );
+  const closeNotice = useCallback(() => setNotice(null), []);
+
+  const loadCoupons = useCallback(async () => {
+    const list = await getCoupons();
+    setCoupons((list || []).map(toViewCoupon));
+  }, []);
+
+  const loadPage = useCallback(async () => {
+    setLoading(true);
+    setLoadError("");
+    try {
+      await loadCoupons();
+    } catch (loadFailure) {
+      setLoadError(getApiErrorMessage(loadFailure, "Unable to load coupons."));
+    } finally {
+      setLoading(false);
+    }
+  }, [loadCoupons]);
+
+  useEffect(() => {
+    loadPage();
+  }, [loadPage]);
+
+  const couponsWithStatus = coupons;
 
   const stats = useMemo(
     () => ({
       total: coupons.length,
-      active: couponsWithStatus.filter(
-        (coupon) => coupon.currentStatus === "Active"
-      ).length,
-      expired: couponsWithStatus.filter(
-        (coupon) => coupon.currentStatus === "Expired"
-      ).length,
-      scheduled: couponsWithStatus.filter(
-        (coupon) => coupon.currentStatus === "Scheduled"
-      ).length,
+      active: coupons.filter((coupon) => coupon.currentStatus === "Active").length,
+      expired: coupons.filter((coupon) => coupon.currentStatus === "Expired").length,
+      scheduled: coupons.filter((coupon) => coupon.currentStatus === "Scheduled").length,
     }),
-    [coupons, couponsWithStatus]
+    [coupons]
   );
 
   const filteredCoupons = useMemo(() => {
+    const term = search.trim().toLowerCase();
+
     return couponsWithStatus.filter((coupon) => {
       const matchesSearch =
-        coupon.code.toLowerCase().includes(search.toLowerCase()) ||
-        coupon.id.toLowerCase().includes(search.toLowerCase());
+        !term ||
+        coupon.code.toLowerCase().includes(term) ||
+        coupon.description.toLowerCase().includes(term);
 
       const matchesStatus =
         statusFilter === "All" ||
@@ -184,7 +155,7 @@ export default function SellerCoupons() {
 
   const openAddModal = () => {
     setEditingCoupon(null);
-    setForm(emptyForm);
+    setForm({ ...emptyForm, startDate: toDateInput(new Date()) });
     setError("");
     setShowModal(true);
   };
@@ -194,11 +165,12 @@ export default function SellerCoupons() {
 
     setForm({
       code: coupon.code,
+      description: coupon.description,
       discountType: coupon.discountType,
       discountValue: String(coupon.discountValue),
-      minOrder: String(coupon.minOrder),
-      maxDiscount: String(coupon.maxDiscount),
-      usageLimit: String(coupon.usageLimit),
+      minOrder: coupon.minOrder ? String(coupon.minOrder) : "",
+      maxDiscount: coupon.maxDiscount ? String(coupon.maxDiscount) : "",
+      usageLimit: coupon.usageLimit ? String(coupon.usageLimit) : "",
       perCustomer: String(coupon.perCustomer),
       startDate: coupon.startDate,
       expiryDate: coupon.expiryDate,
@@ -210,6 +182,7 @@ export default function SellerCoupons() {
   };
 
   const closeModal = () => {
+    if (saving) return;
     setShowModal(false);
     setEditingCoupon(null);
     setForm(emptyForm);
@@ -223,7 +196,7 @@ export default function SellerCoupons() {
     }));
   };
 
-  const handleSave = (event) => {
+  const handleSave = async (event) => {
     event.preventDefault();
 
     const code = form.code.trim().toUpperCase();
@@ -232,16 +205,10 @@ export default function SellerCoupons() {
     const maxDiscount = Number(form.maxDiscount || 0);
     const usageLimit = Number(form.usageLimit || 0);
     const perCustomer = Number(form.perCustomer || 1);
+    const percentage = form.discountType === "Percentage";
 
-    if (!code) {
-      setError("Please enter a coupon code.");
-      return;
-    }
-
-    if (!/^[A-Z0-9_-]+$/.test(code)) {
-      setError(
-        "Use only letters, numbers, hyphens and underscores in the coupon code."
-      );
+    if (!/^[A-Z0-9_-]{3,30}$/.test(code)) {
+      setError("Coupon code must be 3 to 30 letters, numbers, hyphens or underscores.");
       return;
     }
 
@@ -256,130 +223,101 @@ export default function SellerCoupons() {
       return;
     }
 
-    if (!discountValue || discountValue <= 0) {
+    if (!Number.isFinite(discountValue) || discountValue <= 0) {
       setError("Enter a valid discount value.");
       return;
     }
 
-    if (
-      form.discountType === "Percentage" &&
-      discountValue > 100
-    ) {
+    if (percentage && discountValue > 100) {
       setError("Percentage discount cannot exceed 100%.");
       return;
     }
 
     if (
-      form.discountType === "Fixed" &&
-      maxDiscount > 0 &&
-      maxDiscount < discountValue
+      ![minOrder, maxDiscount, usageLimit].every((value) => Number.isFinite(value) && value >= 0) ||
+      !Number.isInteger(usageLimit) ||
+      !Number.isInteger(perCustomer) ||
+      perCustomer < 1 ||
+      perCustomer > 100
     ) {
-      setError("Maximum discount cannot be less than the fixed discount.");
+      setError("Please enter valid limits (uses per customer: 1 to 100).");
       return;
     }
 
-    if (
-      minOrder < 0 ||
-      maxDiscount < 0 ||
-      usageLimit < 0 ||
-      perCustomer < 1
-    ) {
-      setError("Please enter valid non-negative limits.");
+    if (editingCoupon && usageLimit > 0 && usageLimit < editingCoupon.usedCount) {
+      setError(`This coupon has already been used ${editingCoupon.usedCount} times.`);
       return;
     }
 
-    if (!form.startDate || !form.expiryDate) {
-      setError("Please select both start and expiry dates.");
+    if (!form.startDate) {
+      setError("Please select a start date.");
       return;
     }
 
-    if (form.expiryDate < form.startDate) {
+    if (form.expiryDate && form.expiryDate < form.startDate) {
       setError("Expiry date cannot be earlier than the start date.");
       return;
     }
 
-    const couponData = {
+    const body = {
       code,
-      discountType: form.discountType,
-      discountValue,
-      minOrder,
-      maxDiscount,
-      usageLimit,
-      perCustomer,
-      startDate: form.startDate,
-      expiryDate: form.expiryDate,
-      status: form.status,
+      description: form.description.trim(),
+      discountType: percentage ? "percentage" : "fixed",
+      discountValue: percentage ? Math.round(discountValue * 100) : toPaise(discountValue),
+      maxDiscountPaise: percentage && maxDiscount > 0 ? toPaise(maxDiscount) : null,
+      minOrderPaise: toPaise(minOrder),
+      maxUses: usageLimit > 0 ? usageLimit : null,
+      maxUsesPerUser: perCustomer,
+      startsAt: startOfDay(form.startDate),
+      expiresAt: form.expiryDate ? endOfDay(form.expiryDate) : null,
+      isActive: form.status === "Active",
     };
 
-    if (editingCoupon) {
-      setCoupons((previous) =>
-        previous.map((coupon) =>
-          coupon.id === editingCoupon.id
-            ? { ...coupon, ...couponData }
-            : coupon
-        )
-      );
-    } else {
-      const nextNumber =
-        Math.max(
-          0,
-          ...coupons.map(
-            (coupon) =>
-              Number(coupon.id.replace("JPCPN", "")) || 0
-          )
-        ) + 1;
+    setSaving(true);
+    setError("");
 
-      setCoupons((previous) => [
-        ...previous,
-        {
-          id: `JPCPN${String(nextNumber).padStart(3, "0")}`,
-          ...couponData,
-          usedCount: 0,
-        },
-      ]);
+    try {
+      if (editingCoupon) {
+        await updateCoupon(editingCoupon.id, body);
+      } else {
+        await createCoupon(body);
+      }
+      setNotice({ type: "success", text: editingCoupon ? "Coupon updated." : `Coupon ${code} created.` });
+      setSaving(false);
+      setShowModal(false);
+      setEditingCoupon(null);
+      setForm(emptyForm);
+      await loadCoupons();
+    } catch (saveError) {
+      setError(getApiErrorMessage(saveError, "Unable to save the coupon."));
+    } finally {
+      setSaving(false);
     }
-
-    closeModal();
   };
 
-  const handleDelete = (coupon) => {
-    const confirmed = window.confirm(
-      `Delete coupon "${coupon.code}"?`
-    );
-
-    if (!confirmed) return;
-
-    setCoupons((previous) =>
-      previous.filter((item) => item.id !== coupon.id)
-    );
-  };
-
-  const toggleStatus = (coupon) => {
-    if (coupon.status === "Inactive") {
-      setCoupons((previous) =>
-        previous.map((item) =>
-          item.id === coupon.id
-            ? { ...item, status: "Active" }
-            : item
-        )
-      );
-    } else {
-      setCoupons((previous) =>
-        previous.map((item) =>
-          item.id === coupon.id
-            ? { ...item, status: "Inactive" }
-            : item
-        )
-      );
+  // Sellers switch coupons off rather than deleting them (orders keep a record).
+  const toggleStatus = async (coupon) => {
+    setBusyId(coupon.id);
+    try {
+      await updateCoupon(coupon.id, { isActive: coupon.status === "Inactive" });
+      setNotice({
+        type: "success",
+        text: coupon.status === "Inactive" ? `${coupon.code} activated.` : `${coupon.code} deactivated.`,
+      });
+      await loadCoupons();
+    } catch (toggleError) {
+      setNotice({ type: "error", text: getApiErrorMessage(toggleError, "Unable to change the coupon.") });
+    } finally {
+      setBusyId(null);
     }
   };
 
   const copyCode = async (code) => {
     try {
       await navigator.clipboard.writeText(code);
-      window.alert(`Coupon code ${code} copied!`);
+      setNotice({ type: "success", text: `Coupon code ${code} copied.` });
     } catch {
-      window.alert("Unable to copy coupon code.");
+      setNotice({ type: "error", text: "Unable to copy the coupon code." });
     }
   };
 
@@ -398,8 +336,25 @@ export default function SellerCoupons() {
       ? `${coupon.discountValue}% OFF`
       : `₹${Number(coupon.discountValue).toLocaleString("en-IN")} OFF`;
 
+  if (loading) {
+    return (
+      <div className="seller-coupons-page">
+        <SellerLoading label="Loading coupons..." />
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="seller-coupons-page">
+        <SellerError message={loadError} onRetry={loadPage} />
+      </div>
+    );
+  }
+
   return (
     <div className="seller-coupons-page">
+      <SellerNotice notice={notice} onClose={closeNotice} />
       {/* Page heading */}
       <div className="seller-coupons-heading">
         <div>
@@ -529,7 +484,7 @@ export default function SellerCoupons() {
 
               <tbody>
                 {filteredCoupons.map((coupon) => (
-                  <tr key={coupon.id}>
+                  <tr key={coupon.id} className={busyId === coupon.id ? "seller-busy" : ""}>
                     <td>
                       <div className="coupon-code-cell">
                         <div className="coupon-code-icon">
@@ -537,7 +492,7 @@ export default function SellerCoupons() {
                         </div>
                         <div>
                           <strong>{coupon.code}</strong>
-                          <span>{coupon.id}</span>
+                          <span>{coupon.description || `${coupon.perCustomer} use(s) per customer`}</span>
                         </div>
                         <button
                           className="coupon-copy-btn"
@@ -634,13 +589,6 @@ export default function SellerCoupons() {
                           )}
                         </button>
 
-                        <button
-                          className="delete"
-                          title="Delete coupon"
-                          onClick={() => handleDelete(coupon)}
-                        >
-                          <Trash2 size={16} />
-                        </button>
                       </div>
                     </td>
                   </tr>
@@ -682,8 +630,8 @@ export default function SellerCoupons() {
 
                 <label>Coupon Code *</label>
                 <input
-                  ref={codeInputRef}
                   type="text"
+                  maxLength={30}
                   placeholder="Example: WELCOME20"
                   value={form.code}
                   onChange={(event) =>
@@ -691,6 +639,17 @@ export default function SellerCoupons() {
                       "code",
                       event.target.value.toUpperCase()
                     )
+                  }
+                />
+
+                <label>Description</label>
+                <input
+                  type="text"
+                  maxLength={300}
+                  placeholder="Example: 20% off for first-time customers"
+                  value={form.description}
+                  onChange={(event) =>
+                    updateField("description", event.target.value)
                   }
                 />
 
@@ -761,7 +720,8 @@ export default function SellerCoupons() {
                     <input
                       type="number"
                       min="0"
-                      placeholder="e.g. 300"
+                      disabled={form.discountType === "Fixed"}
+                      placeholder={form.discountType === "Fixed" ? "Not needed for fixed" : "e.g. 300 (blank = no cap)"}
                       value={form.maxDiscount}
                       onChange={(event) =>
                         updateField("maxDiscount", event.target.value)
@@ -825,7 +785,7 @@ export default function SellerCoupons() {
                   </div>
 
                   <div>
-                    <label>Expiry Date *</label>
+                    <label>Expiry Date (blank = no expiry)</label>
                     <div className="coupon-input-with-icon">
                       <CalendarDays size={16} />
                       <input
@@ -867,6 +827,7 @@ export default function SellerCoupons() {
                   type="button"
                   className="coupon-cancel-btn"
                   onClick={closeModal}
+                  disabled={saving}
                 >
                   Cancel
                 </button>
@@ -874,8 +835,10 @@ export default function SellerCoupons() {
                 <button
                   type="submit"
                   className="coupon-save-btn"
+                  disabled={saving}
                 >
-                  {editingCoupon ? "Save Changes" : "Create Coupon"}
+                  {saving && <Loader2 size={15} className="seller-spin" />}
+                  {saving ? "Saving..." : editingCoupon ? "Save Changes" : "Create Coupon"}
                 </button>
               </div>
             </form>
@@ -915,15 +878,15 @@ export default function SellerCoupons() {
             </div>
 
             {[
-              ["Coupon ID", selectedCoupon.id],
+              ["Description", selectedCoupon.description || "—"],
               ["Minimum Order", `₹${selectedCoupon.minOrder}`],
-              ["Maximum Discount", `₹${selectedCoupon.maxDiscount}`],
+              ["Maximum Discount", selectedCoupon.maxDiscount ? `₹${selectedCoupon.maxDiscount}` : "No cap"],
               ["Total Usage Limit", selectedCoupon.usageLimit || "Unlimited"],
               ["Used Count", selectedCoupon.usedCount],
               ["Per Customer", selectedCoupon.perCustomer],
               ["Start Date", formatDate(selectedCoupon.startDate)],
               ["Expiry Date", formatDate(selectedCoupon.expiryDate)],
-              ["Status", getCouponStatus(selectedCoupon)],
+              ["Status", selectedCoupon.currentStatus],
             ].map(([label, value]) => (
               <div className="coupon-detail-row" key={label}>
                 <span>{label}</span>

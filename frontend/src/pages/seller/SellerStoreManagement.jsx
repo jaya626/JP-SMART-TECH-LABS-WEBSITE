@@ -1,5 +1,4 @@
-﻿
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   CreditCard,
   Layers,
@@ -14,35 +13,29 @@ import {
   AlertCircle,
   ToggleLeft,
   ToggleRight,
-  IndianRupee,
   Truck,
-  Package,
 } from "lucide-react";
 
 import "../../styles/seller/seller-store-management.css";
+import {
+  getStoreSettings,
+  saveStoreSetting,
+  getDeliveryZones,
+  createDeliveryZone,
+  updateDeliveryZone,
+  deleteDeliveryZone,
+} from "../../services/sellerService";
+import { getApiErrorMessage } from "../../services/api";
+import { SellerError, SellerLoading } from "../../components/seller/SellerState";
 
-const initialPayments = [
-  { id: 1, name: "UPI", description: "Google Pay, PhonePe, Paytm and other UPI apps", enabled: true },
-  { id: 2, name: "Credit Card", description: "Visa, Mastercard and other supported cards", enabled: true },
-  { id: 3, name: "Debit Card", description: "Domestic and supported international debit cards", enabled: true },
-  { id: 4, name: "Net Banking", description: "Online bank payments", enabled: true },
-  { id: 5, name: "Cash on Delivery", description: "Pay when your order is delivered", enabled: false },
+const ZONE_TYPES = [
+  { value: "pincode", label: "PIN Code" },
+  { value: "pincode_prefix", label: "PIN Prefix" },
+  { value: "city", label: "City" },
+  { value: "state", label: "State" },
 ];
 
-const initialFilaments = [
-  { id: 1, name: "PLA", color: "White", colorCode: "#FFFFFF", price: 800, minQty: 1, minPrice: 800, diameter: "1.75", enabled: true },
-  { id: 2, name: "PLA", color: "Black", colorCode: "#222222", price: 850, minQty: 1, minPrice: 850, diameter: "1.75", enabled: true },
-  { id: 3, name: "PETG", color: "Black", colorCode: "#222222", price: 1100, minQty: 1, minPrice: 1100, diameter: "1.75", enabled: true },
-  { id: 4, name: "TPU", color: "Blue", colorCode: "#2563EB", price: 1600, minQty: 1, minPrice: 1600, diameter: "1.75", enabled: true },
-  { id: 5, name: "PVA", color: "Natural", colorCode: "#E9DCC5", price: 2200, minQty: 1, minPrice: 2200, diameter: "1.75", enabled: false },
-];
-
-const initialLocations = [
-  { id: 1, type: "Pincode", value: "641001", area: "Coimbatore", charge: 50, days: 2, enabled: true },
-  { id: 2, type: "Pincode", value: "641002", area: "R.S. Puram", charge: 60, days: 2, enabled: true },
-  { id: 3, type: "City", value: "Coimbatore", area: "Tamil Nadu", charge: 80, days: 3, enabled: true },
-  { id: 4, type: "Pincode", value: "600001", area: "Chennai", charge: 100, days: 4, enabled: false },
-];
+const zoneTypeLabel = (value) => ZONE_TYPES.find((type) => type.value === value)?.label || value;
 
 const emptyFilament = {
   name: "PLA",
@@ -56,21 +49,64 @@ const emptyFilament = {
 };
 
 const emptyLocation = {
-  type: "Pincode",
+  type: "pincode",
   value: "",
   area: "",
   charge: 50,
+  freeAbove: "",
   days: 3,
+  cod: false,
   enabled: true,
 };
 
+// Settings filament (paise) <-> page filament (rupees)
+const toViewFilament = (item) => ({
+  id: item.id,
+  name: item.name,
+  color: item.color,
+  colorCode: item.colorCode || "#FFFFFF",
+  diameter: item.diameter || "1.75",
+  price: Number(item.pricePaise || 0) / 100,
+  minPrice: Number(item.minPricePaise || 0) / 100,
+  minQty: item.minQty ?? 1,
+  enabled: item.enabled !== false,
+});
+
+const toSavedFilament = (item) => ({
+  id: typeof item.id === "string" ? item.id : undefined,
+  name: item.name,
+  color: item.color,
+  colorCode: item.colorCode,
+  diameter: String(item.diameter),
+  pricePaise: Math.round(Number(item.price) * 100),
+  minPricePaise: Math.round(Number(item.minPrice || 0) * 100),
+  minQty: Number(item.minQty),
+  enabled: item.enabled,
+});
+
+const toViewLocation = (zone) => ({
+  id: zone.id,
+  type: zone.match_type,
+  value: zone.match_value,
+  area: zone.name,
+  charge: Number(zone.charge_paise || 0) / 100,
+  freeAbove: zone.free_above_paise ? Number(zone.free_above_paise) / 100 : "",
+  minDays: zone.min_days,
+  days: zone.max_days,
+  cod: Boolean(zone.cod_available),
+  enabled: zone.is_active,
+});
+
 export default function SellerStoreManagement() {
   const [activeTab, setActiveTab] = useState("payments");
-  const [payments, setPayments] = useState(initialPayments);
-  const [filaments, setFilaments] = useState(initialFilaments);
-  const [locations, setLocations] = useState(initialLocations);
+  const [payments, setPayments] = useState([]);
+  const [filaments, setFilaments] = useState([]);
+  const [locations, setLocations] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState(null);
 
   const [filamentModal, setFilamentModal] = useState(false);
   const [locationModal, setLocationModal] = useState(false);
@@ -79,10 +115,31 @@ export default function SellerStoreManagement() {
   const [filamentForm, setFilamentForm] = useState(emptyFilament);
   const [locationForm, setLocationForm] = useState(emptyLocation);
 
-  const showNotice = (message) => {
-    setNotice(message);
-    window.setTimeout(() => setNotice(""), 3000);
+  const loadPage = useCallback(async () => {
+    setLoading(true);
+    setLoadError("");
+    try {
+      const [settings, zones] = await Promise.all([getStoreSettings(), getDeliveryZones()]);
+      setPayments(settings.payment_methods?.methods || []);
+      setFilaments((settings.filaments?.items || []).map(toViewFilament));
+      setLocations((zones || []).map(toViewLocation));
+    } catch (error) {
+      setLoadError(getApiErrorMessage(error, "Unable to load store settings."));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadPage();
+  }, [loadPage]);
+
+  const showNotice = (message, type = "success") => {
+    setNotice({ text: message, type });
+    window.setTimeout(() => setNotice(null), type === "error" ? 6000 : 3000);
   };
+
+  const showError = (error, fallback) => showNotice(getApiErrorMessage(error, fallback), "error");
 
   const filteredFilaments = useMemo(() => {
     const term = search.toLowerCase();
@@ -94,27 +151,58 @@ export default function SellerStoreManagement() {
   const filteredLocations = useMemo(() => {
     const term = search.toLowerCase();
     return locations.filter((item) =>
-      `${item.type} ${item.value} ${item.area}`.toLowerCase().includes(term)
+      `${zoneTypeLabel(item.type)} ${item.value} ${item.area}`.toLowerCase().includes(term)
     );
   }, [locations, search]);
 
-  const togglePayment = (id) => {
-    setPayments((current) =>
-      current.map((item) =>
-        item.id === id ? { ...item, enabled: !item.enabled } : item
-      )
+  // ---------- payment methods
+
+  const togglePayment = async (id) => {
+    const next = payments.map((item) =>
+      item.id === id ? { ...item, enabled: !item.enabled } : item
     );
-    showNotice("Payment method setting updated.");
+
+    if (!next.some((item) => item.enabled)) {
+      showNotice("Keep at least one payment method switched on.", "error");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const saved = await saveStoreSetting("payment_methods", {
+        methods: next.map(({ id: methodId, enabled }) => ({ id: methodId, enabled })),
+      });
+      setPayments(saved.methods || next);
+      showNotice("Payment method setting updated.");
+    } catch (error) {
+      showError(error, "Unable to update the payment methods.");
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const toggleFilament = (id) => {
-    setFilaments((current) =>
-      current.map((item) =>
-        item.id === id ? { ...item, enabled: !item.enabled } : item
-      )
-    );
-    showNotice("Filament availability updated.");
+  // ---------- filaments (saved together as one list)
+
+  const saveFilaments = async (next, message) => {
+    setSaving(true);
+    try {
+      const saved = await saveStoreSetting("filaments", { items: next.map(toSavedFilament) });
+      setFilaments((saved.items || []).map(toViewFilament));
+      showNotice(message);
+      return true;
+    } catch (error) {
+      showError(error, "Unable to save the filament options.");
+      return false;
+    } finally {
+      setSaving(false);
+    }
   };
+
+  const toggleFilament = (id) =>
+    saveFilaments(
+      filaments.map((item) => (item.id === id ? { ...item, enabled: !item.enabled } : item)),
+      "Filament availability updated."
+    );
 
   const openAddFilament = () => {
     setEditingFilament(null);
@@ -128,49 +216,34 @@ export default function SellerStoreManagement() {
     setFilamentModal(true);
   };
 
-  const saveFilament = (event) => {
+  const saveFilament = async (event) => {
     event.preventDefault();
 
     const price = Number(filamentForm.price);
     const minQty = Number(filamentForm.minQty);
-    const minPrice = Number(filamentForm.minPrice);
+    const minPrice = Number(filamentForm.minPrice || 0);
 
-    if (!filamentForm.name || !filamentForm.color.trim() || price <= 0 || minQty <= 0 || minPrice < 0) {
-      showNotice("Please enter valid filament details.");
+    if (!filamentForm.name || !filamentForm.color.trim() || !(price > 0) || !(minQty > 0) || minPrice < 0) {
+      showNotice("Please enter valid filament details.", "error");
       return;
     }
 
-    if (editingFilament) {
-      setFilaments((current) =>
-        current.map((item) =>
-          item.id === editingFilament
-            ? { ...filamentForm, id: editingFilament, price, minQty, minPrice }
-            : item
-        )
-      );
-      showNotice("Filament updated successfully.");
-    } else {
-      setFilaments((current) => [
-        ...current,
-        {
-          ...filamentForm,
-          id: Date.now(),
-          price,
-          minQty,
-          minPrice,
-        },
-      ]);
-      showNotice("New filament added successfully.");
-    }
+    const item = { ...filamentForm, color: filamentForm.color.trim(), price, minQty, minPrice };
+    const next = editingFilament
+      ? filaments.map((entry) => (entry.id === editingFilament ? { ...item, id: editingFilament } : entry))
+      : [...filaments, item];
 
-    setFilamentModal(false);
+    if (await saveFilaments(next, editingFilament ? "Filament updated successfully." : "New filament added successfully.")) {
+      setFilamentModal(false);
+    }
   };
 
   const deleteFilament = (id) => {
     if (!window.confirm("Are you sure you want to delete this filament option?")) return;
-    setFilaments((current) => current.filter((item) => item.id !== id));
-    showNotice("Filament deleted.");
+    saveFilaments(filaments.filter((item) => item.id !== id), "Filament deleted.");
   };
+
+  // ---------- delivery locations
 
   const openAddLocation = () => {
     setEditingLocation(null);
@@ -184,58 +257,86 @@ export default function SellerStoreManagement() {
     setLocationModal(true);
   };
 
-  const saveLocation = (event) => {
+  const saveLocation = async (event) => {
     event.preventDefault();
 
-    if (!locationForm.value.trim() || !locationForm.area.trim()) {
-      showNotice("Please enter a location and area.");
+    const value = String(locationForm.value).trim();
+
+    if (!value || !locationForm.area.trim()) {
+      showNotice("Please enter a location and area.", "error");
       return;
     }
 
-    if (locationForm.type === "Pincode" && !/^\d{6}$/.test(locationForm.value.trim())) {
-      showNotice("Enter a valid 6-digit Indian PIN code.");
+    if (locationForm.type === "pincode" && !/^[1-9]\d{5}$/.test(value)) {
+      showNotice("Enter a valid 6-digit Indian PIN code.", "error");
       return;
     }
 
-    const updated = {
-      ...locationForm,
-      value: locationForm.value.trim(),
-      area: locationForm.area.trim(),
-      charge: Number(locationForm.charge),
-      days: Number(locationForm.days),
+    if (locationForm.type === "pincode_prefix" && !/^[1-9]\d{0,5}$/.test(value)) {
+      showNotice("A PIN prefix is 1 to 6 digits, e.g. 641.", "error");
+      return;
+    }
+
+    const maxDays = Number(locationForm.days);
+    const minDays = Math.min(Number(locationForm.minDays ?? maxDays), maxDays);
+
+    const body = {
+      name: locationForm.area.trim(),
+      matchType: locationForm.type,
+      matchValue: value,
+      chargePaise: Math.round(Number(locationForm.charge || 0) * 100),
+      freeAbovePaise: locationForm.freeAbove === "" ? null : Math.round(Number(locationForm.freeAbove) * 100),
+      minDays,
+      maxDays,
+      codAvailable: Boolean(locationForm.cod),
+      isActive: locationForm.enabled,
     };
 
-    if (editingLocation) {
-      setLocations((current) =>
-        current.map((item) =>
-          item.id === editingLocation ? { ...updated, id: editingLocation } : item
-        )
-      );
-      showNotice("Delivery rule updated.");
-    } else {
-      setLocations((current) => [
-        ...current,
-        { ...updated, id: Date.now() },
-      ]);
-      showNotice("Delivery location added.");
+    setSaving(true);
+    try {
+      if (editingLocation) {
+        const saved = await updateDeliveryZone(editingLocation, body);
+        setLocations((current) => current.map((item) => (item.id === editingLocation ? toViewLocation(saved) : item)));
+        showNotice("Delivery rule updated.");
+      } else {
+        const saved = await createDeliveryZone(body);
+        setLocations((current) => [...current, toViewLocation(saved)]);
+        showNotice("Delivery location added.");
+      }
+      setLocationModal(false);
+    } catch (error) {
+      showError(error, "Unable to save the delivery rule.");
+    } finally {
+      setSaving(false);
     }
-
-    setLocationModal(false);
   };
 
-  const toggleLocation = (id) => {
-    setLocations((current) =>
-      current.map((item) =>
-        item.id === id ? { ...item, enabled: !item.enabled } : item
-      )
-    );
-    showNotice("Delivery rule updated.");
+  const toggleLocation = async (id) => {
+    const item = locations.find((entry) => entry.id === id);
+    setSaving(true);
+    try {
+      const saved = await updateDeliveryZone(id, { isActive: !item.enabled });
+      setLocations((current) => current.map((entry) => (entry.id === id ? toViewLocation(saved) : entry)));
+      showNotice("Delivery rule updated.");
+    } catch (error) {
+      showError(error, "Unable to update the delivery rule.");
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const deleteLocation = (id) => {
+  const deleteLocation = async (id) => {
     if (!window.confirm("Delete this delivery rule?")) return;
-    setLocations((current) => current.filter((item) => item.id !== id));
-    showNotice("Delivery rule deleted.");
+    setSaving(true);
+    try {
+      await deleteDeliveryZone(id);
+      setLocations((current) => current.filter((item) => item.id !== id));
+      showNotice("Delivery rule deleted.");
+    } catch (error) {
+      showError(error, "Unable to delete the delivery rule.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const tabs = [
@@ -247,6 +348,22 @@ export default function SellerStoreManagement() {
   const enabledPayments = payments.filter((item) => item.enabled).length;
   const enabledFilaments = filaments.filter((item) => item.enabled).length;
   const enabledLocations = locations.filter((item) => item.enabled).length;
+
+  if (loading) {
+    return (
+      <div className="store-management-page">
+        <SellerLoading label="Loading store settings..." />
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="store-management-page">
+        <SellerError message={loadError} onRetry={loadPage} />
+      </div>
+    );
+  }
 
   return (
     <div className="store-management-page">
@@ -262,10 +379,10 @@ export default function SellerStoreManagement() {
       </div>
 
       {notice && (
-        <div className="store-notice">
-          <CheckCircle size={17} />
-          {notice}
-          <button onClick={() => setNotice("")} aria-label="Close notification">
+        <div className={`store-notice ${notice.type === "error" ? "error" : ""}`} role="status">
+          {notice.type === "error" ? <AlertCircle size={17} /> : <CheckCircle size={17} />}
+          {notice.text}
+          <button onClick={() => setNotice(null)} aria-label="Close notification">
             <X size={16} />
           </button>
         </div>
@@ -333,6 +450,7 @@ export default function SellerStoreManagement() {
                 <button
                   className={`store-toggle ${payment.enabled ? "on" : ""}`}
                   onClick={() => togglePayment(payment.id)}
+                  disabled={saving}
                   aria-label={`Toggle ${payment.name}`}
                 >
                   {payment.enabled ? <ToggleRight size={34} /> : <ToggleLeft size={34} />}
@@ -390,7 +508,7 @@ export default function SellerStoreManagement() {
                     <td>{item.minQty} kg</td>
                     <td>₹{Number(item.minPrice).toLocaleString("en-IN")}</td>
                     <td>
-                      <button className={`store-status-button ${item.enabled ? "enabled" : "disabled"}`} onClick={() => toggleFilament(item.id)}>
+                      <button className={`store-status-button ${item.enabled ? "enabled" : "disabled"}`} onClick={() => toggleFilament(item.id)} disabled={saving}>
                         {item.enabled ? "Active" : "Inactive"}
                       </button>
                     </td>
@@ -402,11 +520,17 @@ export default function SellerStoreManagement() {
                     </td>
                   </tr>
                 ))}
-                {filteredFilaments.length === 0 && <tr><td colSpan="7" className="store-empty">No filament options found.</td></tr>}
+                {filteredFilaments.length === 0 && (
+                  <tr>
+                    <td colSpan="7" className="store-empty">
+                      {filaments.length ? "No filament options found." : "No filament options yet. Add the filaments you sell and print with."}
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
-          <p className="store-footnote">Prices are sample values. Filament pricing is displayed per kilogram; minimum order price is a separate checkout requirement.</p>
+          <p className="store-footnote">Filament pricing is per kilogram; the minimum order price is a separate checkout requirement. Custom Studio quotes can use these prices.</p>
         </section>
       )}
 
@@ -424,7 +548,7 @@ export default function SellerStoreManagement() {
 
           <div className="store-info-banner">
             <MapPin size={18} />
-            <span>Specific PIN-code rules should take priority over broader city or area rules when checkout is connected.</span>
+            <span>The most specific rule wins: PIN code, then PIN prefix, then city, then state. Rules apply when online checkout goes live.</span>
           </div>
 
           <div className="store-toolbar">
@@ -443,6 +567,7 @@ export default function SellerStoreManagement() {
                   <th>PIN / Location</th>
                   <th>Area / City</th>
                   <th>Delivery Charge</th>
+                  <th>Free Above</th>
                   <th>Estimated Days</th>
                   <th>Status</th>
                   <th>Actions</th>
@@ -451,13 +576,14 @@ export default function SellerStoreManagement() {
               <tbody>
                 {filteredLocations.map((item) => (
                   <tr key={item.id}>
-                    <td><span className="location-type">{item.type}</span></td>
+                    <td><span className="location-type">{zoneTypeLabel(item.type)}</span></td>
                     <td><strong>{item.value}</strong></td>
                     <td>{item.area}</td>
-                    <td>₹{Number(item.charge).toLocaleString("en-IN")}</td>
-                    <td>{item.days} days</td>
+                    <td>{Number(item.charge) === 0 ? "Free" : `₹${Number(item.charge).toLocaleString("en-IN")}`}{item.cod && <small>COD available</small>}</td>
+                    <td>{item.freeAbove === "" ? "—" : `₹${Number(item.freeAbove).toLocaleString("en-IN")}`}</td>
+                    <td>{item.minDays != null && item.minDays !== item.days ? `${item.minDays}-${item.days}` : item.days} days</td>
                     <td>
-                      <button className={`store-status-button ${item.enabled ? "enabled" : "disabled"}`} onClick={() => toggleLocation(item.id)}>
+                      <button className={`store-status-button ${item.enabled ? "enabled" : "disabled"}`} onClick={() => toggleLocation(item.id)} disabled={saving}>
                         {item.enabled ? "Allowed" : "Blocked"}
                       </button>
                     </td>
@@ -469,7 +595,13 @@ export default function SellerStoreManagement() {
                     </td>
                   </tr>
                 ))}
-                {filteredLocations.length === 0 && <tr><td colSpan="7" className="store-empty">No delivery rules found.</td></tr>}
+                {filteredLocations.length === 0 && (
+                  <tr>
+                    <td colSpan="8" className="store-empty">
+                      {locations.length ? "No delivery rules found." : "No delivery rules yet. Add the PIN codes, cities or states you deliver to."}
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
@@ -500,13 +632,13 @@ export default function SellerStoreManagement() {
                 <input className="store-color-input" type="color" value={filamentForm.colorCode} onChange={(e) => setFilamentForm({ ...filamentForm, colorCode: e.target.value })} />
               </label>
               <label>Price per kg (₹)
-                <input required type="number" min="1" value={filamentForm.price} onChange={(e) => setFilamentForm({ ...filamentForm, price: e.target.value })} placeholder="800" />
+                <input required type="number" min="1" step="0.01" value={filamentForm.price} onChange={(e) => setFilamentForm({ ...filamentForm, price: e.target.value })} placeholder="800" />
               </label>
               <label>Minimum Order Quantity (kg)
                 <input required type="number" min="0.01" step="0.01" value={filamentForm.minQty} onChange={(e) => setFilamentForm({ ...filamentForm, minQty: e.target.value })} />
               </label>
               <label>Minimum Order Price (₹)
-                <input required type="number" min="0" value={filamentForm.minPrice} onChange={(e) => setFilamentForm({ ...filamentForm, minPrice: e.target.value })} placeholder="800" />
+                <input type="number" min="0" step="0.01" value={filamentForm.minPrice} onChange={(e) => setFilamentForm({ ...filamentForm, minPrice: e.target.value })} placeholder="800" />
               </label>
               <label>Filament Diameter (mm)
                 <input required type="number" min="0.1" step="0.01" value={filamentForm.diameter} onChange={(e) => setFilamentForm({ ...filamentForm, diameter: e.target.value })} />
@@ -515,7 +647,7 @@ export default function SellerStoreManagement() {
 
             <div className="store-modal-actions">
               <button type="button" className="store-secondary-button" onClick={() => setFilamentModal(false)}>Cancel</button>
-              <button type="submit" className="store-primary-button"><Save size={16} /> Save Filament</button>
+              <button type="submit" className="store-primary-button" disabled={saving}><Save size={16} /> {saving ? "Saving..." : "Save Filament"}</button>
             </div>
           </form>
         </div>
@@ -535,13 +667,13 @@ export default function SellerStoreManagement() {
             <div className="store-form-grid">
               <label>Rule Type
                 <select value={locationForm.type} onChange={(e) => setLocationForm({ ...locationForm, type: e.target.value, value: "" })}>
-                  <option> Pincode </option>
-                  <option>City</option>
-                  <option>Area</option>
+                  {ZONE_TYPES.map((type) => (
+                    <option key={type.value} value={type.value}>{type.label}</option>
+                  ))}
                 </select>
               </label>
-              <label>{locationForm.type === "Pincode" ? "6-digit PIN Code" : locationForm.type}
-                <input required value={locationForm.value} onChange={(e) => setLocationForm({ ...locationForm, value: e.target.value })} placeholder={locationForm.type === "Pincode" ? "641001" : "Enter location"} />
+              <label>{locationForm.type === "pincode" ? "6-digit PIN Code" : locationForm.type === "pincode_prefix" ? "PIN Prefix (e.g. 641)" : zoneTypeLabel(locationForm.type)}
+                <input required maxLength={100} value={locationForm.value} onChange={(e) => setLocationForm({ ...locationForm, value: e.target.value })} placeholder={locationForm.type === "pincode" ? "641001" : locationForm.type === "pincode_prefix" ? "641" : locationForm.type === "state" ? "Tamil Nadu" : "Coimbatore"} />
               </label>
               <label>District / City / Area
                 <input required value={locationForm.area} onChange={(e) => setLocationForm({ ...locationForm, area: e.target.value })} placeholder="Coimbatore" />
@@ -549,14 +681,21 @@ export default function SellerStoreManagement() {
               <label>Delivery Charge (₹)
                 <input required type="number" min="0" value={locationForm.charge} onChange={(e) => setLocationForm({ ...locationForm, charge: e.target.value })} />
               </label>
+              <label>Free Delivery Above (₹)
+                <input type="number" min="1" value={locationForm.freeAbove} onChange={(e) => setLocationForm({ ...locationForm, freeAbove: e.target.value })} placeholder="Optional" />
+              </label>
               <label>Estimated Delivery (days)
-                <input required type="number" min="1" value={locationForm.days} onChange={(e) => setLocationForm({ ...locationForm, days: e.target.value })} />
+                <input required type="number" min="1" max="60" value={locationForm.days} onChange={(e) => setLocationForm({ ...locationForm, days: e.target.value, minDays: undefined })} />
+              </label>
+              <label className="store-checkbox-label">
+                <input type="checkbox" checked={locationForm.cod} onChange={(e) => setLocationForm({ ...locationForm, cod: e.target.checked })} />
+                Cash on Delivery available here
               </label>
             </div>
 
             <div className="store-modal-actions">
               <button type="button" className="store-secondary-button" onClick={() => setLocationModal(false)}>Cancel</button>
-              <button type="submit" className="store-primary-button"><Save size={16} /> Save Location</button>
+              <button type="submit" className="store-primary-button" disabled={saving}><Save size={16} /> {saving ? "Saving..." : "Save Location"}</button>
             </div>
           </form>
         </div>

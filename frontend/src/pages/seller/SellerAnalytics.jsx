@@ -1,10 +1,8 @@
 ﻿
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Area,
   AreaChart,
-  Bar,
-  BarChart,
   CartesianGrid,
   Cell,
   Legend,
@@ -19,7 +17,6 @@ import {
 import {
   Activity,
   AlertCircle,
-  ArrowDownRight,
   ArrowUpRight,
   BarChart3,
   CalendarDays,
@@ -46,6 +43,16 @@ import * as XLSX from "xlsx";
 import JSZip from "jszip";
 
 import "../../styles/seller/seller-analytics.css";
+import {
+  getAnalytics,
+  createExpense,
+  updateExpense,
+  deleteExpense as removeExpense,
+  updateSellerProduct,
+} from "../../services/sellerService";
+import { getApiErrorMessage } from "../../services/api";
+import { formatDate as formatDateTime, titleCase } from "../../utils/sellerFormat";
+import { SellerError, SellerLoading } from "../../components/seller/SellerState";
 
 const money = (value) =>
   new Intl.NumberFormat("en-IN", {
@@ -100,212 +107,16 @@ const downloadName = (extension) => {
   return `JP-Smart-Tech-Labs-Analytics-${date}.${extension}`;
 };
 
-/*
-|--------------------------------------------------------------------------
-| DEMO PRODUCT SALES
-|--------------------------------------------------------------------------
-| These sample records reproduce the sample financial totals.
-| Replace these with actual order records when the backend is connected.
-*/
-
-const initialProducts = [
-  {
-    id: "PRD-001",
-    name: "PLA White Filament",
-    category: "PLA",
-    unitsSold: 85,
-    sellingPrice: 850,
-    materialCost: 430,
-    productionCost: 45,
-  },
-  {
-    id: "PRD-002",
-    name: "PETG Black Filament",
-    category: "PETG",
-    unitsSold: 62,
-    sellingPrice: 1100,
-    materialCost: 580,
-    productionCost: 55,
-  },
-  {
-    id: "PRD-003",
-    name: "TPU Flexible Filament",
-    category: "TPU",
-    unitsSold: 35,
-    sellingPrice: 1450,
-    materialCost: 820,
-    productionCost: 75,
-  },
-  {
-    id: "PRD-004",
-    name: "PVA Support Filament",
-    category: "PVA",
-    unitsSold: 28,
-    sellingPrice: 1250,
-    materialCost: 690,
-    productionCost: 60,
-  },
-  {
-    id: "PRD-005",
-    name: "Custom 3D Printed Model",
-    category: "Custom Printing",
-    unitsSold: 48,
-    sellingPrice: 1800,
-    materialCost: 650,
-    productionCost: 280,
-  },
+const EXPENSE_CATEGORIES = [
+  "Raw Materials", "Rent", "Utilities", "Salaries", "Marketing", "Shipping",
+  "Equipment", "Maintenance", "Software", "Packaging", "Taxes & Fees", "Other",
 ];
 
-/*
-|--------------------------------------------------------------------------
-| DEMO EXPENSE RECORDS
-|--------------------------------------------------------------------------
-*/
+// Raw material purchases become stock (counted through cost of goods).
+const INVENTORY_CATEGORY = "Raw Materials";
 
-const initialExpenses = [
-  {
-    id: "EXP-001",
-    title: "Electricity Bill",
-    category: "Utilities",
-    amount: 4500,
-    date: "2026-11-04",
-    paymentMethod: "UPI",
-    vendor: "Electricity Board",
-    description: "Monthly electricity charges",
-    type: "Operating Expense",
-  },
-  {
-    id: "EXP-002",
-    title: "Printer Maintenance",
-    category: "Maintenance",
-    amount: 3500,
-    date: "2026-11-08",
-    paymentMethod: "Bank Transfer",
-    vendor: "Printer Service Centre",
-    description: "Routine printer maintenance",
-    type: "Operating Expense",
-  },
-  {
-    id: "EXP-003",
-    title: "Packaging Materials",
-    category: "Packaging",
-    amount: 2200,
-    date: "2026-11-12",
-    paymentMethod: "UPI",
-    vendor: "Packaging Supplier",
-    description: "Boxes and protective packaging",
-    type: "Operating Expense",
-  },
-  {
-    id: "EXP-004",
-    title: "Social Media Promotion",
-    category: "Marketing",
-    amount: 3000,
-    date: "2026-11-17",
-    paymentMethod: "Card",
-    vendor: "Digital Advertising",
-    description: "Social media promotion",
-    type: "Operating Expense",
-  },
-  {
-    id: "EXP-005",
-    title: "PLA Material Purchase",
-    category: "Raw Materials",
-    amount: 12000,
-    date: "2026-11-19",
-    paymentMethod: "Bank Transfer",
-    vendor: "Filament Supplier",
-    description: "PLA filament stock purchase",
-    type: "Inventory Purchase",
-  },
-  {
-    id: "EXP-006",
-    title: "Shipping Charges",
-    category: "Shipping",
-    amount: 1800,
-    date: "2026-11-23",
-    paymentMethod: "UPI",
-    vendor: "Courier Partner",
-    description: "Order shipping expenses",
-    type: "Operating Expense",
-  },
-];
-
-/*
-|--------------------------------------------------------------------------
-| DEMO DISCOUNT AND REFUND RECORDS
-|--------------------------------------------------------------------------
-*/
-
-const discountRecords = [
-  {
-    discountId: "DEMO-DIS-001",
-    orderId: "DEMO-AGG-001",
-    couponCode: "WELCOME10",
-    date: "2026-11-05",
-    discountType: "Promotional Discount",
-    amount: 2000,
-    status: "Applied",
-  },
-  {
-    discountId: "DEMO-DIS-002",
-    orderId: "DEMO-AGG-005",
-    couponCode: "PRINT200",
-    date: "2026-11-15",
-    discountType: "Promotional Discount",
-    amount: 3000,
-    status: "Applied",
-  },
-];
-
-const refundRecords = [
-  {
-    refundId: "DEMO-REF-001",
-    orderId: "DEMO-AGG-001",
-    product: "PLA White Filament",
-    orderDate: "2026-11-05",
-    returnDate: "2026-11-10",
-    reason: "Product damaged during delivery",
-    evidence: "DEMO-EVIDENCE-001.jpg",
-    refundAmount: 850,
-    paymentMethod: "UPI",
-    status: "Refunded",
-  },
-  {
-    refundId: "DEMO-REF-002",
-    orderId: "DEMO-AGG-005",
-    product: "Custom 3D Printed Model",
-    orderDate: "2026-11-15",
-    returnDate: "2026-11-21",
-    reason: "Product did not match the requested dimensions",
-    evidence: "DEMO-EVIDENCE-002.jpg",
-    refundAmount: 1650,
-    paymentMethod: "Card",
-    status: "Refunded",
-  },
-];
-
-/*
-|--------------------------------------------------------------------------
-| SAMPLE SALES SOURCE RECORDS
-|--------------------------------------------------------------------------
-| Each record represents aggregated demo sales for a product.
-| It is not an individual customer's actual order.
-*/
-
-const makeSalesRecords = (products) =>
-  products.map((product, index) => ({
-    orderId: `DEMO-AGG-${String(index + 1).padStart(3, "0")}`,
-    orderDate: `2026-11-${String(index + 5).padStart(2, "0")}`,
-    customer: "Demo aggregate customer",
-    product: product.name,
-    productId: product.id,
-    category: product.category,
-    quantity: product.unitsSold,
-    unitPrice: product.sellingPrice,
-    grossAmount: product.unitsSold * product.sellingPrice,
-    recordType: "Demo aggregated sales",
-  }));
+const rupees = (paise) => Number(paise || 0) / 100;
+const shortDate = (value) => (value ? formatDateTime(value) : "—");
 
 const chartPalette = [
   "#542177",
@@ -316,47 +127,43 @@ const chartPalette = [
   "#D8894A",
 ];
 
-const monthlyChartData = [
-  { name: "Jan", revenue: 18500, expenses: 9400 },
-  { name: "Feb", revenue: 22000, expenses: 11200 },
-  { name: "Mar", revenue: 26500, expenses: 13500 },
-  { name: "Apr", revenue: 23800, expenses: 12100 },
-  { name: "May", revenue: 31000, expenses: 15800 },
-  { name: "Jun", revenue: 28500, expenses: 14200 },
-  { name: "Jul", revenue: 35500, expenses: 17900 },
-  { name: "Aug", revenue: 32800, expenses: 16600 },
-  { name: "Sep", revenue: 38600, expenses: 19400 },
-  { name: "Oct", revenue: 42500, expenses: 21300 },
-  { name: "Nov", revenue: 52600, expenses: 26400 },
-  { name: "Dec", revenue: 0, expenses: 0 },
-];
-
-const weeklyChartData = [
-  { name: "Week 1", revenue: 9500, expenses: 4200 },
-  { name: "Week 2", revenue: 12800, expenses: 5600 },
-  { name: "Week 3", revenue: 14500, expenses: 6100 },
-  { name: "Week 4", revenue: 15800, expenses: 7100 },
-];
-
-const yearlyChartData = [
-  { name: "2022", revenue: 125000, expenses: 78000 },
-  { name: "2023", revenue: 195000, expenses: 112000 },
-  { name: "2024", revenue: 245000, expenses: 146000 },
-  { name: "2025", revenue: 385000, expenses: 221000 },
-  { name: "2026", revenue: 312600, expenses: 15000 },
-];
-
 const formatPeriod = (period) => {
-  if (period === "Weekly") return "Weekly overview";
-  if (period === "Yearly") return "Yearly overview";
-  return "Monthly overview";
+  if (period === "Weekly") return "Last 12 weeks";
+  if (period === "Yearly") return "Last 5 years";
+  return "Last 12 months";
 };
+
+const emptyExpenseForm = () => ({
+  title: "",
+  category: "Utilities",
+  amount: "",
+  date: new Date().toISOString().slice(0, 10),
+  paymentMethod: "UPI",
+  vendor: "",
+  description: "",
+});
+
+// API expense -> the shape this page shows (rupees)
+const toViewExpense = (expense) => ({
+  id: expense.id,
+  ref: `EXP-${expense.id.slice(0, 6).toUpperCase()}`,
+  title: expense.description,
+  category: expense.category,
+  amount: rupees(expense.amount_paise),
+  date: expense.expense_date,
+  paymentMethod: expense.payment_method || "",
+  vendor: expense.vendor || "",
+  description: expense.notes || "",
+  type: expense.category === INVENTORY_CATEGORY ? "Inventory Purchase" : "Operating Expense",
+});
 
 export default function SellerAnalytics() {
   const reportRef = useRef(null);
 
-  const [products, setProducts] = useState(initialProducts);
-  const [expenses, setExpenses] = useState(initialExpenses);
+  const [analytics, setAnalytics] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [saving, setSaving] = useState(false);
 
   const [period, setPeriod] = useState("Monthly");
   const [searchTerm, setSearchTerm] = useState("");
@@ -373,66 +180,58 @@ export default function SellerAnalytics() {
 
   const [notice, setNotice] = useState("");
 
-  const [expenseForm, setExpenseForm] = useState({
-    title: "",
-    category: "Utilities",
-    amount: "",
-    date: new Date().toISOString().slice(0, 10),
-    paymentMethod: "UPI",
-    vendor: "",
-    description: "",
-  });
+  const [expenseForm, setExpenseForm] = useState(emptyExpenseForm);
 
-  const [costForm, setCostForm] = useState({
-    materialCost: "",
-    productionCost: "",
-  });
+  const [costForm, setCostForm] = useState({ costPrice: "" });
+
+  const loadAnalytics = useCallback(async (selected) => {
+    const data = await getAnalytics(selected.toLowerCase());
+    setAnalytics(data);
+  }, []);
+
+  const loadPage = useCallback(async () => {
+    setLoading(true);
+    setLoadError("");
+    try {
+      await loadAnalytics(period);
+    } catch (error) {
+      const message = getApiErrorMessage(error, "Unable to load sales and analytics.");
+      setLoadError(message);
+      setNotice(message);
+    } finally {
+      setLoading(false);
+    }
+  }, [loadAnalytics, period]);
+
+  useEffect(() => {
+    loadPage();
+  }, [loadPage]);
+
+  // Reload after a change without showing the full-page loader.
+  const refresh = async () => {
+    try {
+      await loadAnalytics(period);
+    } catch (error) {
+      setNotice(getApiErrorMessage(error, "Unable to refresh the figures."));
+    }
+  };
+
+  const totals = analytics?.totals || {};
+  const expenses = useMemo(() => (analytics?.expenses || []).map(toViewExpense), [analytics]);
 
   /*
   |--------------------------------------------------------------------------
-  | FINANCIAL CALCULATIONS
+  | FINANCIAL CALCULATIONS (rupees)
   |--------------------------------------------------------------------------
   */
 
-  const grossRevenue = useMemo(
-    () =>
-      products.reduce(
-        (total, product) =>
-          total + product.unitsSold * product.sellingPrice,
-        0
-      ),
-    [products]
-  );
-
-  const totalUnitsSold = useMemo(
-    () => products.reduce((total, product) => total + product.unitsSold, 0),
-    [products]
-  );
-
-  const totalDiscounts = discountRecords.reduce(
-    (total, record) => total + record.amount,
-    0
-  );
-
-  const totalRefunds = refundRecords.reduce(
-    (total, record) => total + record.refundAmount,
-    0
-  );
-
+  // Gross revenue = item sales + shipping charged (tax excluded).
+  const grossRevenue = rupees(Number(totals.gross_sales_paise || 0) + Number(totals.shipping_paise || 0));
+  const totalUnitsSold = Number(totals.units || 0);
+  const totalDiscounts = rupees(totals.discount_paise);
+  const totalRefunds = rupees(totals.refunds_paise);
   const netSales = grossRevenue - totalDiscounts - totalRefunds;
-
-  const costOfGoodsSold = useMemo(
-    () =>
-      products.reduce(
-        (total, product) =>
-          total +
-          product.unitsSold *
-            (Number(product.materialCost) +
-              Number(product.productionCost)),
-        0
-      ),
-    [products]
-  );
+  const costOfGoodsSold = rupees(totals.cost_paise);
 
   const operatingExpenses = expenses
     .filter((expense) => expense.type === "Operating Expense")
@@ -445,79 +244,139 @@ export default function SellerAnalytics() {
   const grossProfit = netSales - costOfGoodsSold;
   const netProfit = grossProfit - operatingExpenses;
 
-  const profitMargin =
-    netSales > 0 ? (netProfit / netSales) * 100 : 0;
+  const profitMargin = netSales > 0 ? (netProfit / netSales) * 100 : 0;
 
   const totalExpenseOutflow = operatingExpenses + inventoryPurchases;
 
-  const salesRecords = useMemo(
-    () => makeSalesRecords(products),
-    [products]
-  );
+  // Every non-archived product, with what it sold in this period.
+  const products = useMemo(() => {
+    const sold = Object.fromEntries(
+      (analytics?.products || []).map((item) => [item.product_id || item.name, item])
+    );
 
-  const paymentRecords = salesRecords.map((record, index) => ({
-    transactionId: `DEMO-PAY-${String(index + 1).padStart(3, "0")}`,
-    orderId: record.orderId,
-    date: record.orderDate,
-    product: record.product,
-    paymentMethod: ["UPI", "Card", "Bank Transfer", "UPI", "Card"][index],
-    grossAmount: record.grossAmount,
-    discount: index === 0 || index === 4 ? 2000 : 0,
-    paidAmount:
-      record.grossAmount - (index === 0 || index === 4 ? 2000 : 0),
-    status: "Paid - Demo",
+    const rows = (analytics?.catalogue || []).map((product) => {
+      const performance = sold[product.id];
+      return {
+        id: product.id,
+        sku: product.sku || "",
+        name: product.name,
+        category: product.category || "—",
+        unitsSold: performance?.units || 0,
+        sellingPrice: rupees(product.price_paise),
+        revenue: rupees(performance?.revenue_paise),
+        cost: product.cost_price_paise == null ? null : rupees(product.cost_price_paise),
+      };
+    });
+
+    // Products sold in the period but since archived or deleted.
+    (analytics?.products || [])
+      .filter((item) => !rows.some((row) => row.id === item.product_id))
+      .forEach((item) => {
+        rows.push({
+          id: item.product_id || item.name,
+          sku: item.sku || "",
+          name: item.name,
+          category: item.category || "—",
+          unitsSold: item.units,
+          sellingPrice: item.units ? rupees(item.revenue_paise) / item.units : 0,
+          revenue: rupees(item.revenue_paise),
+          cost: item.cost_known && item.units ? rupees(item.cost_paise) / item.units : null,
+          removed: true,
+        });
+      });
+
+    return rows.sort((a, b) => b.revenue - a.revenue || a.name.localeCompare(b.name));
+  }, [analytics]);
+
+  const salesRecords = (analytics?.sales || []).map((order) => ({
+    orderId: order.order_number,
+    orderDate: shortDate(order.placed_at),
+    customer: titleCase(order.status),
+    product: `${order.units} item(s)`,
+    category: "—",
+    quantity: order.units,
+    unitPrice: rupees(order.subtotal_paise),
+    grossAmount: rupees(order.subtotal_paise + order.shipping_paise),
   }));
 
-  const productReport = products.map((product, index) => {
-    const gross = product.unitsSold * product.sellingPrice;
-    const cogs =
-      product.unitsSold *
-      (Number(product.materialCost) + Number(product.productionCost));
+  const discountRecords = (analytics?.sales || [])
+    .filter((order) => order.discount_paise > 0)
+    .map((order) => ({
+      discountId: `DIS-${order.order_number}`,
+      orderId: order.order_number,
+      couponCode: "—",
+      date: shortDate(order.placed_at),
+      discountType: "Coupon / Promotion",
+      amount: rupees(order.discount_paise),
+      status: "Applied",
+    }));
 
-    const discount = index === 0 || index === 4 ? 2000 : 0;
-    const refund = index === 0 ? 850 : index === 4 ? 1650 : 0;
+  const refundRecords = (analytics?.refunds || []).map((refund) => ({
+    refundId: `REF-${refund.id.slice(0, 8).toUpperCase()}`,
+    orderId: refund.order_number || "—",
+    product: "—",
+    orderDate: shortDate(refund.order_date),
+    returnDate: shortDate(refund.processed_at),
+    reason: refund.reason || "—",
+    evidence: "—",
+    refundAmount: rupees(refund.amount_paise),
+    paymentMethod: refund.payment_method ? titleCase(refund.payment_method) : "—",
+    status: "Refunded",
+  }));
 
-    const productNetSales = gross - discount - refund;
+  const paymentRecords = (analytics?.sales || []).map((order) => ({
+    transactionId: order.order_number,
+    orderId: order.order_number,
+    date: shortDate(order.placed_at),
+    product: `${order.units} item(s)`,
+    paymentMethod: "Razorpay",
+    grossAmount: rupees(order.subtotal_paise + order.shipping_paise + order.tax_paise),
+    discount: rupees(order.discount_paise),
+    paidAmount: rupees(order.total_paise),
+    status: "Paid",
+  }));
+
+  const productReport = products.map((product) => {
+    const cogs = product.cost == null ? 0 : product.unitsSold * product.cost;
 
     return {
-      productId: product.id,
+      productId: product.sku || product.id,
+      id: product.id,
       product: product.name,
       category: product.category,
       unitsSold: product.unitsSold,
       unitPrice: product.sellingPrice,
-      grossRevenue: gross,
-      discounts: discount,
-      refunds: refund,
-      netSales: productNetSales,
-      materialCostPerUnit: product.materialCost,
-      productionCostPerUnit: product.productionCost,
+      grossRevenue: product.revenue,
+      discounts: 0,
+      refunds: 0,
+      netSales: product.revenue,
+      materialCostPerUnit: product.cost ?? 0,
+      costKnown: product.cost != null,
       totalCOGS: cogs,
-      grossProfit: productNetSales - cogs,
+      grossProfit: product.revenue - cogs,
     };
   });
 
-  const cogsRecords = products.map((product) => ({
-    productId: product.id,
-    product: product.name,
-    category: product.category,
-    quantitySold: product.unitsSold,
-    materialCostPerUnit: product.materialCost,
-    productionCostPerUnit: product.productionCost,
-    totalMaterialCost: product.unitsSold * product.materialCost,
-    totalProductionCost: product.unitsSold * product.productionCost,
-    totalCOGS:
-      product.unitsSold *
-      (Number(product.materialCost) + Number(product.productionCost)),
-  }));
+  const cogsRecords = productReport
+    .filter((record) => record.unitsSold > 0)
+    .map((record) => ({
+      productId: record.productId,
+      product: record.product,
+      category: record.category,
+      quantitySold: record.unitsSold,
+      materialCostPerUnit: record.materialCostPerUnit,
+      totalCOGS: record.totalCOGS,
+      costPriceSet: record.costKnown ? "Yes" : "No",
+    }));
 
-  const operatingExpenseRecords = expenses.filter(
-    (expense) => expense.type === "Operating Expense"
-  );
+  const operatingExpenseRecords = expenses
+    .filter((expense) => expense.type === "Operating Expense")
+    .map(({ id, ...expense }) => ({ ...expense, id: expense.ref }));
 
   const inventoryPurchaseRecords = expenses
     .filter((expense) => expense.type === "Inventory Purchase")
     .map((expense) => ({
-      purchaseId: `DEMO-${expense.id}`,
+      purchaseId: expense.ref,
       date: expense.date,
       item: expense.title,
       category: expense.category,
@@ -525,14 +384,16 @@ export default function SellerAnalytics() {
       amount: expense.amount,
       paymentMethod: expense.paymentMethod,
       description: expense.description,
-      status: "Demo record",
     }));
 
   const summaryRecords = [
+    { metric: "Period", amount: formatPeriod(period) },
+    { metric: "Orders", amount: Number(totals.orders || 0) },
     { metric: "Gross Revenue", amount: grossRevenue },
     { metric: "Discounts", amount: totalDiscounts },
     { metric: "Refunds", amount: totalRefunds },
     { metric: "Net Sales", amount: netSales },
+    { metric: "Tax Collected (not income)", amount: rupees(totals.tax_paise) },
     { metric: "Cost of Goods Sold", amount: costOfGoodsSold },
     { metric: "Gross Profit", amount: grossProfit },
     { metric: "Operating Expenses", amount: operatingExpenses },
@@ -541,28 +402,26 @@ export default function SellerAnalytics() {
     { metric: "Profit Margin (%)", amount: Number(profitMargin.toFixed(2)) },
   ];
 
-  const grossRevenueRecords = salesRecords.map((record) => ({
-    ...record,
-    grossAmount: record.grossAmount,
-    note: "Demo aggregated product sales; not an individual customer order",
-  }));
+  const grossRevenueRecords = salesRecords;
 
-  const netSalesRecords = productReport.map((record) => ({
-    productId: record.productId,
-    product: record.product,
-    grossRevenue: record.grossRevenue,
-    discount: record.discounts,
-    refund: record.refunds,
-    netSales: record.netSales,
-  }));
+  const netSalesRecords = productReport
+    .filter((record) => record.unitsSold > 0)
+    .map((record) => ({
+      productId: record.productId,
+      product: record.product,
+      grossRevenue: record.grossRevenue,
+      netSales: record.netSales,
+    }));
 
-  const grossProfitRecords = productReport.map((record) => ({
-    productId: record.productId,
-    product: record.product,
-    netSales: record.netSales,
-    costOfGoodsSold: record.totalCOGS,
-    grossProfit: record.grossProfit,
-  }));
+  const grossProfitRecords = productReport
+    .filter((record) => record.unitsSold > 0)
+    .map((record) => ({
+      productId: record.productId,
+      product: record.product,
+      netSales: record.netSales,
+      costOfGoodsSold: record.totalCOGS,
+      grossProfit: record.grossProfit,
+    }));
 
   const netProfitRecords = [
     {
@@ -598,7 +457,7 @@ export default function SellerAnalytics() {
     "Inventory Purchases": inventoryPurchaseRecords,
     "Gross Profit": grossProfitRecords,
     "Net Profit": netProfitRecords,
-    "Product Performance": productReport,
+    "Product Performance": productReport.map(({ id, costKnown, ...record }) => record),
     "Payment Transactions": paymentRecords,
   };
 
@@ -608,52 +467,23 @@ export default function SellerAnalytics() {
   |--------------------------------------------------------------------------
   */
 
-  const selectedChartData =
-    period === "Weekly"
-      ? weeklyChartData
-      : period === "Yearly"
-        ? yearlyChartData
-        : monthlyChartData;
+  const selectedChartData = (analytics?.series || []).map((row) => ({
+    name: row.label,
+    revenue: rupees(row.revenue_paise),
+    expenses: rupees(row.expenses_paise),
+  }));
 
-  const expenseBreakdown = [
-    {
-      name: "Utilities",
-      value: expenses
-        .filter((expense) => expense.category === "Utilities")
-        .reduce((sum, expense) => sum + Number(expense.amount), 0),
-    },
-    {
-      name: "Maintenance",
-      value: expenses
-        .filter((expense) => expense.category === "Maintenance")
-        .reduce((sum, expense) => sum + Number(expense.amount), 0),
-    },
-    {
-      name: "Packaging",
-      value: expenses
-        .filter((expense) => expense.category === "Packaging")
-        .reduce((sum, expense) => sum + Number(expense.amount), 0),
-    },
-    {
-      name: "Marketing",
-      value: expenses
-        .filter((expense) => expense.category === "Marketing")
-        .reduce((sum, expense) => sum + Number(expense.amount), 0),
-    },
-    {
-      name: "Shipping",
-      value: expenses
-        .filter((expense) => expense.category === "Shipping")
-        .reduce((sum, expense) => sum + Number(expense.amount), 0),
-    },
-  ].filter((item) => item.value > 0);
+  const expenseBreakdown = (analytics?.expense_by_category || [])
+    .filter((item) => item.category !== INVENTORY_CATEGORY)
+    .map((item) => ({ name: item.category, value: rupees(item.amount_paise) }))
+    .filter((item) => item.value > 0);
 
   const filteredExpenses = expenses.filter((expense) => {
     const matchesSearch = [
       expense.title,
       expense.category,
       expense.vendor,
-      expense.id,
+      expense.ref,
     ]
       .join(" ")
       .toLowerCase()
@@ -673,17 +503,7 @@ export default function SellerAnalytics() {
 
   const openAddExpense = () => {
     setEditingExpense(null);
-
-    setExpenseForm({
-      title: "",
-      category: "Utilities",
-      amount: "",
-      date: new Date().toISOString().slice(0, 10),
-      paymentMethod: "UPI",
-      vendor: "",
-      description: "",
-    });
-
+    setExpenseForm(emptyExpenseForm());
     setExpenseModalOpen(true);
   };
 
@@ -702,63 +522,64 @@ export default function SellerAnalytics() {
     setExpenseModalOpen(true);
   };
 
-  const saveExpense = (event) => {
+  const saveExpense = async (event) => {
     event.preventDefault();
 
-    if (
-      !expenseForm.title.trim() ||
-      !expenseForm.amount ||
-      Number(expenseForm.amount) <= 0
-    ) {
+    const amount = Number(expenseForm.amount);
+
+    if (expenseForm.title.trim().length < 2 || !Number.isFinite(amount) || amount <= 0) {
       setNotice("Please enter a valid expense title and amount.");
       return;
     }
 
-    const type =
-      expenseForm.category === "Raw Materials"
-        ? "Inventory Purchase"
-        : "Operating Expense";
-
-    if (editingExpense) {
-      setExpenses((previous) =>
-        previous.map((expense) =>
-          expense.id === editingExpense.id
-            ? {
-                ...expense,
-                ...expenseForm,
-                amount: Number(expenseForm.amount),
-                type,
-              }
-            : expense
-        )
-      );
-
-      setNotice("Expense updated successfully.");
-    } else {
-      const newExpense = {
-        id: `EXP-${Date.now()}`,
-        ...expenseForm,
-        amount: Number(expenseForm.amount),
-        type,
-      };
-
-      setExpenses((previous) => [newExpense, ...previous]);
-      setNotice("Expense added successfully.");
+    if (!expenseForm.date) {
+      setNotice("Please choose the expense date.");
+      return;
     }
 
-    setExpenseModalOpen(false);
+    const body = {
+      category: expenseForm.category,
+      description: expenseForm.title.trim(),
+      amountPaise: Math.round(amount * 100),
+      expenseDate: expenseForm.date,
+      paymentMethod: expenseForm.paymentMethod || "",
+      vendor: expenseForm.vendor.trim(),
+      notes: expenseForm.description.trim(),
+    };
+
+    setSaving(true);
+    try {
+      if (editingExpense) {
+        await updateExpense(editingExpense.id, body);
+        setNotice("Expense updated successfully.");
+      } else {
+        await createExpense(body);
+        setNotice("Expense added successfully.");
+      }
+      setExpenseModalOpen(false);
+      await refresh();
+    } catch (error) {
+      setNotice(getApiErrorMessage(error, "Unable to save the expense."));
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const deleteExpense = (id) => {
+  const deleteExpense = async (id) => {
     if (!window.confirm("Are you sure you want to delete this expense?")) {
       return;
     }
 
-    setExpenses((previous) =>
-      previous.filter((expense) => expense.id !== id)
-    );
-
-    setNotice("Expense deleted.");
+    setSaving(true);
+    try {
+      await removeExpense(id);
+      setNotice("Expense deleted.");
+      await refresh();
+    } catch (error) {
+      setNotice(getApiErrorMessage(error, "Unable to delete the expense."));
+    } finally {
+      setSaving(false);
+    }
   };
 
   /*
@@ -768,41 +589,44 @@ export default function SellerAnalytics() {
   */
 
   const openCostEditor = (product) => {
+    if (!product || product.removed) {
+      setNotice("This product is no longer in your catalogue.");
+      return;
+    }
+
+    if (analytics && analytics.cost_prices_available === false) {
+      setNotice("Cost prices can be saved after the database update (migration 033) is applied.");
+      return;
+    }
+
     setEditingProduct(product);
-
-    setCostForm({
-      materialCost: product.materialCost,
-      productionCost: product.productionCost,
-    });
-
+    setCostForm({ costPrice: product.cost ?? "" });
     setCostModalOpen(true);
   };
 
-  const saveProductCost = (event) => {
+  const saveProductCost = async (event) => {
     event.preventDefault();
 
-    if (
-      Number(costForm.materialCost) < 0 ||
-      Number(costForm.productionCost) < 0
-    ) {
+    const cost = costForm.costPrice === "" ? null : Number(costForm.costPrice);
+
+    if (cost !== null && (!Number.isFinite(cost) || cost < 0)) {
       setNotice("Product costs cannot be negative.");
       return;
     }
 
-    setProducts((previous) =>
-      previous.map((product) =>
-        product.id === editingProduct.id
-          ? {
-              ...product,
-              materialCost: Number(costForm.materialCost),
-              productionCost: Number(costForm.productionCost),
-            }
-          : product
-      )
-    );
-
-    setCostModalOpen(false);
-    setNotice("Product costs updated. Financial calculations refreshed.");
+    setSaving(true);
+    try {
+      await updateSellerProduct(editingProduct.id, {
+        costPricePaise: cost === null ? null : Math.round(cost * 100),
+      });
+      setCostModalOpen(false);
+      setNotice("Product cost updated. Financial calculations refreshed.");
+      await refresh();
+    } catch (error) {
+      setNotice(getApiErrorMessage(error, "Unable to save the product cost."));
+    } finally {
+      setSaving(false);
+    }
   };
 
   /*
@@ -879,9 +703,8 @@ export default function SellerAnalytics() {
       "SALES AND FINANCIAL ANALYTICS REPORT",
       `Generated: ${new Date().toLocaleString("en-IN")}`,
       "",
-      "IMPORTANT:",
-      "This report currently uses frontend demo data.",
-      "Order, payment, refund and inventory records must be connected to the backend.",
+      `Period: ${formatPeriod(period)}`,
+      "Figures cover paid, non-cancelled orders. Amounts in INR.",
       "",
       "============================================================",
       "",
@@ -1125,6 +948,22 @@ export default function SellerAnalytics() {
   |--------------------------------------------------------------------------
   */
 
+  if (!analytics && loading) {
+    return (
+      <div className="seller-analytics-page">
+        <SellerLoading label="Loading sales and analytics..." />
+      </div>
+    );
+  }
+
+  if (!analytics && loadError) {
+    return (
+      <div className="seller-analytics-page">
+        <SellerError message={loadError} onRetry={loadPage} />
+      </div>
+    );
+  }
+
   return (
     <div className="seller-analytics-page">
       <div className="analytics-export-root" ref={reportRef}>
@@ -1208,9 +1047,13 @@ export default function SellerAnalytics() {
           <AlertCircle size={17} />
 
           <p>
-            <strong>Demo report:</strong> Sales, refunds and payments currently
-            use sample aggregated records. Actual transaction-level details
-            will be available after backend integration.
+            <strong>How these figures work:</strong> only paid orders that are
+            not cancelled count as sales. Profit uses each product&apos;s cost
+            price; set it with the edit button in Product Performance.
+            {analytics?.missing_cost_units > 0 &&
+              ` ${analytics.missing_cost_units} unit(s) sold have no cost price yet, so profit is overstated.`}
+            {analytics?.cost_prices_available === false &&
+              " Cost prices and expenses can be saved after the database update (migration 033) is applied."}
           </p>
         </div>
 
@@ -1248,7 +1091,7 @@ export default function SellerAnalytics() {
               <p>Your store's financial performance</p>
             </div>
 
-            <span className="analytics-live-label">DEMO DATA</span>
+            <span className="analytics-live-label">LIVE DATA</span>
           </div>
 
           <div className="analytics-financial-grid">
@@ -1566,8 +1409,7 @@ export default function SellerAnalytics() {
                   <th>UNITS SOLD</th>
                   <th>UNIT PRICE</th>
                   <th>GROSS REVENUE</th>
-                  <th>MATERIAL COST / UNIT</th>
-                  <th>PRODUCTION COST / UNIT</th>
+                  <th>COST / UNIT</th>
                   <th>TOTAL COGS</th>
                   <th>GROSS PROFIT</th>
                   <th className="analytics-no-export">EDIT COST</th>
@@ -1587,8 +1429,7 @@ export default function SellerAnalytics() {
                     <td>{number(product.unitsSold)}</td>
                     <td>{money(product.unitPrice)}</td>
                     <td>{money(product.grossRevenue)}</td>
-                    <td>{money(product.materialCostPerUnit)}</td>
-                    <td>{money(product.productionCostPerUnit)}</td>
+                    <td>{product.costKnown ? money(product.materialCostPerUnit) : "Not set"}</td>
                     <td>{money(product.totalCOGS)}</td>
                     <td className="analytics-positive-value">
                       {money(product.grossProfit)}
@@ -1600,7 +1441,7 @@ export default function SellerAnalytics() {
                         onClick={() =>
                           openCostEditor(
                             products.find(
-                              (item) => item.id === product.productId
+                              (item) => item.id === product.id
                             )
                           )
                         }
@@ -1692,7 +1533,7 @@ export default function SellerAnalytics() {
               <tbody>
                 {filteredExpenses.map((expense) => (
                   <tr key={expense.id}>
-                    <td>{expense.id}</td>
+                    <td>{expense.ref}</td>
 
                     <td>
                       <div className="analytics-product-name">
@@ -1809,7 +1650,7 @@ export default function SellerAnalytics() {
               <h3>Operating Expense Total</h3>
 
               <p>
-                Total business running expenses recorded in this sample
+                Total business running expenses recorded in this
                 report, excluding inventory purchases.
               </p>
 
@@ -1827,7 +1668,7 @@ export default function SellerAnalytics() {
             <div>
               <h2>Detailed Financial Records</h2>
               <p>
-                Source-level demo records included in PDF, image, Excel, CSV
+                Source records included in PDF, image, Excel, CSV
                 and TXT exports
               </p>
             </div>
@@ -2130,11 +1971,10 @@ export default function SellerAnalytics() {
           <AlertCircle size={17} />
 
           <p>
-            <strong>Report data note:</strong> Detailed order, payment,
-            refund, discount and purchase rows are illustrative demo
-            aggregations. They are not verified individual transactions.
-            Connect the relevant backend records before using these exports
-            for accounting, tax filing or financial decisions.
+            <strong>Report data note:</strong> These figures come from your
+            order, refund and expense records. Check them against your
+            Razorpay settlements and bank statements before using them for
+            accounting or tax filing.
           </p>
         </div>
       </div>
@@ -2189,13 +2029,9 @@ export default function SellerAnalytics() {
                       })
                     }
                   >
-                    <option>Utilities</option>
-                    <option>Maintenance</option>
-                    <option>Packaging</option>
-                    <option>Marketing</option>
-                    <option>Shipping</option>
-                    <option>Raw Materials</option>
-                    <option>Other</option>
+                    {EXPENSE_CATEGORIES.map((category) => (
+                      <option key={category}>{category}</option>
+                    ))}
                   </select>
                 </label>
 
@@ -2293,8 +2129,8 @@ export default function SellerAnalytics() {
                   Cancel
                 </button>
 
-                <button type="submit" className="analytics-primary-btn">
-                  {editingExpense ? "Save Changes" : "Add Expense"}
+                <button type="submit" className="analytics-primary-btn" disabled={saving}>
+                  {saving ? "Saving..." : editingExpense ? "Save Changes" : "Add Expense"}
                 </button>
               </div>
             </form>
@@ -2330,44 +2166,30 @@ export default function SellerAnalytics() {
 
             <form onSubmit={saveProductCost}>
               <label className="analytics-form-label">
-                Material Cost Per Unit (₹)
+                Cost Price Per Unit (₹)
                 <input
                   type="number"
                   min="0"
-                  value={costForm.materialCost}
+                  step="0.01"
+                  value={costForm.costPrice}
                   onChange={(event) =>
-                    setCostForm({
-                      ...costForm,
-                      materialCost: event.target.value,
-                    })
+                    setCostForm({ costPrice: event.target.value })
                   }
-                  required
-                />
-              </label>
-
-              <label className="analytics-form-label">
-                Production Cost Per Unit (₹)
-                <input
-                  type="number"
-                  min="0"
-                  value={costForm.productionCost}
-                  onChange={(event) =>
-                    setCostForm({
-                      ...costForm,
-                      productionCost: event.target.value,
-                    })
-                  }
-                  required
+                  placeholder="Material + production cost"
                 />
               </label>
 
               <div className="analytics-cost-total">
-                <span>Total Cost Per Unit</span>
+                <span>Selling Price</span>
+                <strong>{money(editingProduct.sellingPrice)}</strong>
+              </div>
+
+              <div className="analytics-cost-total">
+                <span>Margin Per Unit</span>
                 <strong>
-                  {money(
-                    Number(costForm.materialCost || 0) +
-                      Number(costForm.productionCost || 0)
-                  )}
+                  {costForm.costPrice === ""
+                    ? "—"
+                    : money(editingProduct.sellingPrice - Number(costForm.costPrice || 0))}
                 </strong>
               </div>
 
@@ -2380,8 +2202,8 @@ export default function SellerAnalytics() {
                   Cancel
                 </button>
 
-                <button type="submit" className="analytics-primary-btn">
-                  Save Cost
+                <button type="submit" className="analytics-primary-btn" disabled={saving}>
+                  {saving ? "Saving..." : "Save Cost"}
                 </button>
               </div>
             </form>

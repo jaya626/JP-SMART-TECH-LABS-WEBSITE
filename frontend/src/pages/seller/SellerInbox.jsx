@@ -1,12 +1,10 @@
-
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Search,
   Mail,
   Phone,
   CalendarDays,
   Eye,
-  Trash2,
   X,
   Send,
   MessageSquare,
@@ -15,89 +13,84 @@ import {
   Clock3,
   Archive,
   Filter,
+  Ban,
+  Loader2,
 } from "lucide-react";
 
 import "../../styles/seller/seller-inbox.css";
+import { getInboxMessages, updateInboxMessage } from "../../services/sellerService";
+import { getApiErrorMessage } from "../../services/api";
+import { formatDate as formatDateTime } from "../../utils/sellerFormat";
+import { SellerError, SellerLoading, SellerNotice } from "../../components/seller/SellerState";
 
-const initialEnquiries = [
-  {
-    id: "ENQ-001",
-    name: "Arun Kumar",
-    email: "arun.kumar@gmail.com",
-    phone: "+91 9876543210",
-    subject: "3D Model Printing",
-    message:
-      "Hello, I need a 3D printed model for my engineering project. I have an STL file ready. Please let me know the pricing and delivery time.",
-    date: "2026-11-29",
-    status: "New",
-  },
-  {
-    id: "ENQ-002",
-    name: "Priya Sharma",
-    email: "priya.sharma@gmail.com",
-    phone: "+91 9876543211",
-    subject: "Engineering Prototyping",
-    message:
-      "We are looking for a prototyping partner for a small mechanical component. Can you share your available services and pricing?",
-    date: "2026-11-28",
-    status: "Responded",
-  },
-  {
-    id: "ENQ-003",
-    name: "Rahul M",
-    email: "rahul.m@gmail.com",
-    phone: "+91 9876543212",
-    subject: "3D Printed Products",
-    message:
-      "I would like to know more about your customized 3D printed products. Do you accept custom orders?",
-    date: "2026-11-27",
-    status: "New",
-  },
-  {
-    id: "ENQ-004",
-    name: "Sneha R",
-    email: "sneha.r@gmail.com",
-    phone: "+91 9876543213",
-    subject: "3D Filament & Materials",
-    message:
-      "I am interested in purchasing PLA and PETG filament. Please share the available colours and prices.",
-    date: "2026-11-26",
-    status: "Closed",
-  },
-  {
-    id: "ENQ-005",
-    name: "Vikram S",
-    email: "vikram.s@gmail.com",
-    phone: "+91 9876543214",
-    subject: "General Enquiry",
-    message:
-      "I would like to understand more about JP SMART TECH LABS and the services you provide.",
-    date: "2026-11-25",
-    status: "Responded",
-  },
-  {
-    id: "ENQ-006",
-    name: "Karthik P",
-    email: "karthik.p@gmail.com",
-    phone: "+91 9876543215",
-    subject: "3D Model Printing",
-    message:
-      "Can you print a model using flexible TPU material? Please let me know the minimum order quantity.",
-    date: "2026-11-24",
-    status: "New",
-  },
-];
+const STATUS_LABELS = {
+  new: "New",
+  in_progress: "In Progress",
+  responded: "Responded",
+  closed: "Closed",
+  spam: "Spam",
+};
+
+const STATUS_VALUES = Object.fromEntries(
+  Object.entries(STATUS_LABELS).map(([value, label]) => [label, value])
+);
+
+const toViewEnquiry = (message) => ({
+  id: message.id,
+  ref: `ENQ-${message.id.slice(0, 8).toUpperCase()}`,
+  name: message.name,
+  email: message.email,
+  phone: message.phone || "",
+  subject: message.subject,
+  message: message.message,
+  date: message.created_at,
+  status: STATUS_LABELS[message.status] || "New",
+  notes: message.admin_notes || "",
+  respondedAt: message.responded_at,
+});
+
+// WhatsApp link for an Indian mobile number, if the customer left one.
+const whatsappLink = (phone) => {
+  const digits = String(phone || "").replace(/\D/g, "");
+  if (digits.length < 10) return "";
+  const number = digits.length === 10 ? `91${digits}` : digits;
+  return `https://wa.me/${number}`;
+};
 
 function SellerInbox() {
-  const [enquiries, setEnquiries] = useState(initialEnquiries);
+  const [enquiries, setEnquiries] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [notice, setNotice] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [selectedEnquiry, setSelectedEnquiry] = useState(null);
-  const [showDeleteConfirm, setShowDeleteConfirm] = useState(null);
+  const [showSpamConfirm, setShowSpamConfirm] = useState(null);
+  const [notesDraft, setNotesDraft] = useState("");
+  const [savingId, setSavingId] = useState(null);
+
+  const closeNotice = useCallback(() => setNotice(null), []);
+
+  const loadPage = useCallback(async () => {
+    setLoading(true);
+    setLoadError("");
+    try {
+      const list = await getInboxMessages();
+      setEnquiries((list || []).map(toViewEnquiry));
+    } catch (error) {
+      setLoadError(getApiErrorMessage(error, "Unable to load enquiries."));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadPage();
+  }, [loadPage]);
 
   const stats = useMemo(
     () => ({
-      total: enquiries.length,
+      total: enquiries.filter((item) => item.status !== "Spam").length,
       new: enquiries.filter((item) => item.status === "New").length,
       responded: enquiries.filter((item) => item.status === "Responded").length,
       closed: enquiries.filter((item) => item.status === "Closed").length,
@@ -106,56 +99,97 @@ function SellerInbox() {
   );
 
   const filteredEnquiries = useMemo(() => {
-    return enquiries.filter((item) => {
-      const search = searchTerm.toLowerCase();
+    const search = searchTerm.trim().toLowerCase();
 
+    return enquiries.filter((item) => {
       const matchesSearch =
+        !search ||
         item.name.toLowerCase().includes(search) ||
         item.email.toLowerCase().includes(search) ||
         item.subject.toLowerCase().includes(search) ||
-        item.id.toLowerCase().includes(search);
+        item.ref.toLowerCase().includes(search);
 
       const matchesStatus =
-        statusFilter === "All" || item.status === statusFilter;
+        statusFilter === "All"
+          ? item.status !== "Spam"
+          : item.status === statusFilter;
 
       return matchesSearch && matchesStatus;
     });
   }, [enquiries, searchTerm, statusFilter]);
 
-  const updateStatus = (id, status) => {
-    setEnquiries((current) =>
-      current.map((item) =>
-        item.id === id ? { ...item, status } : item
-      )
-    );
-
-    setSelectedEnquiry((current) =>
-      current?.id === id ? { ...current, status } : current
-    );
+  const applySaved = (saved) => {
+    const view = toViewEnquiry(saved);
+    setEnquiries((current) => current.map((item) => (item.id === view.id ? view : item)));
+    setSelectedEnquiry((current) => (current?.id === view.id ? view : current));
+    return view;
   };
 
-  const deleteEnquiry = () => {
-    setEnquiries((current) =>
-      current.filter((item) => item.id !== showDeleteConfirm)
-    );
-
-    if (selectedEnquiry?.id === showDeleteConfirm) {
-      setSelectedEnquiry(null);
+  const updateStatus = async (id, statusLabel) => {
+    setSavingId(id);
+    try {
+      applySaved(await updateInboxMessage(id, { status: STATUS_VALUES[statusLabel] }));
+      setNotice({ type: "success", text: `Enquiry marked as ${statusLabel.toLowerCase()}.` });
+    } catch (error) {
+      setNotice({ type: "error", text: getApiErrorMessage(error, "Unable to update the enquiry.") });
+    } finally {
+      setSavingId(null);
     }
-
-    setShowDeleteConfirm(null);
   };
 
-  const formatDate = (date) => {
-    return new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    });
+  const saveNotes = async () => {
+    const id = selectedEnquiry.id;
+    setSavingId(id);
+    try {
+      applySaved(await updateInboxMessage(id, { adminNotes: notesDraft.trim() }));
+      setNotice({ type: "success", text: "Notes saved." });
+    } catch (error) {
+      setNotice({ type: "error", text: getApiErrorMessage(error, "Unable to save the notes.") });
+    } finally {
+      setSavingId(null);
+    }
   };
+
+  const openEnquiry = (item) => {
+    setSelectedEnquiry(item);
+    setNotesDraft(item.notes);
+    // Opening a new enquiry moves it to "In Progress".
+    if (item.status === "New") {
+      updateInboxMessage(item.id, { status: "in_progress" })
+        .then(applySaved)
+        .catch(() => {});
+    }
+  };
+
+  const markSpam = async () => {
+    const id = showSpamConfirm;
+    setShowSpamConfirm(null);
+    await updateStatus(id, "Spam");
+    if (selectedEnquiry?.id === id) setSelectedEnquiry(null);
+  };
+
+  const formatDate = (date) => formatDateTime(date, true);
+
+  if (loading) {
+    return (
+      <div className="seller-inbox-page">
+        <SellerLoading label="Loading enquiries..." />
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="seller-inbox-page">
+        <SellerError message={loadError} onRetry={loadPage} />
+      </div>
+    );
+  }
 
   return (
     <div className="seller-inbox-page">
+      <SellerNotice notice={notice} onClose={closeNotice} />
+
       {/* PAGE HEADER */}
       <div className="seller-inbox-header">
         <div>
@@ -242,10 +276,10 @@ function SellerInbox() {
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
             >
-              <option value="All">All Status</option>
-              <option value="New">New</option>
-              <option value="Responded">Responded</option>
-              <option value="Closed">Closed</option>
+              <option value="All">All (except spam)</option>
+              {Object.values(STATUS_LABELS).map((label) => (
+                <option key={label} value={label}>{label}</option>
+              ))}
             </select>
           </div>
         </div>
@@ -265,7 +299,7 @@ function SellerInbox() {
 
             <tbody>
               {filteredEnquiries.map((item) => (
-                <tr key={item.id}>
+                <tr key={item.id} className={savingId === item.id ? "seller-busy" : ""}>
                   <td>
                     <div className="inbox-customer-cell">
                       <div className="inbox-avatar">
@@ -274,7 +308,7 @@ function SellerInbox() {
                       <div>
                         <strong>{item.name}</strong>
                         <span>{item.email}</span>
-                        <small>{item.id}</small>
+                        <small>{item.ref}</small>
                       </div>
                     </div>
                   </td>
@@ -292,9 +326,11 @@ function SellerInbox() {
 
                   <td>
                     <span
-                      className={`inbox-status ${item.status.toLowerCase()}`}
+                      className={`inbox-status ${item.status.toLowerCase().replace(" ", "-")}`}
                     >
                       {item.status === "New" && <Clock3 size={13} />}
+                      {item.status === "In Progress" && <MessageSquare size={13} />}
+                      {item.status === "Spam" && <Ban size={13} />}
                       {item.status === "Responded" && (
                         <CheckCircle2 size={13} />
                       )}
@@ -308,18 +344,20 @@ function SellerInbox() {
                       <button
                         className="inbox-view-btn"
                         title="View enquiry"
-                        onClick={() => setSelectedEnquiry(item)}
+                        onClick={() => openEnquiry(item)}
                       >
                         <Eye size={17} />
                       </button>
 
-                      <button
-                        className="inbox-delete-btn"
-                        title="Delete enquiry"
-                        onClick={() => setShowDeleteConfirm(item.id)}
-                      >
-                        <Trash2 size={17} />
-                      </button>
+                      {item.status !== "Spam" && (
+                        <button
+                          className="inbox-delete-btn"
+                          title="Mark as spam"
+                          onClick={() => setShowSpamConfirm(item.id)}
+                        >
+                          <Ban size={17} />
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -331,7 +369,11 @@ function SellerInbox() {
                     <div className="inbox-empty-state">
                       <Inbox size={35} />
                       <h3>No enquiries found</h3>
-                      <p>Try changing your search or status filter.</p>
+                      <p>
+                        {enquiries.length
+                          ? "Try changing your search or status filter."
+                          : "Messages sent through the Contact Us form will appear here."}
+                      </p>
                     </div>
                   </td>
                 </tr>
@@ -355,7 +397,7 @@ function SellerInbox() {
               <div>
                 <span>ENQUIRY DETAILS</span>
                 <h2>{selectedEnquiry.name}</h2>
-                <small>{selectedEnquiry.id}</small>
+                <small>{selectedEnquiry.ref}</small>
               </div>
 
               <button
@@ -401,14 +443,34 @@ function SellerInbox() {
                 <select
                   id="enquiry-status"
                   value={selectedEnquiry.status}
+                  disabled={savingId === selectedEnquiry.id}
                   onChange={(e) =>
                     updateStatus(selectedEnquiry.id, e.target.value)
                   }
                 >
-                  <option value="New">New</option>
-                  <option value="Responded">Responded</option>
-                  <option value="Closed">Closed</option>
+                  {Object.values(STATUS_LABELS).map((label) => (
+                    <option key={label} value={label}>{label}</option>
+                  ))}
                 </select>
+              </div>
+
+              <div className="inbox-notes-box">
+                <label htmlFor="enquiry-notes">Internal Notes (not sent to the customer)</label>
+                <textarea
+                  id="enquiry-notes"
+                  rows={3}
+                  maxLength={2000}
+                  value={notesDraft}
+                  onChange={(e) => setNotesDraft(e.target.value)}
+                  placeholder="e.g. Called the customer, sent a quote on WhatsApp"
+                />
+                <button
+                  type="button"
+                  onClick={saveNotes}
+                  disabled={savingId === selectedEnquiry.id || notesDraft.trim() === selectedEnquiry.notes}
+                >
+                  {savingId === selectedEnquiry.id ? <Loader2 size={14} className="seller-spin" /> : "Save Notes"}
+                </button>
               </div>
             </div>
 
@@ -420,8 +482,25 @@ function SellerInbox() {
                 Close
               </button>
 
+              {whatsappLink(selectedEnquiry.phone) && (
+                <a
+                  className="inbox-close-action"
+                  href={whatsappLink(selectedEnquiry.phone)}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <Phone size={16} />
+                  WhatsApp
+                </a>
+              )}
+
               <a
                 className="inbox-reply-action"
+                onClick={() => {
+                  if (selectedEnquiry.status !== "Responded" && selectedEnquiry.status !== "Closed") {
+                    updateStatus(selectedEnquiry.id, "Responded");
+                  }
+                }}
                 href={`mailto:${selectedEnquiry.email}?subject=${encodeURIComponent(
                   `Re: ${selectedEnquiry.subject}`
                 )}`}
@@ -434,32 +513,33 @@ function SellerInbox() {
         </div>
       )}
 
-      {/* DELETE CONFIRMATION */}
-      {showDeleteConfirm && (
+      {/* SPAM CONFIRMATION */}
+      {showSpamConfirm && (
         <div className="inbox-modal-overlay">
           <div className="inbox-delete-modal">
             <div className="inbox-delete-icon">
-              <Trash2 size={25} />
+              <Ban size={25} />
             </div>
 
-            <h3>Delete this enquiry?</h3>
+            <h3>Mark this enquiry as spam?</h3>
             <p>
-              This enquiry will be removed from the current frontend list.
+              It will be hidden from the inbox. You can still find it with the
+              Spam filter.
             </p>
 
             <div className="inbox-delete-actions">
               <button
-                onClick={() => setShowDeleteConfirm(null)}
+                onClick={() => setShowSpamConfirm(null)}
                 className="inbox-cancel-delete"
               >
                 Cancel
               </button>
 
               <button
-                onClick={deleteEnquiry}
+                onClick={markSpam}
                 className="inbox-confirm-delete"
               >
-                Delete
+                Mark as Spam
               </button>
             </div>
           </div>

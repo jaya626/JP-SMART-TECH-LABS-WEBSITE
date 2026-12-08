@@ -1,12 +1,24 @@
-﻿import { useMemo, useRef, useState } from "react";
+﻿import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Package, Plus, Search, Edit, Trash2, X, Upload, CheckCircle,
-  FileEdit, AlertCircle, ImagePlus, Video, Star, ArrowUp, ArrowDown,
-  RotateCcw, Image as ImageIcon
+  FileEdit, AlertCircle, ImagePlus, Star, ArrowUp, ArrowDown,
+  RotateCcw, Image as ImageIcon, Loader2
 } from "lucide-react";
 import "../../styles/seller/seller-products.css";
+import {
+  getSellerProducts, createSellerProduct, updateSellerProduct,
+  archiveSellerProduct, getMaterials, getSellerCategories,
+  uploadProductImages, deleteProductImage, setPrimaryProductImage,
+  reorderProductImages, adjustStock
+} from "../../services/sellerService";
+import { getApiErrorMessage } from "../../services/api";
+import { formatRupees, fromPaise, toPaise } from "../../utils/sellerFormat";
+import { SellerError, SellerLoading, SellerNotice } from "../../components/seller/SellerState";
 
-const MATERIALS = ["PLA", "PETG", "TPU", "PVA", "OTHER"];
+// Product images: same limits as the upload API (JPG, PNG, WEBP up to 5 MB).
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const UPLOAD_BATCH = 5;
 
 const COLOR_CODES = {
   white: "WHT", black: "BLK", red: "RED", blue: "BLU",
@@ -15,137 +27,16 @@ const COLOR_CODES = {
   transparent: "CLR", clear: "CLR", multiple: "MUL"
 };
 
-const initialProducts = [
-  {
-    id: 1,
-    productId: "JP2026PLA11WHT1201",
-    name: "PLA Filament - White",
-    material: "PLA",
-    category: "Filaments",
-    oldPrice: 950,
-    price: 850,
-    stock: 45,
-    status: "Active",
-    color: "White",
-    media: [],
-    description: "High-quality PLA filament suitable for everyday 3D printing.",
-    specifications: [
-      { label: "Material", value: "PLA" },
-      { label: "Filament Diameter", value: "1.75 mm" },
-      { label: "Printing Temperature", value: "190â€“220Â°C" },
-      { label: "Weight", value: "1 kg" }
-    ],
-    warranty: {
-      duration: "7 days",
-      coverage: "Manufacturing defects",
-      terms: "Contact JP SMART TECH LABS with your order details for warranty support."
-    }
-  },
-  {
-    id: 2,
-    productId: "JP2026PETG11BLK1202",
-    name: "PETG Filament - Black",
-    material: "PETG",
-    category: "Filaments",
-    oldPrice: 1350,
-    price: 1200,
-    stock: 32,
-    status: "Active",
-    color: "Black",
-    media: [],
-    description: "Durable PETG filament with excellent strength and layer adhesion.",
-    specifications: [
-      { label: "Material", value: "PETG" },
-      { label: "Filament Diameter", value: "1.75 mm" },
-      { label: "Weight", value: "1 kg" }
-    ],
-    warranty: {
-      duration: "7 days",
-      coverage: "Manufacturing defects",
-      terms: "Contact us with your order details for warranty support."
-    }
-  },
-  {
-    id: 3,
-    productId: "JP2026TPU11NAT1203",
-    name: "TPU Flexible Filament",
-    material: "TPU",
-    category: "Filaments",
-    oldPrice: 1650,
-    price: 1500,
-    stock: 0,
-    status: "Out of Stock",
-    color: "Natural",
-    media: [],
-    description: "Flexible filament for elastic and flexible 3D prints.",
-    specifications: [
-      { label: "Material", value: "TPU" },
-      { label: "Filament Diameter", value: "1.75 mm" },
-      { label: "Flexibility", value: "Flexible" }
-    ],
-    warranty: {
-      duration: "7 days",
-      coverage: "Manufacturing defects",
-      terms: "Contact us with your order details for warranty support."
-    }
-  },
-  {
-    id: 4,
-    productId: "JP2026OTH11MUL1204",
-    name: "Custom 3D Printed Model",
-    material: "OTHER",
-    category: "Custom Prints",
-    oldPrice: 2800,
-    price: 2500,
-    stock: 12,
-    status: "Active",
-    color: "Multiple",
-    media: [],
-    description: "Customized 3D printed model based on customer requirements.",
-    specifications: [
-      { label: "Process", value: "FDM 3D Printing" },
-      { label: "Material", value: "As selected" },
-      { label: "Customization", value: "Available" }
-    ],
-    warranty: {
-      duration: "7 days",
-      coverage: "Manufacturing defects",
-      terms: "Custom product warranty is subject to the agreed project specifications."
-    }
-  },
-  {
-    id: 5,
-    productId: "JP2026PVA11NAT1205",
-    name: "PVA Support Filament",
-    material: "PVA",
-    category: "Filaments",
-    oldPrice: 1950,
-    price: 1800,
-    stock: 8,
-    status: "Active",
-    color: "Natural",
-    media: [],
-    description: "Water-soluble support filament for complex prints.",
-    specifications: [
-      { label: "Material", value: "PVA" },
-      { label: "Filament Diameter", value: "1.75 mm" },
-      { label: "Solubility", value: "Water-soluble" }
-    ],
-    warranty: {
-      duration: "7 days",
-      coverage: "Manufacturing defects",
-      terms: "Keep the filament sealed and dry. Contact us for warranty support."
-    }
-  }
-];
+const KNOWN_MATERIAL_CODES = ["PLA", "PETG", "TPU", "PVA", "ABS", "ASA", "NYLON", "RESIN"];
 
 const emptyForm = {
   name: "",
   productId: "",
-  material: "PLA",
-  category: "Filaments",
+  materialIds: [],
+  categoryId: "",
   oldPrice: "",
   price: "",
+  costPrice: "",
   stock: "",
   status: "Active",
   color: "",
@@ -155,7 +46,7 @@ const emptyForm = {
 };
 
 const makeId = () =>
-  `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
 function colorCode(color) {
   const normalized = (color || "").trim().toLowerCase();
@@ -167,18 +58,20 @@ function colorCode(color) {
   return (letters.slice(0, 3) || "MUL").padEnd(3, "X");
 }
 
-function generateProductId(material, color, products) {
+function materialCode(name) {
+  const letters = String(name || "").toUpperCase().replace(/[^A-Z]/g, "");
+  return KNOWN_MATERIAL_CODES.find((code) => letters.startsWith(code)) || "OTH";
+}
+
+// JP + Year + Material + Month + Colour + Date + running number
+function generateProductId(materialName, color, products) {
   const now = new Date();
 
   const year = now.getFullYear();
   const month = String(now.getMonth() + 1).padStart(2, "0");
   const date = String(now.getDate()).padStart(2, "0");
 
-  const materialCode = MATERIALS.includes(material) && material !== "OTHER"
-    ? material
-    : "OTH";
-
-  const base = `JP${year}${materialCode}${month}${colorCode(color)}${date}`;
+  const base = `JP${year}${materialCode(materialName)}${month}${colorCode(color)}${date}`;
 
   const used = products
     .map((product) => product.productId || "")
@@ -191,8 +84,116 @@ function generateProductId(material, color, products) {
   return `${base}${next}`;
 }
 
+function displayStatus(status, stock) {
+  if (status === "archived") return "Archived";
+  if (status === "draft") return "Draft";
+  return Number(stock) === 0 ? "Out of Stock" : "Active";
+}
+
+// API product -> the shape this page works with
+function toViewProduct(product) {
+  const price = product.sale_price_paise ?? product.base_price_paise;
+  const oldPrice = product.sale_price_paise != null ? product.base_price_paise : null;
+  const stock = product.inventory?.quantity_on_hand ?? 0;
+  const materials = (product.product_materials || [])
+    .filter((item) => item.materials)
+    .map((item) => ({ id: item.material_id, name: item.materials.name }));
+
+  const media = (product.product_images || []).map((image) => ({
+    id: image.id,
+    serverId: image.id,
+    type: "image",
+    src: image.image_url,
+    name: image.alt_text || "Product image",
+    isPrimary: Boolean(image.is_primary)
+  }));
+
+  if (media.length && !media.some((item) => item.isPrimary)) {
+    media[0].isPrimary = true;
+  }
+
+  return {
+    id: product.id,
+    productId: product.sku,
+    name: product.name,
+    categoryId: product.category_id,
+    category: product.categories?.name || "Uncategorised",
+    materials,
+    material: materials.map((item) => item.name).join(", "),
+    price: fromPaise(price),
+    oldPrice: oldPrice != null ? fromPaise(oldPrice) : null,
+    costPrice: product.cost_price_paise != null ? fromPaise(product.cost_price_paise) : "",
+    stock,
+    reserved: product.inventory?.quantity_reserved ?? 0,
+    rawStatus: product.status,
+    status: displayStatus(product.status, stock),
+    color: product.color || "",
+    description: product.description || "",
+    specifications: Array.isArray(product.specifications) ? product.specifications : [],
+    warranty: product.warranty && typeof product.warranty === "object" ? product.warranty : {},
+    media,
+    image: media.find((item) => item.isPrimary)?.src || ""
+  };
+}
+
+function checkImageFile(file) {
+  if (!IMAGE_TYPES.includes(file.type)) {
+    return `${file.name}: only JPG, PNG and WEBP images are supported.`;
+  }
+  if (file.size > MAX_IMAGE_BYTES) {
+    return `${file.name} is larger than 5 MB.`;
+  }
+  return "";
+}
+
+// Makes the saved images match `items`: deletes removed ones, uploads new
+// ones, then saves the order and the primary image.
+async function syncProductImages(productId, originalMedia, items) {
+  const keptIds = new Set(items.map((item) => item.serverId).filter(Boolean));
+
+  for (const original of originalMedia) {
+    if (!keptIds.has(original.serverId)) {
+      await deleteProductImage(productId, original.serverId);
+    }
+  }
+
+  const localItems = items.filter((item) => !item.serverId && item.file);
+  const newIds = {};
+
+  for (let start = 0; start < localItems.length; start += UPLOAD_BATCH) {
+    const batch = localItems.slice(start, start + UPLOAD_BATCH);
+    const saved = await uploadProductImages(productId, batch.map((item) => item.file));
+    batch.forEach((item, index) => {
+      if (saved?.[index]?.id) newIds[item.id] = saved[index].id;
+    });
+  }
+
+  const finalIds = items
+    .map((item) => item.serverId || newIds[item.id])
+    .filter(Boolean);
+
+  if (finalIds.length > 1) {
+    await reorderProductImages(productId, finalIds);
+  }
+
+  const primary = items.find((item) => item.isPrimary) || items[0];
+  const primaryId = primary ? primary.serverId || newIds[primary.id] : null;
+  const originalPrimary = originalMedia.find((item) => item.isPrimary)?.serverId;
+
+  if (primaryId && primaryId !== originalPrimary) {
+    await setPrimaryProductImage(productId, primaryId);
+  }
+}
+
 const SellerProducts = () => {
-  const [products, setProducts] = useState(initialProducts);
+  const [products, setProducts] = useState([]);
+  const [materials, setMaterials] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [detailColumnsReady, setDetailColumnsReady] = useState(true);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [notice, setNotice] = useState(null);
+
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
@@ -203,11 +204,14 @@ const SellerProducts = () => {
   const [media, setMedia] = useState([]);
   const [formError, setFormError] = useState("");
   const [mediaError, setMediaError] = useState("");
+  const [saving, setSaving] = useState(false);
 
-  const [mediaProductId, setMediaProductId] = useState(null);
-  const [mediaProductName, setMediaProductName] = useState("");
+  const [mediaProduct, setMediaProduct] = useState(null);
   const [mediaDraft, setMediaDraft] = useState([]);
   const [mediaDraftError, setMediaDraftError] = useState("");
+  const [savingMedia, setSavingMedia] = useState(false);
+
+  const [busyId, setBusyId] = useState(null);
 
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [previewTab, setPreviewTab] = useState("Description");
@@ -216,28 +220,67 @@ const SellerProducts = () => {
   const mediaInputRef = useRef(null);
   const editMediaInputRef = useRef(null);
 
-  const totalProducts = products.length;
-  const activeProducts = products.filter((p) => p.status === "Active").length;
-  const draftProducts = products.filter((p) => p.status === "Draft").length;
-  const outOfStock = products.filter((p) => Number(p.stock) === 0).length;
+  const closeNotice = useCallback(() => setNotice(null), []);
+
+  const loadProducts = useCallback(async () => {
+    const list = await getSellerProducts();
+    setDetailColumnsReady(!list.length || "specifications" in list[0]);
+    setProducts(list.map(toViewProduct));
+  }, []);
+
+  const loadAll = useCallback(async () => {
+    setLoading(true);
+    setLoadError("");
+
+    try {
+      const [, materialList, categoryList] = await Promise.all([
+        loadProducts(),
+        getMaterials(),
+        getSellerCategories()
+      ]);
+
+      setMaterials((materialList || []).filter((item) => item.is_active !== false));
+      setCategories(categoryList || []);
+    } catch (error) {
+      setLoadError(getApiErrorMessage(error, "Unable to load your products."));
+    } finally {
+      setLoading(false);
+    }
+  }, [loadProducts]);
+
+  useEffect(() => {
+    loadAll();
+  }, [loadAll]);
+
+  const liveProducts = products.filter((p) => p.rawStatus !== "archived");
+  const totalProducts = liveProducts.length;
+  const activeProducts = liveProducts.filter((p) => p.status === "Active").length;
+  const draftProducts = liveProducts.filter((p) => p.status === "Draft").length;
+  const outOfStock = liveProducts.filter((p) => p.rawStatus === "active" && Number(p.stock) === 0).length;
 
   const filteredProducts = useMemo(() => {
-    return products.filter((product) => {
-      const term = search.toLowerCase();
+    const term = search.trim().toLowerCase();
 
+    return products.filter((product) => {
       const matchesSearch =
+        !term ||
         product.name.toLowerCase().includes(term) ||
         (product.productId || "").toLowerCase().includes(term);
 
       const matchesCategory =
-        categoryFilter === "All" || product.category === categoryFilter;
+        categoryFilter === "All" || product.categoryId === categoryFilter;
 
       const matchesStatus =
-        statusFilter === "All" || product.status === statusFilter;
+        statusFilter === "All"
+          ? product.rawStatus !== "archived"
+          : product.status === statusFilter;
 
       return matchesSearch && matchesCategory && matchesStatus;
     });
   }, [products, search, categoryFilter, statusFilter]);
+
+  const categoryOptions = (currentId) =>
+    categories.filter((category) => category.is_active || category.id === currentId);
 
   const revokeNewMedia = (items) => {
     items.forEach((item) => {
@@ -251,7 +294,9 @@ const SellerProducts = () => {
     setEditingId(null);
     setForm({
       ...emptyForm,
-      specifications: [{ label: "", value: "" }]
+      categoryId: categoryOptions()[0]?.id || "",
+      specifications: [{ label: "", value: "" }],
+      warranty: { ...emptyForm.warranty }
     });
     setMedia([]);
     setFormError("");
@@ -264,8 +309,17 @@ const SellerProducts = () => {
 
     setForm({
       ...emptyForm,
-      ...product,
+      name: product.name,
       productId: product.productId,
+      materialIds: product.materials.map((item) => item.id),
+      categoryId: product.categoryId,
+      oldPrice: product.oldPrice ?? "",
+      price: product.price,
+      costPrice: product.costPrice,
+      stock: product.stock,
+      status: product.rawStatus === "draft" ? "Draft" : product.rawStatus === "archived" ? "Archived" : "Active",
+      color: product.color,
+      description: product.description,
       specifications: product.specifications?.length
         ? product.specifications.map((item) => ({ ...item }))
         : [{ label: "", value: "" }],
@@ -275,13 +329,14 @@ const SellerProducts = () => {
       }
     });
 
-    setMedia((product.media || []).map((item) => ({ ...item })));
+    setMedia(product.media.map((item) => ({ ...item })));
     setFormError("");
     setMediaError("");
     setShowModal(true);
   };
 
   const closeModal = () => {
+    if (saving) return;
     revokeNewMedia(media);
     setShowModal(false);
     setEditingId(null);
@@ -297,6 +352,15 @@ const SellerProducts = () => {
     setForm((previous) => ({
       ...previous,
       [name]: value
+    }));
+  };
+
+  const toggleMaterial = (materialId) => {
+    setForm((previous) => ({
+      ...previous,
+      materialIds: previous.materialIds.includes(materialId)
+        ? previous.materialIds.filter((id) => id !== materialId)
+        : [...previous.materialIds, materialId]
     }));
   };
 
@@ -340,108 +404,68 @@ const SellerProducts = () => {
     }));
   };
 
-  const addMediaFiles = (files, setter, currentItems, errorSetter) => {
+  // ---------- media list helpers (shared by the form and the media manager)
+
+  const withPrimary = (items) => {
+    if (items.length && !items.some((item) => item.isPrimary)) {
+      return items.map((item, index) => ({ ...item, isPrimary: index === 0 }));
+    }
+    return items;
+  };
+
+  const addFiles = (files, setter, errorSetter) => {
     const selected = Array.from(files || []);
     if (!selected.length) return;
 
     const additions = [];
+    let problem = "";
 
     for (const file of selected) {
-      const isImage = file.type.startsWith("image/");
-      const isVideo = file.type.startsWith("video/");
-
-      if (!isImage && !isVideo) {
-        errorSetter("Only image and video files are supported.");
-        continue;
-      }
-
-      if (file.size > 50 * 1024 * 1024) {
-        errorSetter(`${file.name} is larger than 50 MB.`);
-        continue;
-      }
-
-      if (
-        isVideo &&
-        (currentItems.some((item) => item.type === "video") ||
-          additions.some((item) => item.type === "video"))
-      ) {
-        errorSetter("Only one product video is supported per product.");
+      const error = checkImageFile(file);
+      if (error) {
+        problem = error;
         continue;
       }
 
       additions.push({
         id: makeId(),
-        type: isImage ? "image" : "video",
+        type: "image",
         src: URL.createObjectURL(file),
         file,
         name: file.name,
-        isPrimary:
-          isImage &&
-          !currentItems.some((item) => item.type === "image") &&
-          !additions.some((item) => item.type === "image"),
+        isPrimary: false,
         isLocal: true
       });
     }
 
     if (additions.length) {
-      const merged = [...currentItems, ...additions];
-      const firstImageIndex = merged.findIndex(
-        (item) => item.type === "image"
+      setter((previous) => withPrimary([...previous, ...additions]));
+    }
+    errorSetter(problem);
+  };
+
+  const removeFrom = (setter) => (mediaId) => {
+    setter((previous) => {
+      const item = previous.find((entry) => entry.id === mediaId);
+      if (item?.isLocal && item.src?.startsWith("blob:")) {
+        URL.revokeObjectURL(item.src);
+      }
+      return withPrimary(
+        previous
+          .filter((entry) => entry.id !== mediaId)
+          .map((entry) => ({ ...entry, isPrimary: item?.isPrimary ? false : entry.isPrimary }))
       );
-
-      if (
-        firstImageIndex >= 0 &&
-        !merged.some((item) => item.type === "image" && item.isPrimary)
-      ) {
-        merged[firstImageIndex].isPrimary = true;
-      }
-
-      setter(merged);
-      errorSetter("");
-    }
-  };
-
-  const handleMediaUpload = (event) => {
-    addMediaFiles(
-      event.target.files,
-      setMedia,
-      media,
-      setMediaError
-    );
-
-    event.target.value = "";
-  };
-
-  const removeMedia = (mediaId) => {
-    const item = media.find((entry) => entry.id === mediaId);
-
-    if (item?.isLocal && item.src?.startsWith("blob:")) {
-      URL.revokeObjectURL(item.src);
-    }
-
-    setMedia((previous) => {
-      const next = previous.filter((entry) => entry.id !== mediaId);
-
-      if (!next.some((entry) => entry.isPrimary)) {
-        const firstImage = next.find((entry) => entry.type === "image");
-        if (firstImage) firstImage.isPrimary = true;
-      }
-
-      return next;
     });
   };
 
-  const setPrimaryImage = (mediaId) => {
-    setMedia((previous) =>
-      previous.map((item) => ({
-        ...item,
-        isPrimary: item.type === "image" && item.id === mediaId
-      }))
+  const makePrimaryIn = (setter) => (mediaId) => {
+    setter((previous) =>
+      previous.map((item) => ({ ...item, isPrimary: item.id === mediaId }))
     );
   };
 
-  const moveMedia = (index, direction) => {
-    setMedia((previous) => {
+  const moveIn = (setter) => (index, direction) => {
+    setter((previous) => {
       const next = [...previous];
       const target = index + direction;
 
@@ -453,27 +477,17 @@ const SellerProducts = () => {
     });
   };
 
-  const replaceMedia = (mediaId, file) => {
+  // Replacing an image uploads the new file and removes the old one on save.
+  const replaceIn = (setter, errorSetter) => (mediaId, file) => {
     if (!file) return;
 
-    const current = media.find((item) => item.id === mediaId);
-
-    const valid =
-      current?.type === "image"
-        ? file.type.startsWith("image/")
-        : file.type.startsWith("video/");
-
-    if (!valid) {
-      setMediaError(`Choose a ${current?.type || "valid"} file to replace this item.`);
+    const error = checkImageFile(file);
+    if (error) {
+      errorSetter(error);
       return;
     }
 
-    if (file.size > 50 * 1024 * 1024) {
-      setMediaError("File size must be below 50 MB.");
-      return;
-    }
-
-    setMedia((previous) =>
+    setter((previous) =>
       previous.map((item) => {
         if (item.id !== mediaId) return item;
 
@@ -483,6 +497,7 @@ const SellerProducts = () => {
 
         return {
           ...item,
+          serverId: null,
           src: URL.createObjectURL(file),
           file,
           name: file.name,
@@ -491,124 +506,192 @@ const SellerProducts = () => {
       })
     );
 
-    setMediaError("");
+    errorSetter("");
   };
 
-  const handleSubmit = (event) => {
+  const handleMediaUpload = (event) => {
+    addFiles(event.target.files, setMedia, setMediaError);
+    event.target.value = "";
+  };
+
+  const removeMedia = removeFrom(setMedia);
+  const setPrimaryImage = makePrimaryIn(setMedia);
+  const moveMedia = moveIn(setMedia);
+  const replaceMedia = replaceIn(setMedia, setMediaError);
+
+  // ---------- save product
+
+  const handleSubmit = async (event) => {
     event.preventDefault();
     setFormError("");
 
-    if (!form.name.trim()) {
-      setFormError("Product name is required.");
+    const name = form.name.trim();
+
+    if (name.length < 2) {
+      setFormError("Product name must be at least 2 characters.");
       return;
     }
 
-    if (!form.material || !form.color.trim()) {
-      setFormError("Select a material and enter the product colour to generate the Product ID.");
+    if (!form.categoryId) {
+      setFormError("Select a category. Create one on the Categories page if the list is empty.");
       return;
     }
 
-    if (
-      form.price === "" ||
-      !Number.isFinite(Number(form.price)) ||
-      Number(form.price) < 0
-    ) {
-      setFormError("Enter a valid selling price.");
+    if (!form.color.trim()) {
+      setFormError("Enter the product colour.");
       return;
     }
 
-    if (
-      form.oldPrice !== "" &&
-      (!Number.isFinite(Number(form.oldPrice)) || Number(form.oldPrice) < 0)
-    ) {
+    const price = Number(form.price);
+    if (form.price === "" || !Number.isFinite(price) || price <= 0) {
+      setFormError("Enter a valid selling price above ₹0.");
+      return;
+    }
+
+    const oldPrice = form.oldPrice === "" ? null : Number(form.oldPrice);
+    if (oldPrice !== null && (!Number.isFinite(oldPrice) || oldPrice < 0)) {
       setFormError("Enter a valid old price or leave it blank.");
       return;
     }
 
-    if (
-      form.oldPrice !== "" &&
-      Number(form.oldPrice) < Number(form.price)
-    ) {
+    if (oldPrice !== null && oldPrice < price) {
       setFormError("Old price should be equal to or higher than the selling price.");
       return;
     }
 
-    if (
-      form.stock === "" ||
-      !Number.isInteger(Number(form.stock)) ||
-      Number(form.stock) < 0
-    ) {
-      setFormError("Enter a valid stock quantity.");
+    if (form.costPrice !== "" && (!Number.isFinite(Number(form.costPrice)) || Number(form.costPrice) < 0)) {
+      setFormError("Enter a valid cost price or leave it blank.");
+      return;
+    }
+
+    const stock = Number(form.stock);
+    if (form.stock === "" || !Number.isInteger(stock) || stock < 0) {
+      setFormError("Enter a valid stock quantity (a whole number).");
       return;
     }
 
     const cleanSpecifications = form.specifications
       .map((item) => ({
-        label: item.label.trim(),
-        value: item.value.trim()
+        label: String(item.label || "").trim(),
+        value: String(item.value || "").trim()
       }))
       .filter((item) => item.label && item.value);
 
-    const productData = {
-      ...form,
-      name: form.name.trim(),
-      productId:
-        editingId !== null
-          ? form.productId
-          : generateProductId(form.material, form.color, products),
-      oldPrice: form.oldPrice === "" ? null : Number(form.oldPrice),
-      price: Number(form.price),
-      stock: Number(form.stock),
+    // A higher old price becomes the base price, the selling price the sale price.
+    const hasDiscount = oldPrice !== null && oldPrice > price;
+
+    const payload = {
+      name,
+      categoryId: form.categoryId,
+      basePricePaise: toPaise(hasDiscount ? oldPrice : price),
+      salePricePaise: hasDiscount ? toPaise(price) : null,
+      status: { Draft: "draft", Archived: "archived" }[form.status] || "active",
+      color: form.color.trim(),
+      description: form.description.trim(),
       specifications: cleanSpecifications,
-      media: media.map(({ file, isLocal, ...item }, index) => ({
-        ...item,
-        order: index + 1
-      })),
-      image:
-        media.find(
-          (item) => item.type === "image" && item.isPrimary
-        )?.src || "",
-      status:
-        Number(form.stock) === 0 && form.status === "Active"
-          ? "Out of Stock"
-          : form.status
+      warranty: {
+        duration: form.warranty.duration.trim(),
+        coverage: form.warranty.coverage.trim(),
+        terms: form.warranty.terms.trim()
+      },
+      materialIds: form.materialIds
     };
 
-    if (editingId !== null) {
-      setProducts((previous) =>
-        previous.map((product) =>
-          product.id === editingId
-            ? { ...product, ...productData }
-            : product
-        )
-      );
-    } else {
-      setProducts((previous) => [
-        { id: Date.now(), ...productData },
-        ...previous
-      ]);
+    if (form.costPrice !== "") {
+      payload.costPricePaise = toPaise(form.costPrice);
+    } else if (editingId) {
+      payload.costPricePaise = null;
     }
 
-    setShowModal(false);
-    setEditingId(null);
-    setForm(emptyForm);
-    setMedia([]);
-    setFormError("");
+    setSaving(true);
+
+    const existing = editingId ? products.find((item) => item.id === editingId) : null;
+    let productId = editingId;
+    let step = "save the product";
+
+    try {
+      if (editingId) {
+        await updateSellerProduct(editingId, payload);
+      } else {
+        const materialName = materials.find((item) => item.id === form.materialIds[0])?.name;
+        const created = await createSellerProduct({
+          ...payload,
+          sku: generateProductId(materialName, form.color, products)
+        });
+        productId = created.id;
+      }
+
+      step = "save the product images";
+      await syncProductImages(productId, existing?.media || [], media);
+
+      if (stock !== Number(existing?.stock ?? 0)) {
+        step = "update the stock";
+        await adjustStock(productId, {
+          mode: "set",
+          quantity: stock,
+          reason: editingId ? "Updated from product form" : "Opening stock"
+        });
+      }
+
+      revokeNewMedia(media);
+      setShowModal(false);
+      setEditingId(null);
+      setForm(emptyForm);
+      setMedia([]);
+      setNotice({ type: "success", text: editingId ? "Product updated." : "Product added." });
+      await loadProducts();
+    } catch (error) {
+      const message = getApiErrorMessage(error, `Unable to ${step}.`);
+
+      if (productId && step !== "save the product") {
+        // The product itself was saved; show the problem and keep the list current.
+        setNotice({ type: "error", text: `Product saved, but we could not ${step}: ${message}` });
+        revokeNewMedia(media);
+        setShowModal(false);
+        setEditingId(null);
+        setMedia([]);
+        await loadProducts().catch(() => {});
+      } else {
+        setFormError(message);
+      }
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleDelete = (id) => {
-    if (!window.confirm("Are you sure you want to delete this product?")) {
+  const handleArchive = async (product) => {
+    if (!window.confirm(`Archive "${product.name}"? It will be hidden from the shop. You can restore it later.`)) {
       return;
     }
 
-    setProducts((previous) =>
-      previous.filter((product) => product.id !== id)
-    );
+    setBusyId(product.id);
+    try {
+      await archiveSellerProduct(product.id);
+      setNotice({ type: "success", text: "Product archived." });
+      await loadProducts();
+    } catch (error) {
+      setNotice({ type: "error", text: getApiErrorMessage(error, "Unable to archive the product.") });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleRestore = async (product) => {
+    setBusyId(product.id);
+    try {
+      await updateSellerProduct(product.id, { status: "draft" });
+      setNotice({ type: "success", text: "Product restored as a draft. Publish it by setting the status to Active." });
+      await loadProducts();
+    } catch (error) {
+      setNotice({ type: "error", text: getApiErrorMessage(error, "Unable to restore the product.") });
+    } finally {
+      setBusyId(null);
+    }
   };
 
   const getStatusClass = (status) => {
     if (status === "Active") return "active";
-    if (status === "Draft") return "draft";
+    if (status === "Draft" || status === "Archived") return "draft";
     return "out-of-stock";
   };
 
@@ -622,176 +705,148 @@ const SellerProducts = () => {
     setSelectedProduct(null);
   };
 
+  // ---------- media manager (edits images of a saved product)
+
   const openMediaManager = (product) => {
-    setMediaProductId(product.id);
-    setMediaProductName(product.name);
-    setMediaDraft(
-      (product.media || []).map((item) => ({ ...item }))
-    );
+    setMediaProduct(product);
+    setMediaDraft(product.media.map((item) => ({ ...item })));
     setMediaDraftError("");
   };
 
   const closeMediaManager = () => {
-    setMediaProductId(null);
-    setMediaProductName("");
+    if (savingMedia) return;
+    revokeNewMedia(mediaDraft);
+    setMediaProduct(null);
     setMediaDraft([]);
     setMediaDraftError("");
   };
 
-  const updateMediaDraft = (updater) => {
-    setMediaDraft((previous) =>
-      typeof updater === "function" ? updater(previous) : updater
-    );
-  };
-
   const handleMediaManagerUpload = (event) => {
-    const selected = Array.from(event.target.files || []);
-    if (!selected.length) return;
-
-    const additions = [];
-
-    for (const file of selected) {
-      const isImage = file.type.startsWith("image/");
-      const isVideo = file.type.startsWith("video/");
-
-      if (!isImage && !isVideo) {
-        setMediaDraftError("Only image and video files are supported.");
-        continue;
-      }
-
-      if (file.size > 50 * 1024 * 1024) {
-        setMediaDraftError(`${file.name} is larger than 50 MB.`);
-        continue;
-      }
-
-      if (
-        isVideo &&
-        [...mediaDraft, ...additions].some(
-          (item) => item.type === "video"
-        )
-      ) {
-        setMediaDraftError("Only one product video is supported per product.");
-        continue;
-      }
-
-      additions.push({
-        id: makeId(),
-        type: isImage ? "image" : "video",
-        src: URL.createObjectURL(file),
-        file,
-        name: file.name,
-        isPrimary:
-          isImage &&
-          ![...mediaDraft, ...additions].some(
-            (item) => item.type === "image"
-          ),
-        isLocal: true
-      });
-    }
-
-    if (additions.length) {
-      updateMediaDraft((previous) => [...previous, ...additions]);
-      setMediaDraftError("");
-    }
-
+    addFiles(event.target.files, setMediaDraft, setMediaDraftError);
     event.target.value = "";
   };
 
-  const removeManagerMedia = (mediaId) => {
-    updateMediaDraft((previous) => {
-      const next = previous.filter((item) => item.id !== mediaId);
+  const removeManagerMedia = removeFrom(setMediaDraft);
+  const setManagerPrimary = makePrimaryIn(setMediaDraft);
+  const moveManagerMedia = moveIn(setMediaDraft);
+  const replaceManagerMedia = replaceIn(setMediaDraft, setMediaDraftError);
 
-      if (!next.some((item) => item.isPrimary)) {
-        const first = next.find((item) => item.type === "image");
-        if (first) first.isPrimary = true;
-      }
-
-      return next;
-    });
-  };
-
-  const moveManagerMedia = (index, direction) => {
-    updateMediaDraft((previous) => {
-      const next = [...previous];
-      const target = index + direction;
-
-      if (target < 0 || target >= next.length) return previous;
-
-      [next[index], next[target]] = [next[target], next[index]];
-
-      return next;
-    });
-  };
-
-  const replaceManagerMedia = (mediaId, file) => {
-    if (!file) return;
-
-    const current = mediaDraft.find((item) => item.id === mediaId);
-
-    const valid =
-      current?.type === "image"
-        ? file.type.startsWith("image/")
-        : file.type.startsWith("video/");
-
-    if (!valid) {
-      setMediaDraftError(`Choose a ${current?.type || "valid"} file to replace this item.`);
-      return;
-    }
-
-    if (file.size > 50 * 1024 * 1024) {
-      setMediaDraftError("File size must be below 50 MB.");
-      return;
-    }
-
-    updateMediaDraft((previous) =>
-      previous.map((item) =>
-        item.id === mediaId
-          ? {
-              ...item,
-              src: URL.createObjectURL(file),
-              file,
-              name: file.name,
-              isLocal: true
-            }
-          : item
-      )
-    );
-
+  const saveMediaManager = async () => {
+    setSavingMedia(true);
     setMediaDraftError("");
+
+    try {
+      await syncProductImages(mediaProduct.id, mediaProduct.media, mediaDraft);
+      revokeNewMedia(mediaDraft);
+      setMediaProduct(null);
+      setMediaDraft([]);
+      setNotice({ type: "success", text: "Product images saved." });
+      await loadProducts();
+    } catch (error) {
+      setMediaDraftError(getApiErrorMessage(error, "Unable to save the images."));
+      await loadProducts().catch(() => {});
+    } finally {
+      setSavingMedia(false);
+    }
   };
 
-  const saveMediaManager = () => {
-    setProducts((previous) =>
-      previous.map((product) => {
-        if (product.id !== mediaProductId) return product;
+  const renderMediaGrid = (items, { onPrimary, onMove, onReplace, onRemove }) => (
+    <div className="media-manager-grid">
+      {items.map((item, index) => (
+        <div className="media-manager-item" key={item.id}>
+          <div className="media-preview">
+            <img src={item.src} alt={item.name || "Product image"} />
 
-        const cleanMedia = mediaDraft.map(
-          ({ file, isLocal, ...item }, index) => ({
-            ...item,
-            order: index + 1
-          })
-        );
+            {item.isPrimary && (
+              <span className="primary-media-badge">
+                <Star size={12} fill="currentColor" />
+                Primary
+              </span>
+            )}
+          </div>
 
-        return {
-          ...product,
-          media: cleanMedia,
-          image:
-            mediaDraft.find(
-              (item) => item.type === "image" && item.isPrimary
-            )?.src || ""
-        };
-      })
+          <div className="media-item-name" title={item.name}>
+            {item.isLocal ? "New · " : ""}{item.name || `Image ${index + 1}`}
+          </div>
+
+          <div className="media-item-actions">
+            <button
+              type="button"
+              onClick={() => onPrimary(item.id)}
+              title="Set primary image"
+            >
+              <Star size={14} />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onMove(index, -1)}
+              disabled={index === 0}
+              title="Move up"
+            >
+              <ArrowUp size={14} />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onMove(index, 1)}
+              disabled={index === items.length - 1}
+              title="Move down"
+            >
+              <ArrowDown size={14} />
+            </button>
+
+            <label className="media-replace-btn" title="Replace image">
+              <RotateCcw size={14} />
+              <input
+                type="file"
+                accept={IMAGE_TYPES.join(",")}
+                hidden
+                onChange={(event) => {
+                  onReplace(item.id, event.target.files?.[0]);
+                  event.target.value = "";
+                }}
+              />
+            </label>
+
+            <button
+              type="button"
+              className="media-remove-btn"
+              onClick={() => onRemove(item.id)}
+              title="Remove image"
+            >
+              <Trash2 size={14} />
+            </button>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+
+  if (loading) {
+    return (
+      <div className="seller-products">
+        <SellerLoading label="Loading your products..." />
+      </div>
     );
+  }
 
-    closeMediaManager();
-  };
+  if (loadError) {
+    return (
+      <div className="seller-products">
+        <SellerError message={loadError} onRetry={loadAll} />
+      </div>
+    );
+  }
 
   return (
     <div className="seller-products">
+      <SellerNotice notice={notice} onClose={closeNotice} />
+
       <section className="products-page-header">
         <div>
           <h2>My Products</h2>
-          <p>Manage your products, pricing, media and availability.</p>
+          <p>Manage your products, pricing, images and availability.</p>
         </div>
 
         <button className="add-product-btn" onClick={openAddModal}>
@@ -799,6 +854,14 @@ const SellerProducts = () => {
           Add New Product
         </button>
       </section>
+
+      {!detailColumnsReady && (
+        <p className="seller-inline-note warning">
+          Colour, cost price, specifications and warranty are not saved yet:
+          the database update for them (migration 033) has not been applied.
+          Everything else saves normally.
+        </p>
+      )}
 
       <section className="product-stats-grid">
         <div className="product-stat-card">
@@ -847,7 +910,7 @@ const SellerProducts = () => {
           <div>
             <h3>Product Catalogue</h3>
             <p>
-              Showing {filteredProducts.length} of {totalProducts} products
+              Showing {filteredProducts.length} of {products.length} products
             </p>
           </div>
         </div>
@@ -869,9 +932,11 @@ const SellerProducts = () => {
             className="product-filter"
           >
             <option value="All">All Categories</option>
-            <option value="Filaments">Filaments</option>
-            <option value="Custom Prints">Custom Prints</option>
-            <option value="Prototypes">Prototypes</option>
+            {categories.map((category) => (
+              <option key={category.id} value={category.id}>
+                {category.name}
+              </option>
+            ))}
           </select>
 
           <select
@@ -879,10 +944,11 @@ const SellerProducts = () => {
             onChange={(event) => setStatusFilter(event.target.value)}
             className="product-filter"
           >
-            <option value="All">All Status</option>
+            <option value="All">All (not archived)</option>
             <option value="Active">Active</option>
             <option value="Draft">Draft</option>
             <option value="Out of Stock">Out of Stock</option>
+            <option value="Archived">Archived</option>
           </select>
         </div>
 
@@ -892,7 +958,7 @@ const SellerProducts = () => {
               <tr>
                 <th>Product</th>
                 <th>Category</th>
-                <th>Media</th>
+                <th>Images</th>
                 <th>Price</th>
                 <th>Stock</th>
                 <th>Status</th>
@@ -902,19 +968,10 @@ const SellerProducts = () => {
 
             <tbody>
               {filteredProducts.map((product) => {
-                const images = (product.media || []).filter(
-                  (item) => item.type === "image"
-                );
-
-                const videos = (product.media || []).filter(
-                  (item) => item.type === "video"
-                );
-
-                const primary =
-                  images.find((item) => item.isPrimary) || images[0];
+                const archived = product.rawStatus === "archived";
 
                 return (
-                  <tr key={product.id}>
+                  <tr key={product.id} className={busyId === product.id ? "seller-busy" : ""}>
                     <td>
                       <button
                         type="button"
@@ -922,11 +979,8 @@ const SellerProducts = () => {
                         onClick={() => openProductPreview(product)}
                       >
                         <span className="product-thumbnail">
-                          {primary?.src || product.image ? (
-                            <img
-                              src={primary?.src || product.image}
-                              alt={product.name}
-                            />
+                          {product.image ? (
+                            <img src={product.image} alt={product.name} />
                           ) : (
                             <Package size={24} />
                           )}
@@ -953,10 +1007,7 @@ const SellerProducts = () => {
                       >
                         <ImageIcon size={15} />
                         Manage
-                        <span>{images.length} img</span>
-                        {videos.length > 0 && (
-                          <span>{videos.length} video</span>
-                        )}
+                        <span>{product.media.length} img</span>
                       </button>
                     </td>
 
@@ -965,7 +1016,7 @@ const SellerProducts = () => {
                         ₹{Number(product.price).toLocaleString("en-IN")}
                       </strong>
 
-                      {product.oldPrice &&
+                      {product.oldPrice != null &&
                         Number(product.oldPrice) > Number(product.price) && (
                           <del>
                             ₹{Number(product.oldPrice).toLocaleString("en-IN")}
@@ -1007,13 +1058,23 @@ const SellerProducts = () => {
                           <Edit size={16} />
                         </button>
 
-                        <button
-                          className="product-action delete"
-                          title="Delete product"
-                          onClick={() => handleDelete(product.id)}
-                        >
-                          <Trash2 size={16} />
-                        </button>
+                        {archived ? (
+                          <button
+                            className="product-action edit"
+                            title="Restore product"
+                            onClick={() => handleRestore(product)}
+                          >
+                            <RotateCcw size={16} />
+                          </button>
+                        ) : (
+                          <button
+                            className="product-action delete"
+                            title="Archive product"
+                            onClick={() => handleArchive(product)}
+                          >
+                            <Trash2 size={16} />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -1026,7 +1087,11 @@ const SellerProducts = () => {
                     <div className="products-empty-state">
                       <Package size={38} />
                       <h3>No Products Found</h3>
-                      <p>Try changing your search or filters.</p>
+                      <p>
+                        {products.length
+                          ? "Try changing your search or filters."
+                          : "Add your first product to get started."}
+                      </p>
                     </div>
                   </td>
                 </tr>
@@ -1038,15 +1103,8 @@ const SellerProducts = () => {
 
       {selectedProduct && (() => {
         const product = selectedProduct;
-
-        const gallery = (product.media || []).filter(
-          (item) => item.type === "image" || item.type === "video"
-        );
-
-        const activeMedia =
-          gallery[previewMediaIndex] ||
-          gallery.find((item) => item.isPrimary) ||
-          null;
+        const gallery = product.media;
+        const activeMedia = gallery[previewMediaIndex] || gallery[0] || null;
 
         const discount =
           product.oldPrice && product.oldPrice > product.price
@@ -1085,13 +1143,8 @@ const SellerProducts = () => {
               <div className="product-preview-content">
                 <section className="preview-gallery-column">
                   <div className="preview-main-media">
-                    {activeMedia?.type === "video" ? (
-                      <video src={activeMedia.src} controls />
-                    ) : activeMedia?.src || product.image ? (
-                      <img
-                        src={activeMedia?.src || product.image}
-                        alt={product.name}
-                      />
+                    {activeMedia?.src ? (
+                      <img src={activeMedia.src} alt={product.name} />
                     ) : (
                       <div className="preview-no-image">
                         <Package size={54} />
@@ -1105,22 +1158,16 @@ const SellerProducts = () => {
                       {gallery.map((item, index) => (
                         <button
                           type="button"
-                          key={item.id || index}
+                          key={item.id}
                           className={
                             previewMediaIndex === index ? "active" : ""
                           }
                           onClick={() => setPreviewMediaIndex(index)}
                         >
-                          {item.type === "video" ? (
-                            <span className="preview-video-thumb">
-                              <Video size={20} />
-                            </span>
-                          ) : (
-                            <img
-                              src={item.src}
-                              alt={`${product.name} ${index + 1}`}
-                            />
-                          )}
+                          <img
+                            src={item.src}
+                            alt={`${product.name} ${index + 1}`}
+                          />
                         </button>
                       ))}
                     </div>
@@ -1166,13 +1213,20 @@ const SellerProducts = () => {
                   <div className="preview-attributes">
                     <div>
                       <span>Material</span>
-                      <strong>{product.material || "â€”"}</strong>
+                      <strong>{product.material || "—"}</strong>
                     </div>
 
                     <div>
                       <span>Colour</span>
-                      <strong>{product.color || "â€”"}</strong>
+                      <strong>{product.color || "—"}</strong>
                     </div>
+
+                    {product.costPrice !== "" && (
+                      <div>
+                        <span>Cost Price</span>
+                        <strong>{formatRupees(toPaise(product.costPrice))}</strong>
+                      </div>
+                    )}
                   </div>
                 </section>
               </div>
@@ -1277,20 +1331,21 @@ const SellerProducts = () => {
             <div className="product-modal-header">
               <div>
                 <h2>{editingId ? "Edit Product" : "Add New Product"}</h2>
-                <p>Enter product details, media, specifications and warranty.</p>
+                <p>Enter product details, images, specifications and warranty.</p>
               </div>
 
               <button
                 className="product-modal-close"
                 onClick={closeModal}
                 aria-label="Close modal"
+                disabled={saving}
               >
                 <X size={21} />
               </button>
             </div>
 
             <form onSubmit={handleSubmit}>
-              <div className="product-modal-body">
+              <div className={`product-modal-body ${saving ? "seller-busy" : ""}`}>
                 <section className="product-form-section">
                   <div className="product-section-heading">
                     <span>01</span>
@@ -1308,6 +1363,7 @@ const SellerProducts = () => {
                         value={form.name}
                         onChange={handleChange}
                         placeholder="Enter product name"
+                        maxLength={150}
                         required
                       />
                     </div>
@@ -1337,31 +1393,51 @@ const SellerProducts = () => {
                       </small>
                     </div>
 
-                    <div className="product-form-group">
-                      <label>Material *</label>
-                      <select
-                        name="material"
-                        value={form.material}
-                        onChange={handleChange}
-                      >
-                        {MATERIALS.map((material) => (
-                          <option key={material} value={material}>
-                            {material === "OTHER" ? "Other / Custom" : material}
-                          </option>
-                        ))}
-                      </select>
+                    <div className="product-form-group full">
+                      <label>Materials</label>
+                      {materials.length ? (
+                        <div className="seller-check-list">
+                          {materials.map((material) => {
+                            const checked = form.materialIds.includes(material.id);
+                            return (
+                              <label
+                                key={material.id}
+                                className={`seller-check-chip ${checked ? "selected" : ""}`}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() => toggleMaterial(material.id)}
+                                />
+                                {material.name}
+                              </label>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <small className="field-hint">No materials have been set up yet.</small>
+                      )}
+                      <small className="field-hint">
+                        The first selected material is used in the Product ID.
+                      </small>
                     </div>
 
                     <div className="product-form-group">
                       <label>Category *</label>
                       <select
-                        name="category"
-                        value={form.category}
+                        name="categoryId"
+                        value={form.categoryId}
                         onChange={handleChange}
+                        required
                       >
-                        <option value="Filaments">Filaments</option>
-                        <option value="Custom Prints">Custom Prints</option>
-                        <option value="Prototypes">Prototypes</option>
+                        <option value="" disabled>
+                          {categories.length ? "Select a category" : "No categories yet"}
+                        </option>
+                        {categoryOptions(form.categoryId).map((category) => (
+                          <option key={category.id} value={category.id}>
+                            {category.name}
+                          </option>
+                        ))}
                       </select>
                     </div>
 
@@ -1372,6 +1448,7 @@ const SellerProducts = () => {
                         value={form.color}
                         onChange={handleChange}
                         placeholder="Example: White"
+                        maxLength={50}
                         required
                       />
                     </div>
@@ -1397,8 +1474,11 @@ const SellerProducts = () => {
                         value={form.status}
                         onChange={handleChange}
                       >
-                        <option value="Active">Active</option>
-                        <option value="Draft">Draft</option>
+                        <option value="Active">Active (visible in shop)</option>
+                        <option value="Draft">Draft (hidden)</option>
+                        {form.status === "Archived" && (
+                          <option value="Archived">Archived</option>
+                        )}
                       </select>
                     </div>
                   </div>
@@ -1409,7 +1489,7 @@ const SellerProducts = () => {
                     <span>02</span>
                     <div>
                       <h3>Pricing</h3>
-                      <p>Set the original price and current selling price</p>
+                      <p>Set the original price, selling price and your cost</p>
                     </div>
                   </div>
 
@@ -1435,13 +1515,29 @@ const SellerProducts = () => {
                       <input
                         type="number"
                         name="price"
-                        min="0"
+                        min="0.01"
                         step="0.01"
                         value={form.price}
                         onChange={handleChange}
                         placeholder="Example: 999"
                         required
                       />
+                    </div>
+
+                    <div className="product-form-group">
+                      <label>Cost Price (₹)</label>
+                      <input
+                        type="number"
+                        name="costPrice"
+                        min="0"
+                        step="0.01"
+                        value={form.costPrice}
+                        onChange={handleChange}
+                        placeholder="Example: 600"
+                      />
+                      <small className="field-hint">
+                        Private. Used for profit in Sales &amp; Analytics.
+                      </small>
                     </div>
                   </div>
 
@@ -1464,8 +1560,8 @@ const SellerProducts = () => {
                   <div className="product-section-heading">
                     <span>03</span>
                     <div>
-                      <h3>Product Media</h3>
-                      <p>Add multiple product images and one product video</p>
+                      <h3>Product Images</h3>
+                      <p>Add product images and choose the primary one</p>
                     </div>
                   </div>
 
@@ -1475,11 +1571,8 @@ const SellerProducts = () => {
                     </div>
 
                     <div>
-                      <strong>Upload product images or video</strong>
-                      <p>
-                        Images: PNG, JPG, WEBP Â· Video: MP4, WEBM Â· Max 50 MB
-                        each
-                      </p>
+                      <strong>Upload product images</strong>
+                      <p>PNG, JPG or WEBP · Max 5 MB each</p>
                     </div>
 
                     <button
@@ -1494,7 +1587,7 @@ const SellerProducts = () => {
                     <input
                       ref={mediaInputRef}
                       type="file"
-                      accept="image/*,video/mp4,video/webm"
+                      accept={IMAGE_TYPES.join(",")}
                       multiple
                       hidden
                       onChange={handleMediaUpload}
@@ -1502,99 +1595,16 @@ const SellerProducts = () => {
                   </div>
 
                   {media.length > 0 ? (
-                    <div className="media-manager-grid">
-                      {media.map((item, index) => (
-                        <div className="media-manager-item" key={item.id}>
-                          <div className="media-preview">
-                            {item.type === "image" ? (
-                              <img
-                                src={item.src}
-                                alt={item.name || "Product image"}
-                              />
-                            ) : (
-                              <video src={item.src} controls />
-                            )}
-
-                            {item.isPrimary && (
-                              <span className="primary-media-badge">
-                                <Star size={12} fill="currentColor" />
-                                Primary
-                              </span>
-                            )}
-                          </div>
-
-                          <div className="media-item-name" title={item.name}>
-                            {item.name || `Media ${index + 1}`}
-                          </div>
-
-                          <div className="media-item-actions">
-                            {item.type === "image" && (
-                              <button
-                                type="button"
-                                onClick={() => setPrimaryImage(item.id)}
-                                title="Set primary image"
-                              >
-                                <Star size={14} />
-                              </button>
-                            )}
-
-                            <button
-                              type="button"
-                              onClick={() => moveMedia(index, -1)}
-                              disabled={index === 0}
-                              title="Move up"
-                            >
-                              <ArrowUp size={14} />
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => moveMedia(index, 1)}
-                              disabled={index === media.length - 1}
-                              title="Move down"
-                            >
-                              <ArrowDown size={14} />
-                            </button>
-
-                            <label
-                              className="media-replace-btn"
-                              title="Replace media"
-                            >
-                              <RotateCcw size={14} />
-                              <input
-                                type="file"
-                                accept={
-                                  item.type === "image"
-                                    ? "image/*"
-                                    : "video/mp4,video/webm"
-                                }
-                                hidden
-                                onChange={(event) => {
-                                  replaceMedia(
-                                    item.id,
-                                    event.target.files?.[0]
-                                  );
-                                  event.target.value = "";
-                                }}
-                              />
-                            </label>
-
-                            <button
-                              type="button"
-                              className="media-remove-btn"
-                              onClick={() => removeMedia(item.id)}
-                              title="Remove media"
-                            >
-                              <Trash2 size={14} />
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
+                    renderMediaGrid(media, {
+                      onPrimary: setPrimaryImage,
+                      onMove: moveMedia,
+                      onReplace: replaceMedia,
+                      onRemove: removeMedia
+                    })
                   ) : (
                     <div className="media-empty">
                       <ImagePlus size={22} />
-                      <span>No media added yet</span>
+                      <span>No images added yet</span>
                     </div>
                   )}
 
@@ -1620,6 +1630,7 @@ const SellerProducts = () => {
                     <textarea
                       name="description"
                       rows="4"
+                      maxLength={10000}
                       value={form.description}
                       onChange={handleChange}
                       placeholder="Enter a detailed product description..."
@@ -1647,6 +1658,7 @@ const SellerProducts = () => {
                       >
                         <input
                           value={spec.label}
+                          maxLength={80}
                           onChange={(event) =>
                             updateSpecification(
                               index,
@@ -1659,6 +1671,7 @@ const SellerProducts = () => {
 
                         <input
                           value={spec.value}
+                          maxLength={300}
                           onChange={(event) =>
                             updateSpecification(
                               index,
@@ -1684,6 +1697,7 @@ const SellerProducts = () => {
                       type="button"
                       className="add-specification-btn"
                       onClick={addSpecification}
+                      disabled={form.specifications.length >= 30}
                     >
                       <Plus size={15} />
                       Add Specification
@@ -1705,6 +1719,7 @@ const SellerProducts = () => {
                       <label>Warranty Duration</label>
                       <input
                         name="duration"
+                        maxLength={120}
                         value={form.warranty.duration}
                         onChange={handleWarrantyChange}
                         placeholder="Example: 7 days / 6 months"
@@ -1715,6 +1730,7 @@ const SellerProducts = () => {
                       <label>Warranty Coverage</label>
                       <input
                         name="coverage"
+                        maxLength={120}
                         value={form.warranty.coverage}
                         onChange={handleWarrantyChange}
                         placeholder="Example: Manufacturing defects"
@@ -1726,6 +1742,7 @@ const SellerProducts = () => {
                       <textarea
                         name="terms"
                         rows="3"
+                        maxLength={2000}
                         value={form.warranty.terms}
                         onChange={handleWarrantyChange}
                         placeholder="Enter warranty conditions and instructions..."
@@ -1747,12 +1764,14 @@ const SellerProducts = () => {
                   type="button"
                   className="product-cancel-btn"
                   onClick={closeModal}
+                  disabled={saving}
                 >
                   Cancel
                 </button>
 
-                <button type="submit" className="product-save-btn">
-                  {editingId ? "Save Changes" : "Add Product"}
+                <button type="submit" className="product-save-btn" disabled={saving}>
+                  {saving && <Loader2 size={15} className="seller-spin" />}
+                  {saving ? "Saving..." : editingId ? "Save Changes" : "Add Product"}
                 </button>
               </div>
             </form>
@@ -1760,7 +1779,7 @@ const SellerProducts = () => {
         </div>
       )}
 
-      {mediaProductId !== null && (
+      {mediaProduct && (
         <div
           className="product-modal-overlay media-modal-overlay"
           onClick={(event) => {
@@ -1772,28 +1791,29 @@ const SellerProducts = () => {
           <div className="product-modal media-modal">
             <div className="product-modal-header">
               <div>
-                <h2>Manage Product Media</h2>
-                <p>{mediaProductName}</p>
+                <h2>Manage Product Images</h2>
+                <p>{mediaProduct.name}</p>
               </div>
 
               <button
                 className="product-modal-close"
                 onClick={closeMediaManager}
                 aria-label="Close media manager"
+                disabled={savingMedia}
               >
                 <X size={21} />
               </button>
             </div>
 
-            <div className="product-modal-body">
+            <div className={`product-modal-body ${savingMedia ? "seller-busy" : ""}`}>
               <div className="media-upload-drop">
                 <div className="media-upload-icon">
                   <ImagePlus size={24} />
                 </div>
 
                 <div>
-                  <strong>Add images or video</strong>
-                  <p>One video maximum Â· 50 MB maximum per file</p>
+                  <strong>Add images</strong>
+                  <p>PNG, JPG or WEBP · 5 MB maximum per file</p>
                 </div>
 
                 <button
@@ -1802,13 +1822,13 @@ const SellerProducts = () => {
                   onClick={() => editMediaInputRef.current?.click()}
                 >
                   <Upload size={15} />
-                  Add Media
+                  Add Images
                 </button>
 
                 <input
                   ref={editMediaInputRef}
                   type="file"
-                  accept="image/*,video/mp4,video/webm"
+                  accept={IMAGE_TYPES.join(",")}
                   multiple
                   hidden
                   onChange={handleMediaManagerUpload}
@@ -1816,108 +1836,16 @@ const SellerProducts = () => {
               </div>
 
               {mediaDraft.length ? (
-                <div className="media-manager-grid">
-                  {mediaDraft.map((item, index) => (
-                    <div className="media-manager-item" key={item.id}>
-                      <div className="media-preview">
-                        {item.type === "image" ? (
-                          <img
-                            src={item.src}
-                            alt={item.name || "Product image"}
-                          />
-                        ) : (
-                          <video src={item.src} controls />
-                        )}
-
-                        {item.isPrimary && (
-                          <span className="primary-media-badge">
-                            <Star size={12} fill="currentColor" />
-                            Primary
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="media-item-name" title={item.name}>
-                        {item.name || `Media ${index + 1}`}
-                      </div>
-
-                      <div className="media-item-actions">
-                        {item.type === "image" && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              updateMediaDraft((previous) =>
-                                previous.map((entry) => ({
-                                  ...entry,
-                                  isPrimary:
-                                    entry.type === "image" &&
-                                    entry.id === item.id
-                                }))
-                              )
-                            }
-                            title="Set primary image"
-                          >
-                            <Star size={14} />
-                          </button>
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={() => moveManagerMedia(index, -1)}
-                          disabled={index === 0}
-                          title="Move up"
-                        >
-                          <ArrowUp size={14} />
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => moveManagerMedia(index, 1)}
-                          disabled={index === mediaDraft.length - 1}
-                          title="Move down"
-                        >
-                          <ArrowDown size={14} />
-                        </button>
-
-                        <label
-                          className="media-replace-btn"
-                          title="Replace media"
-                        >
-                          <RotateCcw size={14} />
-                          <input
-                            type="file"
-                            accept={
-                              item.type === "image"
-                                ? "image/*"
-                                : "video/mp4,video/webm"
-                            }
-                            hidden
-                            onChange={(event) => {
-                              replaceManagerMedia(
-                                item.id,
-                                event.target.files?.[0]
-                              );
-                              event.target.value = "";
-                            }}
-                          />
-                        </label>
-
-                        <button
-                          type="button"
-                          className="media-remove-btn"
-                          onClick={() => removeManagerMedia(item.id)}
-                          title="Remove media"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                renderMediaGrid(mediaDraft, {
+                  onPrimary: setManagerPrimary,
+                  onMove: moveManagerMedia,
+                  onReplace: replaceManagerMedia,
+                  onRemove: removeManagerMedia
+                })
               ) : (
                 <div className="media-empty">
                   <ImagePlus size={22} />
-                  <span>No media added yet</span>
+                  <span>No images added yet</span>
                 </div>
               )}
 
@@ -1934,6 +1862,7 @@ const SellerProducts = () => {
                 type="button"
                 className="product-cancel-btn"
                 onClick={closeMediaManager}
+                disabled={savingMedia}
               >
                 Cancel
               </button>
@@ -1942,8 +1871,10 @@ const SellerProducts = () => {
                 type="button"
                 className="product-save-btn"
                 onClick={saveMediaManager}
+                disabled={savingMedia}
               >
-                Save Media
+                {savingMedia && <Loader2 size={15} className="seller-spin" />}
+                {savingMedia ? "Saving..." : "Save Images"}
               </button>
             </div>
           </div>

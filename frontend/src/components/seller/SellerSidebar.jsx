@@ -19,9 +19,11 @@ import {
 } from "lucide-react";
 
 import { logoutUser } from "../../services/authService";
+import useSellerIdentity from "../../hooks/useSellerIdentity";
 
 const SellerSidebar = ({ isOpen, closeSidebar }) => {
   const navigate = useNavigate();
+  const seller = useSellerIdentity();
 
   // Previously only linked to /login and left the session in storage.
   const handleLogout = async (event) => {
@@ -190,11 +192,11 @@ const SellerSidebar = ({ isOpen, closeSidebar }) => {
 
         <div className="seller-sidebar-footer">
           <div className="seller-profile-mini">
-            <div className="seller-avatar">S</div>
+            <div className="seller-avatar">{seller.initials}</div>
 
             <div className="seller-profile-info">
-              <strong>Seller Account</strong>
-              <span>JP Store Manager</span>
+              <strong>{seller.name}</strong>
+              <span>{seller.email || seller.roleLabel}</span>
             </div>
           </div>
 

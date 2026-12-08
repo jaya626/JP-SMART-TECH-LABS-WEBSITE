@@ -1,5 +1,4 @@
-
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   UserRound,
   Building2,
@@ -7,72 +6,35 @@ import {
   ShieldCheck,
   Bell,
   Store,
-  Camera,
   Save,
   Eye,
   EyeOff,
   CheckCircle,
   Mail,
-  Phone,
-  MapPin,
   LockKeyhole,
-  Globe,
-  Upload,
+  AlertCircle,
 } from "lucide-react";
 
 import "../../styles/seller/seller-settings.css";
+import {
+  getSellerProfile,
+  updateSellerProfile,
+  getStoreSettings,
+  saveStoreSetting,
+} from "../../services/sellerService";
+import { changePassword } from "../../services/authService";
+import { getApiErrorMessage } from "../../services/api";
+import { SellerError, SellerLoading } from "../../components/seller/SellerState";
 
-const initialProfile = {
-  fullName: "JP Smart Tech Labs",
-  email: "jpsmarttechlabs@gmail.com",
-  phone: "+91 8600635597",
-  designation: "Store Owner",
-  bio: "3D printing, prototyping and customized manufacturing solutions.",
-};
-
-const initialBusiness = {
-  businessName: "JP SMART TECH LABS",
-  businessType: "3D Printing & Prototyping",
-  gstin: "",
-  pan: "",
-  website: "",
-  address: "Coimbatore",
-  city: "Coimbatore",
-  state: "Tamil Nadu",
-  pincode: "",
-  country: "India",
-};
-
-const initialBank = {
-  accountHolder: "JP SMART TECH LABS",
+const emptyBank = {
+  accountHolder: "",
   bankName: "",
   accountNumber: "",
   confirmAccountNumber: "",
   ifsc: "",
   accountType: "Current Account",
-};
-
-const initialNotifications = {
-  newOrders: true,
-  paymentUpdates: true,
-  orderUpdates: true,
-  customerEnquiries: true,
-  lowStock: true,
-  promotionalEmails: false,
-  weeklyReports: true,
-};
-
-const initialStore = {
-  storeName: "JP SMART TECH LABS",
-  storeDescription:
-    "Your destination for quality 3D printing, materials and customized prototypes.",
-  storeUrl: "",
-  currency: "INR",
-  language: "English",
-  shippingProcessing: "2-3 business days",
-  returnPolicy: "7 days",
-  storeVisibility: true,
-  acceptOrders: true,
+  accountNumberMasked: "",
+  hasAccountNumber: false,
 };
 
 const settingTabs = [
@@ -84,24 +46,70 @@ const settingTabs = [
   { id: "store", label: "Store Preferences", icon: Store },
 ];
 
+// Settings values without the bookkeeping field the API adds.
+const withoutMeta = (value) => {
+  const { updatedAt, ...rest } = value || {};
+  void updatedAt;
+  return rest;
+};
+
+const initialsOf = (name) =>
+  String(name || "JP")
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
 function SellerSettings() {
   const [activeTab, setActiveTab] = useState("profile");
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
 
-  const [profile, setProfile] = useState(initialProfile);
-  const [business, setBusiness] = useState(initialBusiness);
-  const [bank, setBank] = useState(initialBank);
-  const [notifications, setNotifications] = useState(initialNotifications);
-  const [store, setStore] = useState(initialStore);
+  const [profile, setProfile] = useState({ fullName: "", email: "", phone: "", designation: "", bio: "" });
+  const [business, setBusiness] = useState({});
+  const [bank, setBank] = useState(emptyBank);
+  const [notifications, setNotifications] = useState({});
+  const [store, setStore] = useState({});
 
-  const [profileImage, setProfileImage] = useState("");
   const [showAccountNumber, setShowAccountNumber] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
 
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState(null);
   const [saving, setSaving] = useState(false);
+
+  const loadPage = useCallback(async () => {
+    setLoading(true);
+    setLoadError("");
+    try {
+      const [account, settings] = await Promise.all([getSellerProfile(), getStoreSettings()]);
+      const owner = withoutMeta(settings.owner_profile);
+
+      setProfile({
+        fullName: account.full_name || "",
+        email: account.email || "",
+        phone: account.phone || "",
+        designation: owner.designation || "",
+        bio: owner.bio || "",
+      });
+      setBusiness(withoutMeta(settings.business));
+      setBank({ ...emptyBank, ...withoutMeta(settings.bank), accountNumber: "", confirmAccountNumber: "" });
+      setNotifications(withoutMeta(settings.notifications));
+      setStore(withoutMeta(settings.store_profile));
+    } catch (error) {
+      setLoadError(getApiErrorMessage(error, "Unable to load your settings."));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadPage();
+  }, [loadPage]);
 
   const updateField = (setter, field, value) => {
     setter((previous) => ({
@@ -110,87 +118,103 @@ function SellerSettings() {
     }));
   };
 
-  const showNotice = (message) => {
-    setNotice(message);
-    window.setTimeout(() => setNotice(""), 3000);
+  const showNotice = (message, type = "success") => {
+    setNotice({ text: message, type });
+    window.setTimeout(() => setNotice(null), type === "error" ? 6000 : 3500);
   };
 
-  const handleSave = () => {
+  const saveProfile = async () => {
+    if (profile.fullName.trim().length < 2) {
+      throw new Error("Please enter your name (at least 2 characters).");
+    }
+
+    const saved = await updateSellerProfile({
+      fullName: profile.fullName.trim(),
+      phone: profile.phone.trim(),
+    });
+
+    await saveStoreSetting("owner_profile", {
+      designation: profile.designation,
+      bio: profile.bio,
+    });
+
+    setProfile((previous) => ({ ...previous, fullName: saved.full_name, phone: saved.phone || "" }));
+    // Let the navbar and sidebar pick up the new name.
+    window.dispatchEvent(new CustomEvent("jp-seller-profile-updated", { detail: saved }));
+  };
+
+  const saveBank = async () => {
+    const accountNumber = bank.accountNumber.replace(/\s/g, "");
+    const confirmNumber = bank.confirmAccountNumber.replace(/\s/g, "");
+
+    if (accountNumber && accountNumber !== confirmNumber) {
+      throw new Error("Bank account numbers do not match.");
+    }
+
+    if (accountNumber && !/^[0-9]{9,18}$/.test(accountNumber)) {
+      throw new Error("Please enter a valid account number (9 to 18 digits).");
+    }
+
+    const saved = await saveStoreSetting("bank", {
+      accountHolder: bank.accountHolder,
+      bankName: bank.bankName,
+      accountNumber,
+      confirmAccountNumber: confirmNumber,
+      ifsc: bank.ifsc,
+      accountType: bank.accountType,
+    });
+
+    setBank({ ...emptyBank, ...withoutMeta(saved), accountNumber: "", confirmAccountNumber: "" });
+  };
+
+  const handleSave = async () => {
     setSaving(true);
 
-    window.setTimeout(() => {
+    try {
+      if (activeTab === "profile") await saveProfile();
+      if (activeTab === "business") setBusiness(withoutMeta(await saveStoreSetting("business", business)));
+      if (activeTab === "bank") await saveBank();
+      if (activeTab === "notifications") {
+        setNotifications(withoutMeta(await saveStoreSetting("notifications", notifications)));
+      }
+      if (activeTab === "store") setStore(withoutMeta(await saveStoreSetting("store_profile", store)));
+
+      showNotice("Settings saved.");
+    } catch (error) {
+      showNotice(getApiErrorMessage(error, "Unable to save your settings."), "error");
+    } finally {
       setSaving(false);
-      showNotice("Settings saved in this demo session.");
-    }, 500);
+    }
   };
 
-  const handleProfileImage = (event) => {
-    const file = event.target.files?.[0];
-
-    if (!file) return;
-
-    if (!file.type.startsWith("image/")) {
-      showNotice("Please select a valid image.");
-      return;
-    }
-
-    if (file.size > 5 * 1024 * 1024) {
-      showNotice("Image size must be below 5MB.");
-      return;
-    }
-
-    const reader = new FileReader();
-
-    reader.onload = () => {
-      setProfileImage(reader.result);
-      showNotice("Profile photo preview updated.");
-    };
-
-    reader.readAsDataURL(file);
-  };
-
-  const handlePasswordUpdate = () => {
+  const handlePasswordUpdate = async () => {
     if (!currentPassword || !newPassword || !confirmPassword) {
-      showNotice("Please complete all password fields.");
+      showNotice("Please complete all password fields.", "error");
       return;
     }
 
     if (newPassword.length < 8) {
-      showNotice("New password must contain at least 8 characters.");
+      showNotice("New password must contain at least 8 characters.", "error");
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      showNotice("New password and confirmation do not match.");
+      showNotice("New password and confirmation do not match.", "error");
       return;
     }
 
-    setCurrentPassword("");
-    setNewPassword("");
-    setConfirmPassword("");
-
-    showNotice("Demo password validation completed. Backend required to update it.");
-  };
-
-  const handleBankSave = () => {
-    if (
-      bank.accountNumber &&
-      bank.confirmAccountNumber &&
-      bank.accountNumber !== bank.confirmAccountNumber
-    ) {
-      showNotice("Bank account numbers do not match.");
-      return;
+    setSaving(true);
+    try {
+      const message = await changePassword({ currentPassword, newPassword, confirmPassword });
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      showNotice(message || "Password updated.");
+    } catch (error) {
+      showNotice(getApiErrorMessage(error, "Unable to update the password."), "error");
+    } finally {
+      setSaving(false);
     }
-
-    if (
-      bank.accountNumber &&
-      bank.accountNumber.length < 9
-    ) {
-      showNotice("Please enter a valid account number.");
-      return;
-    }
-
-    handleSave();
   };
 
   const renderInput = (
@@ -287,6 +311,22 @@ function SellerSettings() {
     (tab) => tab.id === activeTab
   );
 
+  if (loading) {
+    return (
+      <div className="seller-settings-page">
+        <SellerLoading label="Loading your settings..." />
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="seller-settings-page">
+        <SellerError message={loadError} onRetry={loadPage} />
+      </div>
+    );
+  }
+
   return (
     <div className="seller-settings-page">
       <div className="settings-page-header">
@@ -307,9 +347,8 @@ function SellerSettings() {
       <div className="settings-demo-notice">
         <ShieldCheck size={17} />
         <span>
-          Settings are currently stored in frontend state only. Secure account
-          updates and permanent storage will be enabled during backend
-          integration.
+          Each tab is saved separately. Press Save Changes before switching
+          tabs.
         </span>
       </div>
 
@@ -317,31 +356,11 @@ function SellerSettings() {
         <aside className="settings-sidebar">
           <div className="settings-sidebar-profile">
             <div className="settings-avatar">
-              {profileImage ? (
-                <img src={profileImage} alt="Seller profile" />
-              ) : (
-                <span>JP</span>
-              )}
-
-              <label
-                htmlFor="settings-profile-upload"
-                className="settings-avatar-camera"
-                title="Upload profile photo"
-              >
-                <Camera size={13} />
-              </label>
-
-              <input
-                id="settings-profile-upload"
-                type="file"
-                accept="image/*"
-                hidden
-                onChange={handleProfileImage}
-              />
+              <span>{initialsOf(profile.fullName)}</span>
             </div>
 
             <h3>{profile.fullName || "Seller Name"}</h3>
-            <p>{profile.designation}</p>
+            <p>{profile.designation || profile.email}</p>
             <span className="settings-account-badge">
               <CheckCircle size={11} />
               Seller Account
@@ -407,23 +426,12 @@ function SellerSettings() {
 
               <div className="settings-profile-upload">
                 <div className="settings-large-avatar">
-                  {profileImage ? (
-                    <img src={profileImage} alt="Profile preview" />
-                  ) : (
-                    <span>JP</span>
-                  )}
+                  <span>{initialsOf(profile.fullName)}</span>
                 </div>
 
                 <div>
-                  <strong>Profile Picture</strong>
-                  <p>JPG, PNG or WEBP. Maximum file size 5MB.</p>
-                  <label
-                    htmlFor="settings-profile-upload"
-                    className="settings-upload-btn"
-                  >
-                    <Upload size={14} />
-                    Upload Photo
-                  </label>
+                  <strong>{profile.fullName || "Seller"}</strong>
+                  <p>Signed in as {profile.email}</p>
                 </div>
               </div>
 
@@ -444,14 +452,13 @@ function SellerSettings() {
                   "Store Owner"
                 )}
 
-                {renderInput(
-                  "Email Address",
-                  profile.email,
-                  (value) => updateField(setProfile, "email", value),
-                  "Enter email",
-                  "email",
-                  true
-                )}
+                <div className="settings-field">
+                  <label>Email Address</label>
+                  <input type="email" value={profile.email} readOnly disabled />
+                  <small className="settings-field-hint">
+                    Your login email. Contact support to change it.
+                  </small>
+                </div>
 
                 {renderInput(
                   "Phone Number",
@@ -572,8 +579,9 @@ function SellerSettings() {
               <div className="settings-security-info">
                 <LockKeyhole size={17} />
                 <span>
-                  Bank details are sensitive. This demo does not transmit or
-                  securely store account information.
+                  {bank.hasAccountNumber
+                    ? `Saved account: ${bank.accountNumberMasked}. Leave the account number blank to keep it.`
+                    : "Only staff accounts can see these details. The full account number is never shown again after saving."}
                 </span>
               </div>
 
@@ -598,7 +606,7 @@ function SellerSettings() {
                     <input
                       type={showAccountNumber ? "text" : "password"}
                       value={bank.accountNumber}
-                      placeholder="Enter account number"
+                      placeholder={bank.hasAccountNumber ? `Saved: ${bank.accountNumberMasked}` : "Enter account number"}
                       onChange={(event) =>
                         updateField(
                           setBank,
@@ -651,9 +659,9 @@ function SellerSettings() {
                 <div>
                   <strong>Razorpay Settlement Configuration</strong>
                   <p>
-                    Actual payout account verification and settlement
-                    configuration must be completed securely through your
-                    payment provider and backend.
+                    These details are for your records and invoices. Razorpay
+                    pays out to the bank account verified in your Razorpay
+                    dashboard, so keep both the same.
                   </p>
                 </div>
               </div>
@@ -703,42 +711,20 @@ function SellerSettings() {
                 type="button"
                 className="settings-secondary-action"
                 onClick={handlePasswordUpdate}
+                disabled={saving}
               >
                 <ShieldCheck size={15} />
-                Update Password
+                {saving ? "Updating..." : "Update Password"}
               </button>
-
-              <div className="settings-section-divider" />
-
-              <div className="settings-section-heading">
-                <h3>Additional Security</h3>
-                <p>
-                  More account protection features for the connected account.
-                </p>
-              </div>
-
-              {renderToggle(
-                "Two-Factor Authentication",
-                "Add an additional verification step during login. Backend setup required.",
-                false,
-                () => showNotice("Two-factor authentication is not configured yet.")
-              )}
-
-              {renderToggle(
-                "Login Alerts",
-                "Receive alerts when a new device accesses your account.",
-                true,
-                () => showNotice("Login alert preference is a demo setting.")
-              )}
 
               <div className="settings-note-card">
                 <ShieldCheck size={19} />
                 <div>
                   <strong>Secure Authentication</strong>
                   <p>
-                    Password changes, session management and two-factor
-                    authentication will be connected to the authentication
-                    backend.
+                    After changing your password, other devices stay signed in
+                    until their session expires. Log out and back in on shared
+                    devices.
                   </p>
                 </div>
               </div>
@@ -751,7 +737,8 @@ function SellerSettings() {
                 <h3>Notification Preferences</h3>
                 <p>
                   Choose which updates you want to receive for your seller
-                  account.
+                  account. Your choices are saved now; email alerts start once
+                  email delivery is set up for the store.
                 </p>
               </div>
 
@@ -905,7 +892,10 @@ function SellerSettings() {
 
               <div className="settings-section-heading">
                 <h3>Store Availability</h3>
-                <p>Control the visibility and order acceptance of your store.</p>
+                <p>
+                  Control the visibility and order acceptance of your store.
+                  These switches take effect when online checkout goes live.
+                </p>
               </div>
 
               {renderToggle(
@@ -925,26 +915,26 @@ function SellerSettings() {
             </div>
           )}
 
-          <div className="settings-save-footer">
-            <span>Remember to save your changes.</span>
-            <button
-              type="button"
-              onClick={
-                activeTab === "bank" ? handleBankSave : handleSave
-              }
-              disabled={saving}
-            >
-              <Save size={16} />
-              {saving ? "Saving..." : "Save Changes"}
-            </button>
-          </div>
+          {activeTab !== "security" && (
+            <div className="settings-save-footer">
+              <span>Saves the {activeTabDetails?.label.toLowerCase()} tab.</span>
+              <button
+                type="button"
+                onClick={handleSave}
+                disabled={saving}
+              >
+                <Save size={16} />
+                {saving ? "Saving..." : "Save Changes"}
+              </button>
+            </div>
+          )}
         </main>
       </div>
 
       {notice && (
-        <div className="settings-toast">
-          <CheckCircle size={16} />
-          {notice}
+        <div className={`settings-toast ${notice.type === "error" ? "error" : ""}`} role="status">
+          {notice.type === "error" ? <AlertCircle size={16} /> : <CheckCircle size={16} />}
+          {notice.text}
         </div>
       )}
     </div>

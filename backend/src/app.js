@@ -31,6 +31,8 @@ const productMaterialRoutes = require("./modules/products/product-material.route
 const cartRoutes = require("./modules/cart/cart.routes");
 const wishlistRoutes = require("./modules/wishlist/wishlist.routes");
 const accountRoutes = require("./modules/account/account.routes");
+const sellerRoutes = require("./modules/seller/seller.routes");
+const checkoutRoutes = require("./modules/checkout/checkout.routes");
 
 // ==========================================
 // ERROR MIDDLEWARE
@@ -180,6 +182,26 @@ app.use(
 app.use(
     `/api/${env.API_VERSION}/account`,
     accountRoutes
+);
+
+// ==========================================
+// CUSTOMER CHECKOUT ROUTES
+// Quote, place order, online payment
+// ==========================================
+
+app.use(
+    `/api/${env.API_VERSION}/checkout`,
+    checkoutRoutes
+);
+
+// ==========================================
+// SELLER PANEL ROUTES
+// Seller/admin only: catalogue, orders, payments, settings
+// ==========================================
+
+app.use(
+    `/api/${env.API_VERSION}/seller`,
+    sellerRoutes
 );
 
 // ==========================================

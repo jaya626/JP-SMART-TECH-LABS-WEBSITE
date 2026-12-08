@@ -1,10 +1,9 @@
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Plus,
   Search,
   Filter,
   Pencil,
-  Trash2,
   Eye,
   X,
   Upload,
@@ -14,62 +13,45 @@ import {
   CheckCircle2,
   XCircle,
   AlertCircle,
+  Power,
+  Loader2,
 } from "lucide-react";
 
 import "../../styles/seller/seller-categories.css";
+import {
+  getSellerCategories,
+  createCategory,
+  updateCategory,
+  uploadCategoryImage,
+} from "../../services/sellerService";
+import { getApiErrorMessage } from "../../services/api";
+import { SellerError, SellerLoading, SellerNotice } from "../../components/seller/SellerState";
 
-const initialCategories = [
-  {
-    id: "JPCAT001",
-    name: "PLA Filament",
-    description: "Easy-to-use filament suitable for everyday 3D printing.",
-    image: "",
-    status: "Active",
-    products: 8,
-  },
-  {
-    id: "JPCAT002",
-    name: "PETG Filament",
-    description: "Durable filament with improved strength and flexibility.",
-    image: "",
-    status: "Active",
-    products: 5,
-  },
-  {
-    id: "JPCAT003",
-    name: "TPU Filament",
-    description: "Flexible material for elastic and impact-resistant prints.",
-    image: "",
-    status: "Active",
-    products: 3,
-  },
-  {
-    id: "JPCAT004",
-    name: "PVA Filament",
-    description: "Water-soluble support material for complex 3D prints.",
-    image: "",
-    status: "Active",
-    products: 2,
-  },
-  {
-    id: "JPCAT005",
-    name: "Custom 3D Prints",
-    description: "Custom-designed and printed 3D models.",
-    image: "",
-    status: "Inactive",
-    products: 0,
-  },
-];
+const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
 
 const emptyForm = {
   name: "",
   description: "",
   status: "Active",
-  image: "",
 };
 
+// API category -> the shape this page shows
+const toViewCategory = (category) => ({
+  id: category.id,
+  code: category.slug,
+  name: category.name,
+  description: category.description || "",
+  image: category.image_url || "",
+  status: category.is_active ? "Active" : "Inactive",
+  products: category.product_count || 0,
+  sortOrder: category.sort_order ?? 0,
+});
+
 export default function SellerCategories() {
-  const [categories, setCategories] = useState(initialCategories);
+  const [categories, setCategories] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [notice, setNotice] = useState(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [showModal, setShowModal] = useState(false);
@@ -77,9 +59,35 @@ export default function SellerCategories() {
   const [editingCategory, setEditingCategory] = useState(null);
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [form, setForm] = useState(emptyForm);
+  const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState("");
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [busyId, setBusyId] = useState(null);
   const fileInputRef = useRef(null);
+
+  const closeNotice = useCallback(() => setNotice(null), []);
+
+  const loadCategories = useCallback(async () => {
+    const list = await getSellerCategories();
+    setCategories((list || []).map(toViewCategory));
+  }, []);
+
+  const loadPage = useCallback(async () => {
+    setLoading(true);
+    setLoadError("");
+    try {
+      await loadCategories();
+    } catch (loadFailure) {
+      setLoadError(getApiErrorMessage(loadFailure, "Unable to load categories."));
+    } finally {
+      setLoading(false);
+    }
+  }, [loadCategories]);
+
+  useEffect(() => {
+    loadPage();
+  }, [loadPage]);
 
   const stats = useMemo(() => ({
     total: categories.length,
@@ -89,10 +97,13 @@ export default function SellerCategories() {
   }), [categories]);
 
   const filteredCategories = useMemo(() => {
+    const term = search.trim().toLowerCase();
+
     return categories.filter((category) => {
       const matchesSearch =
-        category.name.toLowerCase().includes(search.toLowerCase()) ||
-        category.id.toLowerCase().includes(search.toLowerCase());
+        !term ||
+        category.name.toLowerCase().includes(term) ||
+        category.code.toLowerCase().includes(term);
 
       const matchesStatus =
         statusFilter === "All" || category.status === statusFilter;
@@ -101,10 +112,16 @@ export default function SellerCategories() {
     });
   }, [categories, search, statusFilter]);
 
+  const clearImage = () => {
+    if (imagePreview.startsWith("blob:")) URL.revokeObjectURL(imagePreview);
+    setImageFile(null);
+    setImagePreview("");
+  };
+
   const openAddModal = () => {
     setEditingCategory(null);
     setForm(emptyForm);
-    setImagePreview("");
+    clearImage();
     setError("");
     setShowModal(true);
   };
@@ -115,28 +132,30 @@ export default function SellerCategories() {
       name: category.name,
       description: category.description,
       status: category.status,
-      image: category.image,
     });
+    setImageFile(null);
     setImagePreview(category.image || "");
     setError("");
     setShowModal(true);
   };
 
   const closeModal = () => {
+    if (saving) return;
+    clearImage();
     setShowModal(false);
     setEditingCategory(null);
     setForm(emptyForm);
-    setImagePreview("");
     setError("");
   };
 
   const handleImageChange = (event) => {
     const file = event.target.files?.[0];
+    event.target.value = "";
 
     if (!file) return;
 
-    if (!file.type.startsWith("image/")) {
-      setError("Please select a valid image file.");
+    if (!IMAGE_TYPES.includes(file.type)) {
+      setError("Please select a PNG, JPG or WEBP image.");
       return;
     }
 
@@ -145,24 +164,25 @@ export default function SellerCategories() {
       return;
     }
 
-    const preview = URL.createObjectURL(file);
-
-    setImagePreview(preview);
-    setForm((previous) => ({ ...previous, image: preview }));
+    if (imagePreview.startsWith("blob:")) URL.revokeObjectURL(imagePreview);
+    setImageFile(file);
+    setImagePreview(URL.createObjectURL(file));
     setError("");
   };
 
-  const handleSave = (event) => {
+  const handleSave = async (event) => {
     event.preventDefault();
 
-    if (!form.name.trim()) {
-      setError("Please enter a category name.");
+    const name = form.name.trim();
+
+    if (name.length < 2) {
+      setError("Please enter a category name (at least 2 characters).");
       return;
     }
 
     const duplicate = categories.some(
       (category) =>
-        category.name.toLowerCase() === form.name.trim().toLowerCase() &&
+        category.name.toLowerCase() === name.toLowerCase() &&
         category.id !== editingCategory?.id
     );
 
@@ -171,61 +191,94 @@ export default function SellerCategories() {
       return;
     }
 
-    if (editingCategory) {
-      setCategories((previous) =>
-        previous.map((category) =>
-          category.id === editingCategory.id
-            ? {
-                ...category,
-                name: form.name.trim(),
-                description: form.description.trim(),
-                status: form.status,
-                image: form.image,
-              }
-            : category
-        )
-      );
-    } else {
-      const nextNumber =
-        Math.max(
-          0,
-          ...categories.map((category) =>
-            Number(category.id.replace("JPCAT", "")) || 0
-          )
-        ) + 1;
-
-      const newCategory = {
-        id: `JPCAT${String(nextNumber).padStart(3, "0")}`,
-        name: form.name.trim(),
-        description: form.description.trim(),
-        status: form.status,
-        image: form.image,
-        products: 0,
-      };
-
-      setCategories((previous) => [...previous, newCategory]);
-    }
-
-    closeModal();
-  };
-
-  const handleDelete = (category) => {
-    const confirmed = window.confirm(
-      `Are you sure you want to delete "${category.name}"?`
-    );
-
-    if (!confirmed) return;
-
-    if (category.products > 0) {
-      window.alert(
-        "This category contains products. Move or remove those products before deleting it."
+    if (
+      editingCategory &&
+      form.status === "Inactive" &&
+      editingCategory.status === "Active" &&
+      editingCategory.products > 0
+    ) {
+      setError(
+        `This category has ${editingCategory.products} product(s). Move them to another category before making it inactive.`
       );
       return;
     }
 
-    setCategories((previous) =>
-      previous.filter((item) => item.id !== category.id)
-    );
+    const body = {
+      name,
+      description: form.description.trim(),
+      isActive: form.status === "Active",
+    };
+
+    setSaving(true);
+    setError("");
+
+    let savedId = editingCategory?.id;
+
+    try {
+      if (editingCategory) {
+        await updateCategory(editingCategory.id, body);
+      } else {
+        const created = await createCategory(body);
+        savedId = created.id;
+      }
+
+      if (imageFile) {
+        try {
+          await uploadCategoryImage(savedId, imageFile);
+        } catch (uploadError) {
+          setNotice({
+            type: "error",
+            text: `Category saved, but the image could not be uploaded: ${getApiErrorMessage(uploadError)}`,
+          });
+        }
+      } else if (editingCategory && editingCategory.image && !imagePreview) {
+        await updateCategory(savedId, { imageUrl: "" });
+      }
+
+      setNotice((current) =>
+        current?.type === "error"
+          ? current
+          : { type: "success", text: editingCategory ? "Category updated." : "Category created." }
+      );
+
+      clearImage();
+      setShowModal(false);
+      setEditingCategory(null);
+      setForm(emptyForm);
+      await loadCategories();
+    } catch (saveError) {
+      setError(getApiErrorMessage(saveError, "Unable to save the category."));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Sellers cannot delete categories; they switch them on or off instead.
+  const handleToggleStatus = async (category) => {
+    const activate = category.status !== "Active";
+
+    if (!activate && category.products > 0) {
+      setNotice({
+        type: "error",
+        text: `"${category.name}" has ${category.products} product(s). Move them to another category first.`,
+      });
+      return;
+    }
+
+    if (!activate && !window.confirm(`Make "${category.name}" inactive? It will be hidden from the shop.`)) {
+      return;
+    }
+
+    setBusyId(category.id);
+    try {
+      await updateCategory(category.id, { isActive: activate });
+      setNotice({ type: "success", text: activate ? "Category activated." : "Category made inactive." });
+      await loadCategories();
+    } catch (toggleError) {
+      setNotice({ type: "error", text: getApiErrorMessage(toggleError, "Unable to change the category status.") });
+    } finally {
+      setBusyId(null);
+    }
   };
 
   const openDetails = (category) => {
@@ -238,8 +291,26 @@ export default function SellerCategories() {
     setSelectedCategory(null);
   };
 
+  if (loading) {
+    return (
+      <div className="seller-categories-page">
+        <SellerLoading label="Loading categories..." />
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="seller-categories-page">
+        <SellerError message={loadError} onRetry={loadPage} />
+      </div>
+    );
+  }
+
   return (
     <div className="seller-categories-page">
+      <SellerNotice notice={notice} onClose={closeNotice} />
+
       <div className="seller-categories-heading">
         <div>
           <span className="seller-page-eyebrow">STORE MANAGEMENT</span>
@@ -313,7 +384,7 @@ export default function SellerCategories() {
             <Search size={18} />
             <input
               type="text"
-              placeholder="Search category name or ID..."
+              placeholder="Search category name or slug..."
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
@@ -344,7 +415,7 @@ export default function SellerCategories() {
               <thead>
                 <tr>
                   <th>Category</th>
-                  <th>Category ID</th>
+                  <th>Slug</th>
                   <th>Products</th>
                   <th>Status</th>
                   <th>Actions</th>
@@ -353,7 +424,7 @@ export default function SellerCategories() {
 
               <tbody>
                 {filteredCategories.map((category) => (
-                  <tr key={category.id}>
+                  <tr key={category.id} className={busyId === category.id ? "seller-busy" : ""}>
                     <td>
                       <div className="category-product-info">
                         <div className="category-image">
@@ -374,7 +445,7 @@ export default function SellerCategories() {
                     </td>
 
                     <td>
-                      <span className="category-id">{category.id}</span>
+                      <span className="category-id">{category.code}</span>
                     </td>
 
                     <td>
@@ -411,11 +482,11 @@ export default function SellerCategories() {
                         </button>
 
                         <button
-                          className="delete"
-                          title="Delete category"
-                          onClick={() => handleDelete(category)}
+                          className={category.status === "Active" ? "delete" : ""}
+                          title={category.status === "Active" ? "Make inactive" : "Activate"}
+                          onClick={() => handleToggleStatus(category)}
                         >
-                          <Trash2 size={17} />
+                          <Power size={17} />
                         </button>
                       </div>
                     </td>
@@ -446,7 +517,7 @@ export default function SellerCategories() {
                 </p>
               </div>
 
-              <button onClick={closeModal}>
+              <button onClick={closeModal} disabled={saving} aria-label="Close">
                 <X size={20} />
               </button>
             </div>
@@ -455,6 +526,7 @@ export default function SellerCategories() {
               <label>Category Name *</label>
               <input
                 type="text"
+                maxLength={100}
                 placeholder="Enter category name"
                 value={form.name}
                 onChange={(event) =>
@@ -466,6 +538,7 @@ export default function SellerCategories() {
               <textarea
                 placeholder="Write a short category description..."
                 rows={4}
+                maxLength={1000}
                 value={form.description}
                 onChange={(event) =>
                   setForm({ ...form, description: event.target.value })
@@ -496,6 +569,16 @@ export default function SellerCategories() {
                 onChange={handleImageChange}
               />
 
+              {imagePreview && (
+                <button
+                  type="button"
+                  className="category-cancel-btn"
+                  onClick={clearImage}
+                >
+                  Remove image
+                </button>
+              )}
+
               <label>Category Status</label>
               <select
                 value={form.status}
@@ -519,12 +602,14 @@ export default function SellerCategories() {
                   type="button"
                   className="category-cancel-btn"
                   onClick={closeModal}
+                  disabled={saving}
                 >
                   Cancel
                 </button>
 
-                <button type="submit" className="category-save-btn">
-                  {editingCategory ? "Save Changes" : "Create Category"}
+                <button type="submit" className="category-save-btn" disabled={saving}>
+                  {saving && <Loader2 size={15} className="seller-spin" />}
+                  {saving ? "Saving..." : editingCategory ? "Save Changes" : "Create Category"}
                 </button>
               </div>
             </form>
@@ -564,12 +649,12 @@ export default function SellerCategories() {
             <p>{selectedCategory.description || "No description added."}</p>
 
             <div className="category-detail-row">
-              <span>Category ID</span>
-              <strong>{selectedCategory.id}</strong>
+              <span>Slug</span>
+              <strong>{selectedCategory.code}</strong>
             </div>
 
             <div className="category-detail-row">
-              <span>Products</span>
+              <span>Products (not archived)</span>
               <strong>{selectedCategory.products}</strong>
             </div>
 

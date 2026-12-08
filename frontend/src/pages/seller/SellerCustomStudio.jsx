@@ -1,185 +1,159 @@
-﻿
-import { useMemo, useState } from "react";
+﻿import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Search,
-  Plus,
   Eye,
-  Pencil,
-  Trash2,
   X,
-  Upload,
   Download,
   FileBox,
   User,
-  Mail,
-  Phone,
-  CalendarDays,
   IndianRupee,
   Clock,
   CheckCircle,
-  AlertCircle,
-  Package,
   Printer,
   Send,
   ClipboardList,
   Filter,
+  MessageCircle,
+  RefreshCw,
 } from "lucide-react";
 
 import "../../styles/seller/seller-custom-studio.css";
+import {
+  getCustomRequests,
+  updateCustomRequest,
+  getCustomRequestFileUrl,
+} from "../../services/sellerService";
+import { getApiErrorMessage } from "../../services/api";
+import {
+  formatDate,
+  formatRupees,
+  fromPaise,
+  toPaise,
+  toDateInput,
+} from "../../utils/sellerFormat";
+import { SellerError, SellerLoading, SellerNotice } from "../../components/seller/SellerState";
 
 /* =========================================
-   SAMPLE CUSTOM STUDIO REQUESTS
+   STATUSES (match the backend)
 ========================================= */
 
-const initialRequests = [
-  {
-    id: "CS-1001",
-    customer: "Arun Kumar",
-    email: "arun@example.com",
-    phone: "+91 9876543210",
-    project: "Custom Drone Frame",
-    material: "PLA",
-    color: "Black",
-    quantity: 2,
-    fileName: "drone_frame.stl",
-    fileType: "STL",
-    fileSize: "8.4 MB",
-    description: "Lightweight custom drone frame with reinforced arms.",
-    requestDate: "2026-11-27",
-    requiredDate: "2026-12-08",
-    status: "Pending Review",
-    approval: "Not Sent",
-    printCost: 1200,
-    materialCost: 500,
-    deliveryCharge: 100,
-    notes: "",
-  },
-  {
-    id: "CS-1002",
-    customer: "Priya Sharma",
-    email: "priya@example.com",
-    phone: "+91 9876501234",
-    project: "Decorative Desk Model",
-    material: "PLA",
-    color: "White",
-    quantity: 1,
-    fileName: "desk_model.obj",
-    fileType: "OBJ",
-    fileSize: "5.2 MB",
-    description: "A decorative miniature model for a work desk.",
-    requestDate: "2026-11-26",
-    requiredDate: "2026-12-10",
-    status: "Quotation Sent",
-    approval: "Waiting",
-    printCost: 900,
-    materialCost: 350,
-    deliveryCharge: 80,
-    notes: "Quotation sent to customer.",
-  },
-  {
-    id: "CS-1003",
-    customer: "Rahul Raj",
-    email: "rahul@example.com",
-    phone: "+91 9123456780",
-    project: "Mechanical Gear Component",
-    material: "PETG",
-    color: "Black",
-    quantity: 5,
-    fileName: "gear_component.stl",
-    fileType: "STL",
-    fileSize: "12.1 MB",
-    description: "Functional gear component for a prototype.",
-    requestDate: "2026-11-24",
-    requiredDate: "2026-12-12",
-    status: "Approved",
-    approval: "Approved",
-    printCost: 1800,
-    materialCost: 700,
-    deliveryCharge: 120,
-    notes: "Customer approved quotation.",
-  },
-  {
-    id: "CS-1004",
-    customer: "Karthik S",
-    email: "karthik@example.com",
-    phone: "+91 9988776655",
-    project: "Flexible Phone Stand",
-    material: "TPU",
-    color: "Blue",
-    quantity: 3,
-    fileName: "phone_stand.stl",
-    fileType: "STL",
-    fileSize: "3.8 MB",
-    description: "Flexible phone stand with adjustable support.",
-    requestDate: "2026-11-22",
-    requiredDate: "2026-12-05",
-    status: "Printing",
-    approval: "Approved",
-    printCost: 1500,
-    materialCost: 600,
-    deliveryCharge: 100,
-    notes: "Printing in progress.",
-  },
-  {
-    id: "CS-1005",
-    customer: "Sneha M",
-    email: "sneha@example.com",
-    phone: "+91 9000012345",
-    project: "Custom Keychain Set",
-    material: "PLA",
-    color: "Orange",
-    quantity: 10,
-    fileName: "keychain_set.stl",
-    fileType: "STL",
-    fileSize: "2.5 MB",
-    description: "Personalized keychains for an event.",
-    requestDate: "2026-11-20",
-    requiredDate: "2026-12-02",
-    status: "Completed",
-    approval: "Approved",
-    printCost: 600,
-    materialCost: 250,
-    deliveryCharge: 70,
-    notes: "Order completed.",
-  },
-];
+const STATUS_LABELS = {
+  submitted: "Pending Review",
+  under_review: "Under Review",
+  quoted: "Quotation Sent",
+  approved: "Approved",
+  in_progress: "Printing",
+  completed: "Completed",
+  rejected: "Rejected",
+  cancelled: "Cancelled",
+};
+
+const STATUS_CLASSES = {
+  submitted: "pending",
+  under_review: "quality",
+  quoted: "quoted",
+  approved: "approved",
+  in_progress: "printing",
+  completed: "completed",
+  rejected: "rejected",
+  cancelled: "rejected",
+};
+
+// Same transitions the backend allows. "quoted" is reached through the quotation form.
+const NEXT_STATUSES = {
+  submitted: ["under_review", "rejected", "cancelled"],
+  under_review: ["rejected", "cancelled"],
+  quoted: ["approved", "under_review", "rejected", "cancelled"],
+  approved: ["in_progress", "cancelled"],
+  in_progress: ["completed", "cancelled"],
+  completed: [],
+  rejected: ["under_review"],
+  cancelled: [],
+};
+
+const ACTION_LABELS = {
+  under_review: "Start Review",
+  approved: "Customer Approved",
+  in_progress: "Start Printing",
+  completed: "Mark Completed",
+  rejected: "Reject",
+  cancelled: "Cancel Request",
+};
+
+const APPROVAL_LABELS = {
+  submitted: "Not Sent",
+  under_review: "Not Sent",
+  quoted: "Waiting for customer",
+  approved: "Approved",
+  in_progress: "Approved",
+  completed: "Approved",
+  rejected: "Rejected",
+  cancelled: "Cancelled",
+};
+
+const QUOTABLE = ["submitted", "under_review", "quoted"];
 
 /* =========================================
-   STATUS OPTIONS
+   VIEW MODEL
 ========================================= */
 
-const statusOptions = [
-  "Pending Review",
-  "Quotation Sent",
-  "Approved",
-  "Printing",
-  "Quality Check",
-  "Ready for Dispatch",
-  "Shipped",
-  "Completed",
-  "Rejected",
-];
+// Customer forms may nest print settings; read them defensively.
+const pick = (source, ...keys) => {
+  for (const key of keys) {
+    const value = source?.[key] ?? source?.settings?.[key];
+    if (value !== undefined && value !== null && value !== "") return value;
+  }
+  return null;
+};
 
-const emptyRequest = {
-  customer: "",
-  email: "",
-  phone: "",
-  project: "",
-  material: "PLA",
-  color: "",
-  quantity: 1,
-  fileName: "",
-  fileType: "",
-  fileSize: "",
-  description: "",
-  requestDate: new Date().toISOString().slice(0, 10),
-  requiredDate: "",
-  status: "Pending Review",
-  approval: "Not Sent",
-  printCost: 0,
-  materialCost: 0,
-  deliveryCharge: 0,
-  notes: "",
+const toViewRequest = (request) => {
+  const requirements = request.requirements || {};
+  const quotation = requirements.quotation || {};
+  const fileName = request.attachment_path
+    ? request.attachment_path.split("/").pop()
+    : pick(requirements, "fileName", "file_name");
+  const extension = fileName && fileName.includes(".") ? fileName.split(".").pop().toUpperCase() : null;
+
+  return {
+    id: request.id,
+    number: request.request_number || request.id.slice(0, 8).toUpperCase(),
+    customer: request.customer?.name || "Customer",
+    email: request.customer?.email || "",
+    phone: request.customer?.phone || "",
+    project: request.title || request.services?.name || "Custom print request",
+    service: request.services?.name || null,
+    description: request.description || "",
+    material: pick(requirements, "material") || "—",
+    color: pick(requirements, "color", "colour"),
+    quantity: pick(requirements, "quantity", "qty") || 1,
+    infill: pick(requirements, "infill"),
+    layer: pick(requirements, "layer", "layerHeight", "layer_height"),
+    nozzle: pick(requirements, "nozzle"),
+    customerNotes: pick(requirements, "notes"),
+    requiredDate: pick(requirements, "requiredDate", "required_date", "deadline"),
+    hasFile: Boolean(request.attachment_path),
+    fileName,
+    fileType: extension,
+    fileSize: pick(requirements, "fileSize", "file_size"),
+    budgetPaise: request.estimated_budget_paise,
+    quotedPaise: request.quoted_price_paise,
+    printCostPaise: quotation.printCostPaise ?? null,
+    materialCostPaise: quotation.materialCostPaise ?? null,
+    deliveryChargePaise: quotation.deliveryChargePaise ?? null,
+    validUntil: quotation.validUntil || null,
+    status: request.status,
+    sellerNotes: request.seller_notes || "",
+    rejectionReason: request.rejection_reason || "",
+    submittedAt: request.submitted_at || request.created_at,
+    quotedAt: request.quoted_at,
+    completedAt: request.completed_at,
+  };
+};
+
+const whatsappLink = (phone) => {
+  const digits = String(phone || "").replace(/\D/g, "");
+  if (!digits) return null;
+  return `https://wa.me/${digits.length === 10 ? `91${digits}` : digits}`;
 };
 
 /* =========================================
@@ -187,30 +161,76 @@ const emptyRequest = {
 ========================================= */
 
 export default function SellerCustomStudio() {
-  const [requests, setRequests] = useState(initialRequests);
+  const [requests, setRequests] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState(null);
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
-  const [selectedRequest, setSelectedRequest] = useState(null);
+  const [selectedId, setSelectedId] = useState(null);
 
-  const [showForm, setShowForm] = useState(false);
-  const [editingId, setEditingId] = useState(null);
+  const [notesDraft, setNotesDraft] = useState("");
+  const [rejecting, setRejecting] = useState(false);
+  const [rejectionReason, setRejectionReason] = useState("");
 
-  const [showQuotation, setShowQuotation] = useState(false);
-  const [quotationRequest, setQuotationRequest] = useState(null);
+  const [quotation, setQuotation] = useState(null);
 
-  const [form, setForm] = useState(emptyRequest);
-  const [notice, setNotice] = useState("");
+  const selectedRequest = requests.find((item) => item.id === selectedId) || null;
 
-  const [file, setFile] = useState(null);
+  const showNotice = (text, type = "success") => setNotice({ type, text });
+  const clearNotice = useCallback(() => setNotice(null), []);
 
   /* =========================================
-     NOTIFICATION
+     LOAD
   ========================================= */
 
-  const showNotice = (message) => {
-    setNotice(message);
-    window.setTimeout(() => setNotice(""), 3000);
+  const loadPage = useCallback(async () => {
+    setLoading(true);
+    setLoadError("");
+    try {
+      const data = await getCustomRequests();
+      setRequests((data || []).map(toViewRequest));
+    } catch (error) {
+      setLoadError(getApiErrorMessage(error, "Unable to load custom requests."));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadPage();
+  }, [loadPage]);
+
+  const replaceRequest = (saved) => {
+    setRequests((current) =>
+      current.map((item) =>
+        item.id === saved.id
+          ? // The update response has no customer or service join; keep those.
+            {
+              ...toViewRequest({ ...saved, customer: { name: item.customer, email: item.email, phone: item.phone } }),
+              service: item.service,
+              project: saved.title || item.project,
+            }
+          : item
+      )
+    );
+  };
+
+  const saveChanges = async (requestId, changes, message) => {
+    setBusy(true);
+    try {
+      const saved = await updateCustomRequest(requestId, changes);
+      replaceRequest(saved);
+      showNotice(message);
+      return true;
+    } catch (error) {
+      showNotice(getApiErrorMessage(error, "Unable to update the request."), "error");
+      return false;
+    } finally {
+      setBusy(false);
+    }
   };
 
   /* =========================================
@@ -218,18 +238,16 @@ export default function SellerCustomStudio() {
   ========================================= */
 
   const filteredRequests = useMemo(() => {
-    const term = search.toLowerCase();
+    const term = search.trim().toLowerCase();
 
     return requests.filter((request) => {
       const matchesSearch =
-        request.id.toLowerCase().includes(term) ||
-        request.customer.toLowerCase().includes(term) ||
-        request.project.toLowerCase().includes(term) ||
-        request.material.toLowerCase().includes(term);
+        !term ||
+        [request.number, request.customer, request.email, request.project, request.material]
+          .filter(Boolean)
+          .some((value) => String(value).toLowerCase().includes(term));
 
-      const matchesStatus =
-        statusFilter === "All" ||
-        request.status === statusFilter;
+      const matchesStatus = statusFilter === "All" || request.status === statusFilter;
 
       return matchesSearch && matchesStatus;
     });
@@ -239,280 +257,151 @@ export default function SellerCustomStudio() {
      STATISTICS
   ========================================= */
 
+  const countOf = (...statuses) => requests.filter((item) => statuses.includes(item.status)).length;
+
   const totalRequests = requests.length;
-
-  const pendingRequests = requests.filter(
-    (item) => item.status === "Pending Review"
-  ).length;
-
-  const quotationRequests = requests.filter(
-    (item) => item.status === "Quotation Sent"
-  ).length;
-
-  const activeRequests = requests.filter((item) =>
-    ["Approved", "Printing", "Quality Check", "Ready for Dispatch", "Shipped"].includes(item.status)
-  ).length;
-
-  const completedRequests = requests.filter(
-    (item) => item.status === "Completed"
-  ).length;
+  const pendingRequests = countOf("submitted", "under_review");
+  const quotationRequests = countOf("quoted");
+  const activeRequests = countOf("approved", "in_progress");
+  const completedRequests = countOf("completed");
 
   /* =========================================
-     FILE HANDLING
+     DETAILS
   ========================================= */
 
-  const handleFileChange = (event) => {
-    const selectedFile = event.target.files?.[0];
+  const openDetails = (request) => {
+    setSelectedId(request.id);
+    setNotesDraft(request.sellerNotes);
+    setRejecting(false);
+    setRejectionReason("");
+  };
 
-    if (!selectedFile) return;
+  const closeDetails = () => {
+    setSelectedId(null);
+    setRejecting(false);
+  };
 
-    const extension = selectedFile.name.split(".").pop().toLowerCase();
+  const downloadFile = async (request) => {
+    setBusy(true);
+    try {
+      const { url } = await getCustomRequestFileUrl(request.id);
+      window.open(url, "_blank", "noopener");
+    } catch (error) {
+      showNotice(getApiErrorMessage(error, "Unable to download the file."), "error");
+    } finally {
+      setBusy(false);
+    }
+  };
 
-    if (!["stl", "obj", "3mf"].includes(extension)) {
-      showNotice("Only STL, OBJ and 3MF files are supported.");
-      event.target.value = "";
+  const changeStatus = async (request, status) => {
+    if (status === "rejected") {
+      setRejecting(true);
       return;
     }
 
-    if (selectedFile.size > 50 * 1024 * 1024) {
-      showNotice("File size must be less than 50 MB.");
-      event.target.value = "";
-      return;
-    }
+    if (status === "cancelled" && !window.confirm("Cancel this custom request? This cannot be undone.")) return;
 
-    setFile(selectedFile);
-
-    setForm((current) => ({
-      ...current,
-      fileName: selectedFile.name,
-      fileType: extension.toUpperCase(),
-      fileSize: `${(selectedFile.size / (1024 * 1024)).toFixed(2)} MB`,
-    }));
+    await saveChanges(request.id, { status }, `Request moved to ${STATUS_LABELS[status]}.`);
   };
 
-  /* =========================================
-     ADD REQUEST
-  ========================================= */
-
-  const openAddForm = () => {
-    setEditingId(null);
-    setFile(null);
-    setForm(emptyRequest);
-    setShowForm(true);
-  };
-
-  /* =========================================
-     EDIT REQUEST
-  ========================================= */
-
-  const openEditForm = (request) => {
-    setEditingId(request.id);
-    setFile(null);
-
-    setForm({
-      ...request,
-      quantity: request.quantity,
-    });
-
-    setShowForm(true);
-  };
-
-  /* =========================================
-     SAVE REQUEST
-  ========================================= */
-
-  const saveRequest = (event) => {
+  const confirmReject = async (event) => {
     event.preventDefault();
-
-    if (
-      !form.customer.trim() ||
-      !form.email.trim() ||
-      !form.project.trim() ||
-      !form.phone.trim()
-    ) {
-      showNotice("Please complete the required customer and project details.");
+    const reason = rejectionReason.trim();
+    if (!reason) {
+      showNotice("Give a reason so the customer knows why.", "error");
       return;
     }
 
-    const updatedRequest = {
-      ...form,
-      quantity: Number(form.quantity),
-      printCost: Number(form.printCost),
-      materialCost: Number(form.materialCost),
-      deliveryCharge: Number(form.deliveryCharge),
-    };
-
-    if (editingId) {
-      setRequests((current) =>
-        current.map((item) =>
-          item.id === editingId
-            ? { ...updatedRequest, id: editingId }
-            : item
-        )
-      );
-
-      showNotice("Custom studio request updated.");
-    } else {
-      const newRequest = {
-        ...updatedRequest,
-        id: `CS-${Date.now().toString().slice(-6)}`,
-      };
-
-      setRequests((current) => [newRequest, ...current]);
-
-      showNotice("New custom request added.");
-    }
-
-    setShowForm(false);
-    setFile(null);
+    const saved = await saveChanges(
+      selectedRequest.id,
+      { status: "rejected", rejectionReason: reason },
+      "Request rejected."
+    );
+    if (saved) setRejecting(false);
   };
 
-  /* =========================================
-     DELETE REQUEST
-  ========================================= */
-
-  const deleteRequest = (id) => {
-    const confirmed = window.confirm(
-      "Are you sure you want to delete this custom request?"
-    );
-
-    if (!confirmed) return;
-
-    setRequests((current) =>
-      current.filter((item) => item.id !== id)
-    );
-
-    setSelectedRequest(null);
-    showNotice("Request deleted successfully.");
-  };
+  const saveNotes = () =>
+    saveChanges(selectedRequest.id, { sellerNotes: notesDraft.trim() }, "Internal notes saved.");
 
   /* =========================================
-     OPEN QUOTATION
+     QUOTATION
   ========================================= */
 
   const openQuotation = (request) => {
-    setQuotationRequest({ ...request });
-    setShowQuotation(true);
+    setQuotation({
+      id: request.id,
+      number: request.number,
+      project: request.project,
+      status: request.status,
+      printCost: fromPaise(request.printCostPaise),
+      materialCost: fromPaise(request.materialCostPaise),
+      deliveryCharge: fromPaise(request.deliveryChargePaise),
+      validUntil: toDateInput(request.validUntil),
+    });
   };
 
-  /* =========================================
-     SAVE QUOTATION
-  ========================================= */
-
-  const saveQuotation = (event) => {
-    event.preventDefault();
-
-    if (!quotationRequest) return;
-
-    const updatedRequest = {
-      ...quotationRequest,
-      status: "Quotation Sent",
-      approval: "Waiting",
-    };
-
-    setRequests((current) =>
-      current.map((item) =>
-        item.id === updatedRequest.id
-          ? updatedRequest
-          : item
-      )
-    );
-
-    setShowQuotation(false);
-    setSelectedRequest(updatedRequest);
-
-    showNotice("Quotation prepared. Customer approval is pending.");
-  };
-
-  /* =========================================
-     UPDATE PRODUCTION STATUS
-  ========================================= */
-
-  const updateStatus = (id, newStatus) => {
-    setRequests((current) =>
-      current.map((item) => {
-        if (item.id !== id) return item;
-
-        return {
-          ...item,
-          status: newStatus,
-          approval:
-            newStatus === "Rejected"
-              ? "Rejected"
-              : item.approval,
-        };
-      })
-    );
-
-    setSelectedRequest((current) =>
-      current?.id === id
-        ? {
-            ...current,
-            status: newStatus,
-            approval:
-              newStatus === "Rejected"
-                ? "Rejected"
-                : current.approval,
-          }
-        : current
-    );
-
-    showNotice("Request status updated.");
-  };
-
-  /* =========================================
-     ORDER INTEGRATION PREVIEW
-  ========================================= */
-
-  const createOrder = (request) => {
-    if (request.approval !== "Approved") {
-      showNotice("Only customer-approved quotations can become orders.");
-      return;
-    }
-
-    if (request.status === "Rejected") {
-      showNotice("Rejected requests cannot become orders.");
-      return;
-    }
-
-    showNotice(
-      "Order integration will be connected through the backend. This request is not yet saved as a real order."
-    );
-  };
-
-  /* =========================================
-     TOTAL QUOTATION
-  ========================================= */
-
-  const quotationTotal = quotationRequest
-    ? Number(quotationRequest.printCost) +
-      Number(quotationRequest.materialCost) +
-      Number(quotationRequest.deliveryCharge)
+  const quotationTotal = quotation
+    ? (toPaise(quotation.printCost) || 0) +
+      (toPaise(quotation.materialCost) || 0) +
+      (toPaise(quotation.deliveryCharge) || 0)
     : 0;
 
-  /* =========================================
-     STATUS CLASS
-  ========================================= */
+  const saveQuotation = async (event) => {
+    event.preventDefault();
+    if (!quotation) return;
 
-  const getStatusClass = (status) => {
-    const statusMap = {
-      "Pending Review": "pending",
-      "Quotation Sent": "quoted",
-      Approved: "approved",
-      Printing: "printing",
-      "Quality Check": "quality",
-      "Ready for Dispatch": "ready",
-      Shipped: "shipped",
-      Completed: "completed",
-      Rejected: "rejected",
+    const amounts = {
+      printCostPaise: toPaise(quotation.printCost) || 0,
+      materialCostPaise: toPaise(quotation.materialCost) || 0,
+      deliveryChargePaise: toPaise(quotation.deliveryCharge) || 0,
     };
 
-    return statusMap[status] || "pending";
+    if (Object.values(amounts).some((value) => value < 0)) {
+      showNotice("Amounts cannot be negative.", "error");
+      return;
+    }
+
+    if (amounts.printCostPaise + amounts.materialCostPaise + amounts.deliveryChargePaise <= 0) {
+      showNotice("Enter the quotation amounts.", "error");
+      return;
+    }
+
+    const changes = {
+      quotation: {
+        ...amounts,
+        validUntil: quotation.validUntil
+          ? new Date(`${quotation.validUntil}T23:59:59`).toISOString()
+          : null,
+      },
+    };
+    if (quotation.status !== "quoted") changes.status = "quoted";
+
+    const saved = await saveChanges(quotation.id, changes, "Quotation saved. Share it with the customer.");
+    if (saved) setQuotation(null);
   };
 
   /* =========================================
      RENDER
   ========================================= */
+
+  if (loading) {
+    return (
+      <div className="custom-studio-page">
+        <SellerLoading label="Loading custom requests..." />
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="custom-studio-page">
+        <SellerError message={loadError} onRetry={loadPage} />
+      </div>
+    );
+  }
+
+  const nextStatuses = selectedRequest ? NEXT_STATUSES[selectedRequest.status] || [] : [];
+  const contactLink = selectedRequest ? whatsappLink(selectedRequest.phone) : null;
 
   return (
     <div className="custom-studio-page">
@@ -528,31 +417,17 @@ export default function SellerCustomStudio() {
           <h1>Custom Studio Management</h1>
 
           <p>
-            Manage custom 3D printing requests, quotations and production.
+            Review customer print requests, send quotations and track production.
           </p>
         </div>
 
-        <button
-          className="custom-primary-button"
-          onClick={openAddForm}
-        >
-          <Plus size={18} />
-          Add Request
+        <button className="custom-secondary-button" onClick={loadPage} disabled={busy}>
+          <RefreshCw size={18} />
+          Refresh
         </button>
       </div>
 
-      {/* NOTIFICATION */}
-
-      {notice && (
-        <div className="custom-notice">
-          <CheckCircle size={18} />
-          <span>{notice}</span>
-
-          <button onClick={() => setNotice("")}>
-            <X size={17} />
-          </button>
-        </div>
-      )}
+      <SellerNotice notice={notice} onClose={clearNotice} />
 
       {/* STATISTICS */}
 
@@ -562,7 +437,6 @@ export default function SellerCustomStudio() {
           <div className="custom-stat-icon purple">
             <ClipboardList />
           </div>
-
           <div>
             <span>Total Requests</span>
             <strong>{totalRequests}</strong>
@@ -573,9 +447,8 @@ export default function SellerCustomStudio() {
           <div className="custom-stat-icon orange">
             <Clock />
           </div>
-
           <div>
-            <span>Pending Review</span>
+            <span>Awaiting Review</span>
             <strong>{pendingRequests}</strong>
           </div>
         </div>
@@ -584,7 +457,6 @@ export default function SellerCustomStudio() {
           <div className="custom-stat-icon blue">
             <Send />
           </div>
-
           <div>
             <span>Quotations Sent</span>
             <strong>{quotationRequests}</strong>
@@ -595,7 +467,6 @@ export default function SellerCustomStudio() {
           <div className="custom-stat-icon green">
             <Printer />
           </div>
-
           <div>
             <span>Active Production</span>
             <strong>{activeRequests}</strong>
@@ -606,7 +477,6 @@ export default function SellerCustomStudio() {
           <div className="custom-stat-icon completed">
             <CheckCircle />
           </div>
-
           <div>
             <span>Completed</span>
             <strong>{completedRequests}</strong>
@@ -623,7 +493,7 @@ export default function SellerCustomStudio() {
           <div>
             <h2>Custom Print Requests</h2>
             <p>
-              Review customer requirements and manage custom print projects.
+              Requests submitted by customers from the Custom Studio page.
             </p>
           </div>
         </div>
@@ -634,7 +504,6 @@ export default function SellerCustomStudio() {
 
           <div className="custom-search">
             <Search size={18} />
-
             <input
               type="text"
               value={search}
@@ -645,16 +514,14 @@ export default function SellerCustomStudio() {
 
           <div className="custom-filter">
             <Filter size={16} />
-
             <select
               value={statusFilter}
               onChange={(event) => setStatusFilter(event.target.value)}
             >
               <option value="All">All Statuses</option>
-
-              {statusOptions.map((status) => (
-                <option key={status} value={status}>
-                  {status}
+              {Object.entries(STATUS_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
                 </option>
               ))}
             </select>
@@ -692,7 +559,7 @@ export default function SellerCustomStudio() {
 
                   <td>
                     <strong className="custom-request-id">
-                      {request.id}
+                      {request.number}
                     </strong>
                   </td>
 
@@ -701,10 +568,9 @@ export default function SellerCustomStudio() {
                       <div className="custom-customer-avatar">
                         {request.customer.charAt(0).toUpperCase()}
                       </div>
-
                       <div>
                         <strong>{request.customer}</strong>
-                        <small>{request.email}</small>
+                        <small>{request.email || request.phone || "—"}</small>
                       </div>
                     </div>
                   </td>
@@ -718,62 +584,51 @@ export default function SellerCustomStudio() {
                     <span className="custom-material-badge">
                       {request.material}
                     </span>
-
-                    <small>{request.color}</small>
+                    {request.color && <small>{request.color}</small>}
                   </td>
 
                   <td>
                     <div className="custom-file-cell">
                       <FileBox size={19} />
-
                       <div>
-                        <strong>{request.fileName}</strong>
-                        <small>
-                          {request.fileType} Â· {request.fileSize}
-                        </small>
+                        <strong>{request.fileName || "No file"}</strong>
+                        {request.fileType && (
+                          <small>
+                            {request.fileType}
+                            {request.fileSize ? ` · ${request.fileSize}` : ""}
+                          </small>
+                        )}
                       </div>
                     </div>
                   </td>
 
                   <td>
-                    {request.requestDate}
+                    {formatDate(request.submittedAt)}
                   </td>
 
                   <td>
-                    <span
-                      className={`custom-status ${getStatusClass(
-                        request.status
-                      )}`}
-                    >
-                      {request.status}
+                    <span className={`custom-status ${STATUS_CLASSES[request.status] || "pending"}`}>
+                      {STATUS_LABELS[request.status] || request.status}
                     </span>
                   </td>
 
                   <td>
                     <div className="custom-action-buttons">
-
-                      <button
-                        title="View details"
-                        onClick={() => setSelectedRequest(request)}
-                      >
+                      <button title="View details" onClick={() => openDetails(request)}>
                         <Eye size={16} />
                       </button>
 
-                      <button
-                        title="Edit request"
-                        onClick={() => openEditForm(request)}
-                      >
-                        <Pencil size={16} />
-                      </button>
+                      {QUOTABLE.includes(request.status) && (
+                        <button title="Prepare quotation" onClick={() => openQuotation(request)}>
+                          <IndianRupee size={16} />
+                        </button>
+                      )}
 
-                      <button
-                        className="delete"
-                        title="Delete request"
-                        onClick={() => deleteRequest(request.id)}
-                      >
-                        <Trash2 size={16} />
-                      </button>
-
+                      {request.hasFile && (
+                        <button title="Download model" onClick={() => downloadFile(request)} disabled={busy}>
+                          <Download size={16} />
+                        </button>
+                      )}
                     </div>
                   </td>
 
@@ -783,7 +638,9 @@ export default function SellerCustomStudio() {
               {filteredRequests.length === 0 && (
                 <tr>
                   <td colSpan="8" className="custom-empty">
-                    No custom print requests found.
+                    {requests.length === 0
+                      ? "No custom print requests yet. Requests appear here when customers submit them."
+                      : "No custom print requests match your filters."}
                   </td>
                 </tr>
               )}
@@ -798,34 +655,24 @@ export default function SellerCustomStudio() {
       {/* REQUEST DETAILS MODAL */}
 
       {selectedRequest && (
-        <div
-          className="custom-modal-overlay"
-          onClick={() => setSelectedRequest(null)}
-        >
+        <div className="custom-modal-overlay" onClick={closeDetails}>
           <div
             className="custom-modal custom-details-modal"
             onClick={(event) => event.stopPropagation()}
           >
 
             <div className="custom-modal-heading">
-
               <div>
                 <span className="custom-modal-eyebrow">
                   REQUEST DETAILS
                 </span>
-
                 <h2>{selectedRequest.project}</h2>
-
-                <p>{selectedRequest.id}</p>
+                <p>{selectedRequest.number}</p>
               </div>
 
-              <button
-                onClick={() => setSelectedRequest(null)}
-                className="custom-modal-close"
-              >
+              <button onClick={closeDetails} className="custom-modal-close">
                 <X />
               </button>
-
             </div>
 
             <div className="custom-details-content">
@@ -833,86 +680,89 @@ export default function SellerCustomStudio() {
               {/* CUSTOMER DETAILS */}
 
               <div className="custom-detail-section">
-
                 <h3>
                   <User size={17} />
                   Customer Information
                 </h3>
 
                 <div className="custom-detail-grid">
-
                   <div>
                     <span>Customer Name</span>
                     <strong>{selectedRequest.customer}</strong>
                   </div>
-
                   <div>
                     <span>Email Address</span>
-                    <strong>{selectedRequest.email}</strong>
+                    <strong>
+                      {selectedRequest.email ? (
+                        <a href={`mailto:${selectedRequest.email}`}>{selectedRequest.email}</a>
+                      ) : "—"}
+                    </strong>
                   </div>
-
                   <div>
                     <span>Phone Number</span>
-                    <strong>{selectedRequest.phone}</strong>
+                    <strong>{selectedRequest.phone || "—"}</strong>
                   </div>
-
                   <div>
                     <span>Request Date</span>
-                    <strong>{selectedRequest.requestDate}</strong>
+                    <strong>{formatDate(selectedRequest.submittedAt, true)}</strong>
                   </div>
-
                   <div>
                     <span>Required Date</span>
                     <strong>
-                      {selectedRequest.requiredDate || "Not specified"}
+                      {selectedRequest.requiredDate ? formatDate(selectedRequest.requiredDate) : "Not specified"}
                     </strong>
                   </div>
-
                   <div>
                     <span>Current Status</span>
                     <strong>
-                      <span
-                        className={`custom-status ${getStatusClass(
-                          selectedRequest.status
-                        )}`}
-                      >
-                        {selectedRequest.status}
+                      <span className={`custom-status ${STATUS_CLASSES[selectedRequest.status] || "pending"}`}>
+                        {STATUS_LABELS[selectedRequest.status] || selectedRequest.status}
                       </span>
                     </strong>
                   </div>
-
                 </div>
 
+                {contactLink && (
+                  <a className="custom-contact-link" href={contactLink} target="_blank" rel="noreferrer">
+                    <MessageCircle size={15} />
+                    Message on WhatsApp
+                  </a>
+                )}
               </div>
 
               {/* MODEL DETAILS */}
 
               <div className="custom-detail-section">
-
                 <h3>
                   <FileBox size={17} />
                   3D Model Information
                 </h3>
 
                 <div className="custom-model-card">
-
                   <div className="custom-model-icon">
                     <FileBox size={27} />
                   </div>
 
                   <div className="custom-model-info">
                     <strong>{selectedRequest.fileName || "No model uploaded"}</strong>
-
                     <span>
-                      {selectedRequest.fileType || "N/A"} Â·{" "}
-                      {selectedRequest.fileSize || "N/A"}
+                      {selectedRequest.fileType || "N/A"}
+                      {selectedRequest.fileSize ? ` · ${selectedRequest.fileSize}` : ""}
                     </span>
                   </div>
 
-                  <span className="custom-model-label">
-                    3D MODEL
-                  </span>
-
+                  {selectedRequest.hasFile ? (
+                    <button
+                      className="custom-secondary-button"
+                      onClick={() => downloadFile(selectedRequest)}
+                      disabled={busy}
+                    >
+                      <Download size={15} />
+                      Download
+                    </button>
+                  ) : (
+                    <span className="custom-model-label">3D MODEL</span>
+                  )}
                 </div>
 
                 <p className="custom-description">
@@ -924,394 +774,205 @@ export default function SellerCustomStudio() {
                     <span>Material</span>
                     <strong>{selectedRequest.material}</strong>
                   </div>
-
                   <div>
                     <span>Color</span>
                     <strong>{selectedRequest.color || "Not specified"}</strong>
                   </div>
-
                   <div>
                     <span>Quantity</span>
                     <strong>{selectedRequest.quantity}</strong>
                   </div>
+                  {selectedRequest.infill && (
+                    <div>
+                      <span>Infill</span>
+                      <strong>{selectedRequest.infill}</strong>
+                    </div>
+                  )}
+                  {selectedRequest.layer && (
+                    <div>
+                      <span>Layer Height</span>
+                      <strong>{selectedRequest.layer}</strong>
+                    </div>
+                  )}
+                  {selectedRequest.nozzle && (
+                    <div>
+                      <span>Nozzle</span>
+                      <strong>{selectedRequest.nozzle}</strong>
+                    </div>
+                  )}
+                  {selectedRequest.budgetPaise ? (
+                    <div>
+                      <span>Customer Budget</span>
+                      <strong>{formatRupees(selectedRequest.budgetPaise)}</strong>
+                    </div>
+                  ) : null}
                 </div>
 
+                {selectedRequest.customerNotes && (
+                  <p className="custom-description">
+                    <strong>Customer notes: </strong>
+                    {selectedRequest.customerNotes}
+                  </p>
+                )}
               </div>
 
               {/* QUOTATION */}
 
               <div className="custom-detail-section">
-
                 <h3>
                   <IndianRupee size={17} />
                   Quotation Summary
                 </h3>
 
-                <div className="custom-price-list">
-
-                  <div>
-                    <span>Printing Cost</span>
-                    <strong>
-                      ₹{Number(selectedRequest.printCost).toLocaleString("en-IN")}
-                    </strong>
+                {selectedRequest.quotedPaise ? (
+                  <div className="custom-price-list">
+                    <div>
+                      <span>Printing Cost</span>
+                      <strong>{formatRupees(selectedRequest.printCostPaise)}</strong>
+                    </div>
+                    <div>
+                      <span>Material Cost</span>
+                      <strong>{formatRupees(selectedRequest.materialCostPaise)}</strong>
+                    </div>
+                    <div>
+                      <span>Delivery Charge</span>
+                      <strong>{formatRupees(selectedRequest.deliveryChargePaise)}</strong>
+                    </div>
+                    <div className="custom-price-total">
+                      <span>Total Quotation</span>
+                      <strong>{formatRupees(selectedRequest.quotedPaise)}</strong>
+                    </div>
                   </div>
-
-                  <div>
-                    <span>Material Cost</span>
-                    <strong>
-                      ₹{Number(selectedRequest.materialCost).toLocaleString("en-IN")}
-                    </strong>
-                  </div>
-
-                  <div>
-                    <span>Delivery Charge</span>
-                    <strong>
-                      ₹{Number(selectedRequest.deliveryCharge).toLocaleString("en-IN")}
-                    </strong>
-                  </div>
-
-                  <div className="custom-price-total">
-                    <span>Total Quotation</span>
-                    <strong>
-                      ₹{(
-                        Number(selectedRequest.printCost) +
-                        Number(selectedRequest.materialCost) +
-                        Number(selectedRequest.deliveryCharge)
-                      ).toLocaleString("en-IN")}
-                    </strong>
-                  </div>
-
-                </div>
+                ) : (
+                  <p className="custom-description">No quotation has been prepared yet.</p>
+                )}
 
                 <div className="custom-approval-row">
                   <span>Customer Approval</span>
-
-                  <strong>{selectedRequest.approval}</strong>
+                  <strong>{APPROVAL_LABELS[selectedRequest.status] || "—"}</strong>
                 </div>
 
+                {selectedRequest.validUntil && (
+                  <div className="custom-approval-row">
+                    <span>Valid Until</span>
+                    <strong>{formatDate(selectedRequest.validUntil)}</strong>
+                  </div>
+                )}
+
+                {selectedRequest.status === "quoted" && (
+                  <p className="seller-inline-note">
+                    Customers cannot approve quotations online yet. Once they confirm by phone,
+                    WhatsApp or email, use "Customer Approved" below.
+                  </p>
+                )}
               </div>
 
               {/* PRODUCTION */}
 
               <div className="custom-detail-section">
-
                 <h3>
                   <Printer size={17} />
                   Production Management
                 </h3>
 
-                <label className="custom-field-label">
-                  Update Production Status
+                {selectedRequest.status === "rejected" && selectedRequest.rejectionReason && (
+                  <p className="seller-inline-note warning">
+                    Rejected: {selectedRequest.rejectionReason}
+                  </p>
+                )}
 
-                  <select
-                    value={selectedRequest.status}
-                    onChange={(event) =>
-                      updateStatus(
-                        selectedRequest.id,
-                        event.target.value
-                      )
-                    }
-                  >
-                    {statusOptions.map((status) => (
-                      <option key={status} value={status}>
-                        {status}
-                      </option>
+                {nextStatuses.length > 0 ? (
+                  <div className="custom-status-actions">
+                    {nextStatuses.map((status) => (
+                      <button
+                        key={status}
+                        type="button"
+                        className={
+                          status === "rejected" || status === "cancelled"
+                            ? "custom-secondary-button danger"
+                            : "custom-secondary-button"
+                        }
+                        onClick={() => changeStatus(selectedRequest, status)}
+                        disabled={busy}
+                      >
+                        {ACTION_LABELS[status] || STATUS_LABELS[status]}
+                      </button>
                     ))}
-                  </select>
-                </label>
+                  </div>
+                ) : (
+                  <p className="custom-description">
+                    This request is {STATUS_LABELS[selectedRequest.status]?.toLowerCase()} and cannot change further.
+                  </p>
+                )}
+
+                {rejecting && (
+                  <form className="custom-reject-form" onSubmit={confirmReject}>
+                    <label className="custom-field-label">
+                      Reason for rejection *
+                      <textarea
+                        value={rejectionReason}
+                        maxLength={500}
+                        placeholder="e.g. The model has walls thinner than our printers can handle."
+                        onChange={(event) => setRejectionReason(event.target.value)}
+                      />
+                    </label>
+                    <div className="custom-status-actions">
+                      <button type="button" className="custom-secondary-button" onClick={() => setRejecting(false)}>
+                        Back
+                      </button>
+                      <button type="submit" className="custom-primary-button" disabled={busy}>
+                        Confirm Rejection
+                      </button>
+                    </div>
+                  </form>
+                )}
 
                 <label className="custom-field-label">
                   Internal Notes
-
                   <textarea
-                    value={selectedRequest.notes}
+                    value={notesDraft}
+                    maxLength={2000}
                     placeholder="Add internal production notes..."
-                    onChange={(event) => {
-                      const updated = {
-                        ...selectedRequest,
-                        notes: event.target.value,
-                      };
-
-                      setSelectedRequest(updated);
-
-                      setRequests((current) =>
-                        current.map((item) =>
-                          item.id === updated.id ? updated : item
-                        )
-                      );
-                    }}
+                    onChange={(event) => setNotesDraft(event.target.value)}
                   />
                 </label>
 
+                <button
+                  type="button"
+                  className="custom-secondary-button"
+                  onClick={saveNotes}
+                  disabled={busy || notesDraft.trim() === selectedRequest.sellerNotes}
+                >
+                  Save Notes
+                </button>
               </div>
 
             </div>
 
             <div className="custom-modal-actions">
-
-              <button
-                className="custom-secondary-button"
-                onClick={() => openQuotation(selectedRequest)}
-              >
-                <IndianRupee size={16} />
-                Prepare Quotation
+              <button className="custom-secondary-button" onClick={closeDetails}>
+                Close
               </button>
 
-              <button
-                className="custom-primary-button"
-                onClick={() => createOrder(selectedRequest)}
-                disabled={selectedRequest.approval !== "Approved"}
-              >
-                <ShoppingBagIcon />
-                Create Order
-              </button>
-
+              {QUOTABLE.includes(selectedRequest.status) && (
+                <button
+                  className="custom-primary-button"
+                  onClick={() => openQuotation(selectedRequest)}
+                >
+                  <IndianRupee size={16} />
+                  {selectedRequest.quotedPaise ? "Revise Quotation" : "Prepare Quotation"}
+                </button>
+              )}
             </div>
 
           </div>
         </div>
       )}
 
-      {/* ADD / EDIT REQUEST MODAL */}
-
-      {showForm && (
-        <div
-          className="custom-modal-overlay"
-          onClick={() => setShowForm(false)}
-        >
-          <form
-            className="custom-modal"
-            onClick={(event) => event.stopPropagation()}
-            onSubmit={saveRequest}
-          >
-
-            <div className="custom-modal-heading">
-
-              <div>
-                <span className="custom-modal-eyebrow">
-                  CUSTOM STUDIO
-                </span>
-
-                <h2>
-                  {editingId ? "Edit Request" : "Add Custom Request"}
-                </h2>
-
-                <p>Enter customer and project information.</p>
-              </div>
-
-              <button
-                type="button"
-                className="custom-modal-close"
-                onClick={() => setShowForm(false)}
-              >
-                <X />
-              </button>
-
-            </div>
-
-            <div className="custom-form-grid">
-
-              <label>
-                Customer Name *
-                <input
-                  required
-                  value={form.customer}
-                  onChange={(event) =>
-                    setForm({ ...form, customer: event.target.value })
-                  }
-                  placeholder="Customer name"
-                />
-              </label>
-
-              <label>
-                Email Address *
-                <input
-                  required
-                  type="email"
-                  value={form.email}
-                  onChange={(event) =>
-                    setForm({ ...form, email: event.target.value })
-                  }
-                  placeholder="customer@email.com"
-                />
-              </label>
-
-              <label>
-                Phone Number *
-                <input
-                  required
-                  value={form.phone}
-                  onChange={(event) =>
-                    setForm({ ...form, phone: event.target.value })
-                  }
-                  placeholder="+91"
-                />
-              </label>
-
-              <label>
-                Project Name *
-                <input
-                  required
-                  value={form.project}
-                  onChange={(event) =>
-                    setForm({ ...form, project: event.target.value })
-                  }
-                  placeholder="Custom project name"
-                />
-              </label>
-
-              <label>
-                Material
-                <select
-                  value={form.material}
-                  onChange={(event) =>
-                    setForm({ ...form, material: event.target.value })
-                  }
-                >
-                  <option>PLA</option>
-                  <option>PETG</option>
-                  <option>TPU</option>
-                  <option>PVA</option>
-                  <option>ABS</option>
-                  <option>ASA</option>
-                </select>
-              </label>
-
-              <label>
-                Color
-                <input
-                  value={form.color}
-                  onChange={(event) =>
-                    setForm({ ...form, color: event.target.value })
-                  }
-                  placeholder="e.g. Black"
-                />
-              </label>
-
-              <label>
-                Quantity
-                <input
-                  required
-                  type="number"
-                  min="1"
-                  value={form.quantity}
-                  onChange={(event) =>
-                    setForm({ ...form, quantity: event.target.value })
-                  }
-                />
-              </label>
-
-              <label>
-                Required Date
-                <input
-                  type="date"
-                  value={form.requiredDate}
-                  onChange={(event) =>
-                    setForm({ ...form, requiredDate: event.target.value })
-                  }
-                />
-              </label>
-
-              <label className="custom-full-field">
-                Upload 3D Model (STL / OBJ / 3MF)
-                <div className="custom-upload-box">
-                  <Upload size={23} />
-
-                  <strong>
-                    {file?.name || form.fileName || "Choose 3D model file"}
-                  </strong>
-
-                  <span>Maximum file size: 50 MB</span>
-
-                  <input
-                    type="file"
-                    accept=".stl,.obj,.3mf"
-                    onChange={handleFileChange}
-                  />
-                </div>
-              </label>
-
-              <label className="custom-full-field">
-                Project Description
-                <textarea
-                  rows="3"
-                  value={form.description}
-                  onChange={(event) =>
-                    setForm({ ...form, description: event.target.value })
-                  }
-                  placeholder="Describe the custom printing requirements..."
-                />
-              </label>
-
-              <label>
-                Printing Cost (₹)
-                <input
-                  type="number"
-                  min="0"
-                  value={form.printCost}
-                  onChange={(event) =>
-                    setForm({ ...form, printCost: event.target.value })
-                  }
-                />
-              </label>
-
-              <label>
-                Material Cost (₹)
-                <input
-                  type="number"
-                  min="0"
-                  value={form.materialCost}
-                  onChange={(event) =>
-                    setForm({ ...form, materialCost: event.target.value })
-                  }
-                />
-              </label>
-
-              <label>
-                Delivery Charge (₹)
-                <input
-                  type="number"
-                  min="0"
-                  value={form.deliveryCharge}
-                  onChange={(event) =>
-                    setForm({ ...form, deliveryCharge: event.target.value })
-                  }
-                />
-              </label>
-
-            </div>
-
-            <div className="custom-modal-actions">
-
-              <button
-                type="button"
-                className="custom-secondary-button"
-                onClick={() => setShowForm(false)}
-              >
-                Cancel
-              </button>
-
-              <button
-                type="submit"
-                className="custom-primary-button"
-              >
-                <CheckCircle size={17} />
-                {editingId ? "Save Changes" : "Add Request"}
-              </button>
-
-            </div>
-
-          </form>
-        </div>
-      )}
-
       {/* QUOTATION MODAL */}
 
-      {showQuotation && quotationRequest && (
-        <div
-          className="custom-modal-overlay"
-          onClick={() => setShowQuotation(false)}
-        >
+      {quotation && (
+        <div className="custom-modal-overlay" onClick={() => setQuotation(null)}>
           <form
             className="custom-modal custom-quotation-modal"
             onClick={(event) => event.stopPropagation()}
@@ -1319,44 +980,35 @@ export default function SellerCustomStudio() {
           >
 
             <div className="custom-modal-heading">
-
               <div>
                 <span className="custom-modal-eyebrow">
                   PRICE ESTIMATION
                 </span>
-
                 <h2>Prepare Quotation</h2>
-
                 <p>
-                  {quotationRequest.project} Â· {quotationRequest.id}
+                  {quotation.project} · {quotation.number}
                 </p>
               </div>
 
               <button
                 type="button"
                 className="custom-modal-close"
-                onClick={() => setShowQuotation(false)}
+                onClick={() => setQuotation(null)}
               >
                 <X />
               </button>
-
             </div>
 
             <div className="custom-form-grid">
-
               <label>
                 Printing Cost (₹)
                 <input
                   type="number"
                   min="0"
+                  step="0.01"
                   required
-                  value={quotationRequest.printCost}
-                  onChange={(event) =>
-                    setQuotationRequest({
-                      ...quotationRequest,
-                      printCost: event.target.value,
-                    })
-                  }
+                  value={quotation.printCost}
+                  onChange={(event) => setQuotation({ ...quotation, printCost: event.target.value })}
                 />
               </label>
 
@@ -1365,63 +1017,54 @@ export default function SellerCustomStudio() {
                 <input
                   type="number"
                   min="0"
+                  step="0.01"
                   required
-                  value={quotationRequest.materialCost}
-                  onChange={(event) =>
-                    setQuotationRequest({
-                      ...quotationRequest,
-                      materialCost: event.target.value,
-                    })
-                  }
+                  value={quotation.materialCost}
+                  onChange={(event) => setQuotation({ ...quotation, materialCost: event.target.value })}
                 />
               </label>
 
-              <label className="custom-full-field">
+              <label>
                 Delivery Charge (₹)
                 <input
                   type="number"
                   min="0"
+                  step="0.01"
                   required
-                  value={quotationRequest.deliveryCharge}
-                  onChange={(event) =>
-                    setQuotationRequest({
-                      ...quotationRequest,
-                      deliveryCharge: event.target.value,
-                    })
-                  }
+                  value={quotation.deliveryCharge}
+                  onChange={(event) => setQuotation({ ...quotation, deliveryCharge: event.target.value })}
                 />
               </label>
 
+              <label>
+                Valid Until
+                <input
+                  type="date"
+                  min={toDateInput(new Date())}
+                  value={quotation.validUntil}
+                  onChange={(event) => setQuotation({ ...quotation, validUntil: event.target.value })}
+                />
+              </label>
             </div>
 
             <div className="custom-quotation-total">
-
               <span>Total Quotation</span>
-
-              <strong>
-                ₹{quotationTotal.toLocaleString("en-IN")}
-              </strong>
-
+              <strong>{formatRupees(quotationTotal, { decimals: true })}</strong>
             </div>
 
             <div className="custom-modal-actions">
-
               <button
                 type="button"
                 className="custom-secondary-button"
-                onClick={() => setShowQuotation(false)}
+                onClick={() => setQuotation(null)}
               >
                 Cancel
               </button>
 
-              <button
-                type="submit"
-                className="custom-primary-button"
-              >
+              <button type="submit" className="custom-primary-button" disabled={busy}>
                 <Send size={17} />
                 Save Quotation
               </button>
-
             </div>
 
           </form>
@@ -1431,10 +1074,3 @@ export default function SellerCustomStudio() {
     </div>
   );
 }
-
-/* Small icon component */
-
-function ShoppingBagIcon() {
-  return <Package size={17} />;
-}
-

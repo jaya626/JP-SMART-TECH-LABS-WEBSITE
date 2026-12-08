@@ -1,5 +1,4 @@
-﻿
-import { useMemo, useState } from "react";
+﻿import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Search,
   Filter,
@@ -19,388 +18,385 @@ import {
   ClipboardList,
   ChevronRight,
   Copy,
-  ExternalLink,
   PackageCheck,
+  Loader2,
+  RefreshCw,
 } from "lucide-react";
 
 import "../../styles/seller/seller-orders.css";
+import {
+  getSellerOrders,
+  getSellerOrder,
+  updateOrderStatus as saveOrderStatus,
+  updateOrderShipment,
+} from "../../services/sellerService";
+import { getApiErrorMessage } from "../../services/api";
+import { formatDate as formatDateTime, formatRupees, titleCase, toDateInput } from "../../utils/sellerFormat";
+import { SellerError, SellerLoading, SellerNotice } from "../../components/seller/SellerState";
 
-const initialOrders = [
-  {
-    id: "JP-ORD-202611-001",
-    customer: "Arun Kumar",
-    email: "arun.kumar@gmail.com",
-    phone: "+91 9876543210",
-    date: "2026-11-29",
-    items: [
-      {
-        name: "PLA White Filament",
-        category: "PLA",
-        quantity: 2,
-        price: 850,
-      },
-      {
-        name: "Custom 3D Printed Model",
-        category: "Custom Printing",
-        quantity: 1,
-        price: 1200,
-      },
-    ],
-    subtotal: 2900,
-    shipping: 100,
-    discount: 0,
-    total: 3000,
-    paymentMethod: "UPI",
-    paymentStatus: "Paid",
-    status: "Pending",
-    address:
-      "No. 24, RS Puram, Coimbatore, Tamil Nadu - 641002, India",
-    courier: "Shadowfax",
-    trackingNumber: "",
-    trackingStatus: "",
-    trackingHistory: [],
-  },
-  {
-    id: "JP-ORD-202611-002",
-    customer: "Priya Sharma",
-    email: "priya.sharma@gmail.com",
-    phone: "+91 9876543211",
-    date: "2026-11-28",
-    items: [
-      {
-        name: "PETG Black Filament",
-        category: "PETG",
-        quantity: 3,
-        price: 950,
-      },
-    ],
-    subtotal: 2850,
-    shipping: 100,
-    discount: 150,
-    total: 2800,
-    paymentMethod: "Razorpay",
-    paymentStatus: "Paid",
-    status: "Processing",
-    address:
-      "Gandhipuram, Coimbatore, Tamil Nadu - 641012, India",
-    courier: "Shadowfax",
-    trackingNumber: "",
-    trackingStatus: "",
-    trackingHistory: [],
-  },
-  {
-    id: "JP-ORD-202611-003",
-    customer: "Rahul M",
-    email: "rahul.m@gmail.com",
-    phone: "+91 9876543212",
-    date: "2026-11-27",
-    items: [
-      {
-        name: "TPU Flexible Filament",
-        category: "TPU",
-        quantity: 1,
-        price: 1450,
-      },
-      {
-        name: "PVA Support Filament",
-        category: "PVA",
-        quantity: 1,
-        price: 1250,
-      },
-    ],
-    subtotal: 2700,
-    shipping: 100,
-    discount: 0,
-    total: 2800,
-    paymentMethod: "UPI",
-    paymentStatus: "Paid",
-    status: "In Transit",
-    address:
-      "Peelamedu, Coimbatore, Tamil Nadu - 641004, India",
-    courier: "Shadowfax",
-    trackingNumber: "SF123456789",
-    trackingStatus: "In Transit",
-    trackingHistory: [
-      {
-        status: "Shipment Created",
-        date: "2026-11-27",
-        location: "Coimbatore",
-      },
-      {
-        status: "Picked Up",
-        date: "2026-11-28",
-        location: "Coimbatore Hub",
-      },
-      {
-        status: "In Transit",
-        date: "2026-11-29",
-        location: "Regional Sorting Hub",
-      },
-    ],
-  },
-  {
-    id: "JP-ORD-202611-004",
-    customer: "Sneha R",
-    email: "sneha.r@gmail.com",
-    phone: "+91 9876543213",
-    date: "2026-11-26",
-    items: [
-      {
-        name: "Custom Engineering Prototype",
-        category: "Prototyping",
-        quantity: 1,
-        price: 4500,
-      },
-    ],
-    subtotal: 4500,
-    shipping: 150,
-    discount: 200,
-    total: 4450,
-    paymentMethod: "Razorpay",
-    paymentStatus: "Paid",
-    status: "Completed",
-    address:
-      "Saravanampatti, Coimbatore, Tamil Nadu - 641035, India",
-    courier: "Shadowfax",
-    trackingNumber: "SF987654321",
-    trackingStatus: "Delivered",
-    trackingHistory: [
-      {
-        status: "Shipment Created",
-        date: "2026-11-26",
-        location: "Coimbatore",
-      },
-      {
-        status: "Picked Up",
-        date: "2026-11-27",
-        location: "Coimbatore Hub",
-      },
-      {
-        status: "In Transit",
-        date: "2026-11-28",
-        location: "Regional Sorting Hub",
-      },
-      {
-        status: "Delivered",
-        date: "2026-11-29",
-        location: "Coimbatore",
-      },
-    ],
-  },
-  {
-    id: "JP-ORD-202611-005",
-    customer: "Vikram S",
-    email: "vikram.s@gmail.com",
-    phone: "+91 9876543214",
-    date: "2026-11-25",
-    items: [
-      {
-        name: "PLA Black Filament",
-        category: "PLA",
-        quantity: 2,
-        price: 850,
-      },
-    ],
-    subtotal: 1700,
-    shipping: 100,
-    discount: 0,
-    total: 1800,
-    paymentMethod: "Cash on Delivery",
-    paymentStatus: "Pending",
-    status: "Confirmed",
-    address:
-      "Saibaba Colony, Coimbatore, Tamil Nadu - 641011, India",
-    courier: "Shadowfax",
-    trackingNumber: "",
-    trackingStatus: "",
-    trackingHistory: [],
-  },
-  {
-    id: "JP-ORD-202611-006",
-    customer: "Karthik P",
-    email: "karthik.p@gmail.com",
-    phone: "+91 9876543215",
-    date: "2026-11-24",
-    items: [
-      {
-        name: "Custom 3D Printed Model",
-        category: "Custom Printing",
-        quantity: 1,
-        price: 2200,
-      },
-    ],
-    subtotal: 2200,
-    shipping: 100,
-    discount: 0,
-    total: 2300,
-    paymentMethod: "UPI",
-    paymentStatus: "Paid",
-    status: "Cancelled",
-    address:
-      "Avinashi Road, Coimbatore, Tamil Nadu - 641018, India",
-    courier: "Shadowfax",
-    trackingNumber: "",
-    trackingStatus: "",
-    trackingHistory: [],
-  },
+const STATUS_LABELS = {
+  pending: "Pending",
+  confirmed: "Confirmed",
+  processing: "Processing",
+  shipped: "Shipped",
+  delivered: "Delivered",
+  cancelled: "Cancelled",
+};
+
+// Same steps the API allows.
+const NEXT_STATUSES = {
+  pending: ["confirmed", "cancelled"],
+  confirmed: ["processing", "cancelled"],
+  processing: ["shipped", "cancelled"],
+  shipped: ["delivered"],
+  delivered: [],
+  cancelled: [],
+};
+
+const TIMELINE = ["pending", "confirmed", "processing", "shipped", "delivered"];
+
+const PAYMENT_LABELS = {
+  pending: "Pending",
+  paid: "Paid",
+  failed: "Failed",
+  partially_refunded: "Partly Refunded",
+  refunded: "Refunded",
+};
+
+const SHIPMENT_STATUSES = [
+  "pickup_scheduled",
+  "picked_up",
+  "in_transit",
+  "out_for_delivery",
+  "delivery_failed",
+  "returned",
 ];
 
-const orderStatuses = [
-  "Pending",
-  "Confirmed",
-  "Processing",
-  "Ready to Ship",
-  "Shipped",
-  "In Transit",
-  "Cancelled",
-];
+const formatAddress = (address) => {
+  if (!address || typeof address !== "object") return "Not provided";
+  return (
+    [
+      address.address_line1 || address.line1,
+      address.address_line2 || address.line2,
+      address.landmark,
+      address.city,
+      address.state,
+      address.postal_code || address.pincode,
+      address.country,
+    ]
+      .filter(Boolean)
+      .join(", ") || "Not provided"
+  );
+};
+
+// API order -> the shape this page shows
+const toViewOrder = (order) => {
+  const shipment = (order.shipments || [])[0] || null;
+  const payment =
+    (order.payments || []).find((item) => item.payment_status === "captured") ||
+    (order.payments || [])[0] ||
+    null;
+
+  return {
+    id: order.id,
+    number: order.order_number || order.id.slice(0, 8).toUpperCase(),
+    customer: order.customer?.name || "Customer",
+    email: order.customer?.email || "",
+    phone: order.customer?.phone || order.shipping_address?.phone || "",
+    date: order.placed_at || order.created_at,
+    items: (order.order_items || []).map((item) => ({
+      id: item.id,
+      name: item.product_name,
+      sku: item.product_sku,
+      material: item.material_name,
+      quantity: item.quantity,
+      unitPaise: item.unit_price_paise,
+      linePaise: item.line_total_paise,
+    })),
+    subtotal: order.subtotal_paise,
+    tax: order.tax_paise,
+    shipping: order.shipping_paise,
+    discount: order.discount_paise,
+    total: order.total_paise,
+    isCod: order.payment_method === "cod",
+    paymentMethod:
+      order.payment_method === "cod"
+        ? "Cash on Delivery"
+        : payment?.payment_method
+          ? titleCase(payment.payment_method)
+          : "—",
+    rawPaymentStatus: order.payment_status,
+    paymentStatus: PAYMENT_LABELS[order.payment_status] || titleCase(order.payment_status),
+    rawStatus: order.status,
+    status: STATUS_LABELS[order.status] || titleCase(order.status),
+    address: formatAddress(order.shipping_address),
+    notes: order.customer_notes || "",
+    cancellationReason: order.cancellation_reason || "",
+    shipment,
+    trackingNumber: shipment?.tracking_number || shipment?.awb_number || "",
+    history: [...(order.order_status_history || [])].sort(
+      (a, b) => new Date(a.created_at) - new Date(b.created_at)
+    ),
+  };
+};
+
+const emptyAction = {
+  status: "",
+  note: "",
+  cancellationReason: "",
+  courierProvider: "shadowfax",
+  trackingNumber: "",
+  awbNumber: "",
+  estimatedDeliveryAt: "",
+};
 
 function SellerOrders() {
-  const [orders, setOrders] = useState(initialOrders);
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [notice, setNotice] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [paymentFilter, setPaymentFilter] = useState("All");
   const [selectedOrder, setSelectedOrder] = useState(null);
+  const [action, setAction] = useState(emptyAction);
+  const [actionError, setActionError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [shipmentStatus, setShipmentStatus] = useState("");
+
+  const closeNotice = useCallback(() => setNotice(null), []);
+
+  const loadOrders = useCallback(async () => {
+    const list = await getSellerOrders();
+    setOrders((list || []).map(toViewOrder));
+  }, []);
+
+  const loadPage = useCallback(async () => {
+    setLoading(true);
+    setLoadError("");
+    try {
+      await loadOrders();
+    } catch (error) {
+      setLoadError(getApiErrorMessage(error, "Unable to load orders."));
+    } finally {
+      setLoading(false);
+    }
+  }, [loadOrders]);
+
+  useEffect(() => {
+    loadPage();
+  }, [loadPage]);
 
   const stats = useMemo(
     () => ({
       total: orders.length,
-      pending: orders.filter((o) => o.status === "Pending").length,
-      processing: orders.filter((o) =>
-        ["Processing", "Confirmed", "Ready to Ship"].includes(o.status)
-      ).length,
-      shipped: orders.filter((o) =>
-        ["Shipped", "In Transit"].includes(o.status)
-      ).length,
-      completed: orders.filter((o) => o.status === "Completed").length,
+      pending: orders.filter((o) => o.rawStatus === "pending").length,
+      processing: orders.filter((o) => ["confirmed", "processing"].includes(o.rawStatus)).length,
+      shipped: orders.filter((o) => o.rawStatus === "shipped").length,
+      completed: orders.filter((o) => o.rawStatus === "delivered").length,
     }),
     [orders]
   );
 
   const filteredOrders = useMemo(() => {
-    return orders.filter((order) => {
-      const search = searchTerm.toLowerCase();
+    const search = searchTerm.trim().toLowerCase();
 
+    return orders.filter((order) => {
       const matchesSearch =
-        order.id.toLowerCase().includes(search) ||
+        !search ||
+        order.number.toLowerCase().includes(search) ||
         order.customer.toLowerCase().includes(search) ||
         order.email.toLowerCase().includes(search) ||
-        order.items.some((item) =>
-          item.name.toLowerCase().includes(search)
-        ) ||
-        (order.trackingNumber || "").toLowerCase().includes(search);
+        order.items.some((item) => (item.name || "").toLowerCase().includes(search)) ||
+        order.trackingNumber.toLowerCase().includes(search);
 
-      const matchesStatus =
-        statusFilter === "All" || order.status === statusFilter;
+      const matchesStatus = statusFilter === "All" || order.rawStatus === statusFilter;
 
-      const matchesPayment =
-        paymentFilter === "All" ||
-        order.paymentStatus === paymentFilter;
+      const matchesPayment = paymentFilter === "All" || order.rawPaymentStatus === paymentFilter;
 
       return matchesSearch && matchesStatus && matchesPayment;
     });
   }, [orders, searchTerm, statusFilter, paymentFilter]);
 
-  const formatCurrency = (amount) =>
-    `₹${Number(amount).toLocaleString("en-IN")}`;
+  const formatCurrency = (paise) => formatRupees(paise, { decimals: true });
 
-  const formatDate = (date) => {
-    if (!date) return "â€”";
+  const formatDate = (date) => formatDateTime(date);
 
-    return new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    });
+  const getStatusClass = (status) => status.toLowerCase().replaceAll(" ", "-");
+
+  const openOrder = (order) => {
+    setSelectedOrder(order);
+    setAction(emptyAction);
+    setActionError("");
+    setShipmentStatus(order.shipment?.shipment_status || "");
   };
 
-  const getStatusClass = (status) =>
-    status.toLowerCase().replaceAll(" ", "-");
+  const applySavedOrder = (saved) => {
+    const view = toViewOrder(saved);
+    setOrders((current) => current.map((order) => (order.id === view.id ? view : order)));
+    setSelectedOrder(view);
+    setShipmentStatus(view.shipment?.shipment_status || "");
+    return view;
+  };
 
-  const updateOrderStatus = (id, newStatus) => {
-    // Completed is reserved for confirmed Shadowfax delivery updates.
-    if (newStatus === "Completed") return;
+  const refreshSelected = async () => {
+    if (!selectedOrder) return;
+    try {
+      applySavedOrder(await getSellerOrder(selectedOrder.id));
+    } catch (error) {
+      setNotice({ type: "error", text: getApiErrorMessage(error, "Unable to refresh the order.") });
+    }
+  };
 
-    setOrders((current) =>
-      current.map((order) =>
-        order.id === id ? { ...order, status: newStatus } : order
+  const updateAction = (field, value) => {
+    setAction((current) => ({ ...current, [field]: value }));
+  };
+
+  const submitStatus = async (event) => {
+    event.preventDefault();
+    setActionError("");
+
+    if (!action.status) {
+      setActionError("Choose the new status.");
+      return;
+    }
+
+    if (action.status === "confirmed" && selectedOrder.rawPaymentStatus !== "paid" && !selectedOrder.isCod) {
+      setActionError("Only paid orders can be confirmed.");
+      return;
+    }
+
+    if (action.status === "cancelled" && !action.cancellationReason.trim()) {
+      setActionError("Give a reason for cancelling the order. The customer will see it.");
+      return;
+    }
+
+    if (action.status === "shipped" && !action.trackingNumber.trim()) {
+      setActionError("Enter the courier tracking number to mark the order shipped.");
+      return;
+    }
+
+    if (
+      action.status === "cancelled" &&
+      !window.confirm(
+        selectedOrder.rawPaymentStatus === "paid"
+          ? "Cancel this paid order? Remember to refund the customer from the Razorpay dashboard."
+          : "Cancel this order?"
       )
-    );
+    ) {
+      return;
+    }
 
-    setSelectedOrder((current) =>
-      current?.id === id
-        ? { ...current, status: newStatus }
-        : current
-    );
+    const body = { status: action.status };
+    if (action.note.trim()) body.note = action.note.trim();
+    if (action.status === "cancelled") body.cancellationReason = action.cancellationReason.trim();
+    if (action.status === "shipped") {
+      body.shipment = {
+        courierProvider: action.courierProvider,
+        trackingNumber: action.trackingNumber.trim(),
+        awbNumber: action.awbNumber.trim() || undefined,
+        estimatedDeliveryAt: action.estimatedDeliveryAt
+          ? new Date(`${action.estimatedDeliveryAt}T18:00:00`).toISOString()
+          : undefined,
+      };
+    }
+
+    setSaving(true);
+    try {
+      const view = applySavedOrder(await saveOrderStatus(selectedOrder.id, body));
+      setAction(emptyAction);
+      setNotice({ type: "success", text: `Order ${view.number} marked ${view.status.toLowerCase()}.` });
+    } catch (error) {
+      setActionError(getApiErrorMessage(error, "Unable to update the order."));
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const updatePaymentStatus = (id, newStatus) => {
-    setOrders((current) =>
-      current.map((order) =>
-        order.id === id
-          ? { ...order, paymentStatus: newStatus }
-          : order
-      )
-    );
+  const saveShipmentStatus = async () => {
+    if (!shipmentStatus || shipmentStatus === selectedOrder.shipment?.shipment_status) return;
 
-    setSelectedOrder((current) =>
-      current?.id === id
-        ? { ...current, paymentStatus: newStatus }
-        : current
-    );
+    setSaving(true);
+    try {
+      applySavedOrder(await updateOrderShipment(selectedOrder.id, { shipmentStatus }));
+      setNotice({ type: "success", text: "Shipment status saved." });
+    } catch (error) {
+      setNotice({ type: "error", text: getApiErrorMessage(error, "Unable to save the shipment status.") });
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const getTimelineSteps = (status) => {
-    const steps = [
-      "Pending",
-      "Confirmed",
-      "Processing",
-      "Ready to Ship",
-      "Shipped",
-      "In Transit",
-      "Completed",
-    ];
+  const getTimelineSteps = (rawStatus) => {
+    const currentIndex = TIMELINE.indexOf(rawStatus);
 
-    if (status === "Cancelled") return [];
-
-    const currentIndex = steps.indexOf(status);
-
-    return steps.map((step, index) => ({
-      label: step,
+    return TIMELINE.map((step, index) => ({
+      key: step,
+      label: STATUS_LABELS[step],
       completed: index <= currentIndex,
       current: index === currentIndex,
     }));
   };
+
+  const historyFor = (order, status) =>
+    order.history.filter((entry) => entry.new_status === status).pop();
 
   const copyTrackingNumber = async (trackingNumber) => {
     if (!trackingNumber) return;
 
     try {
       await navigator.clipboard.writeText(trackingNumber);
-      window.alert("Tracking number copied.");
+      setNotice({ type: "success", text: "Tracking number copied." });
     } catch {
-      window.alert("Unable to copy the tracking number.");
+      setNotice({ type: "error", text: "Unable to copy the tracking number." });
     }
   };
 
   const getTrackingStatus = (order) => {
-    if (order.status === "Completed") return "Delivered";
-    if (order.status === "In Transit") return "In Transit";
-    if (order.status === "Shipped") return "Shipped";
-    return order.trackingStatus || "Not Shipped";
+    if (order.rawStatus === "delivered") return "Delivered";
+    if (order.shipment?.shipment_status) return titleCase(order.shipment.shipment_status);
+    return "Not Shipped";
   };
+
+  const courierName = (order) =>
+    order.shipment?.courier_provider === "shadowfax" ? "Shadowfax" : order.shipment ? "Other Courier" : "Shadowfax";
+
+  if (loading) {
+    return (
+      <div className="seller-orders-page">
+        <SellerLoading label="Loading orders..." />
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="seller-orders-page">
+        <SellerError message={loadError} onRetry={loadPage} />
+      </div>
+    );
+  }
+
+  const nextStatuses = selectedOrder ? NEXT_STATUSES[selectedOrder.rawStatus] || [] : [];
 
   return (
     <div className="seller-orders-page">
+      <SellerNotice notice={notice} onClose={closeNotice} />
+
       {/* PAGE HEADER */}
       <div className="seller-orders-header">
         <div>
           <span className="orders-eyebrow">SALES MANAGEMENT</span>
           <h1>Order Management</h1>
           <p>
-            Manage customer orders, Shadowfax shipments and delivery progress.
+            Manage customer orders, shipments and delivery progress.
           </p>
         </div>
+
+        <button className="orders-refresh-btn" onClick={loadPage}>
+          <RefreshCw size={16} />
+          Refresh
+        </button>
       </div>
 
       {/* STATISTICS */}
@@ -430,7 +426,7 @@ function SellerOrders() {
             <Package size={21} />
           </div>
           <div>
-            <span>Processing</span>
+            <span>Confirmed / Processing</span>
             <h2>{stats.processing}</h2>
           </div>
         </div>
@@ -440,7 +436,7 @@ function SellerOrders() {
             <Truck size={21} />
           </div>
           <div>
-            <span>Shipped / In Transit</span>
+            <span>Shipped</span>
             <h2>{stats.shipped}</h2>
           </div>
         </div>
@@ -450,7 +446,7 @@ function SellerOrders() {
             <PackageCheck size={21} />
           </div>
           <div>
-            <span>Completed</span>
+            <span>Delivered</span>
             <h2>{stats.completed}</h2>
           </div>
         </div>
@@ -475,7 +471,7 @@ function SellerOrders() {
             <Search size={18} />
             <input
               type="text"
-              placeholder="Search order ID, customer, product or AWB..."
+              placeholder="Search order number, customer, product or tracking..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
@@ -488,12 +484,9 @@ function SellerOrders() {
               onChange={(e) => setStatusFilter(e.target.value)}
             >
               <option value="All">All Order Status</option>
-              {[
-                ...orderStatuses,
-                "Completed",
-              ].map((status) => (
-                <option key={status} value={status}>
-                  {status}
+              {Object.entries(STATUS_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
                 </option>
               ))}
             </select>
@@ -506,8 +499,11 @@ function SellerOrders() {
               onChange={(e) => setPaymentFilter(e.target.value)}
             >
               <option value="All">All Payments</option>
-              <option value="Paid">Paid</option>
-              <option value="Pending">Payment Pending</option>
+              {Object.entries(PAYMENT_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
             </select>
           </div>
         </div>
@@ -517,7 +513,7 @@ function SellerOrders() {
           <table className="orders-table">
             <thead>
               <tr>
-                <th>Order ID</th>
+                <th>Order No.</th>
                 <th>Customer</th>
                 <th>Order Date</th>
                 <th>Items</th>
@@ -532,13 +528,13 @@ function SellerOrders() {
               {filteredOrders.map((order) => (
                 <tr key={order.id}>
                   <td>
-                    <strong className="orders-id">{order.id}</strong>
+                    <strong className="orders-id">{order.number}</strong>
                   </td>
 
                   <td>
                     <div className="orders-customer">
                       <strong>{order.customer}</strong>
-                      <span>{order.email}</span>
+                      <span>{order.email || order.phone}</span>
                     </div>
                   </td>
 
@@ -551,10 +547,7 @@ function SellerOrders() {
 
                   <td>
                     <span className="orders-items-count">
-                      {order.items.reduce(
-                        (total, item) => total + item.quantity,
-                        0
-                      )}{" "}
+                      {order.items.reduce((total, item) => total + item.quantity, 0)}{" "}
                       item(s)
                     </span>
                   </td>
@@ -566,17 +559,13 @@ function SellerOrders() {
                   </td>
 
                   <td>
-                    <span
-                      className={`orders-payment ${order.paymentStatus.toLowerCase()}`}
-                    >
+                    <span className={`orders-payment ${getStatusClass(order.paymentStatus)}`}>
                       {order.paymentStatus}
                     </span>
                   </td>
 
                   <td>
-                    <span
-                      className={`orders-status ${getStatusClass(order.status)}`}
-                    >
+                    <span className={`orders-status ${getStatusClass(order.status)}`}>
                       {order.status}
                     </span>
                   </td>
@@ -585,7 +574,7 @@ function SellerOrders() {
                     <button
                       className="orders-view-btn"
                       title="View order details"
-                      onClick={() => setSelectedOrder(order)}
+                      onClick={() => openOrder(order)}
                     >
                       <Eye size={17} />
                     </button>
@@ -599,7 +588,11 @@ function SellerOrders() {
                     <div className="orders-empty-state">
                       <ShoppingBag size={35} />
                       <h3>No orders found</h3>
-                      <p>Try changing your search or filters.</p>
+                      <p>
+                        {orders.length
+                          ? "Try changing your search or filters."
+                          : "Orders placed in the shop will appear here."}
+                      </p>
                     </div>
                   </td>
                 </tr>
@@ -613,7 +606,7 @@ function SellerOrders() {
       {selectedOrder && (
         <div
           className="orders-modal-overlay"
-          onClick={() => setSelectedOrder(null)}
+          onClick={() => !saving && setSelectedOrder(null)}
         >
           <div
             className="orders-details-modal"
@@ -623,14 +616,15 @@ function SellerOrders() {
             <div className="orders-modal-header">
               <div>
                 <span>ORDER DETAILS</span>
-                <h2>{selectedOrder.id}</h2>
-                <p>Placed on {formatDate(selectedOrder.date)}</p>
+                <h2>{selectedOrder.number}</h2>
+                <p>Placed on {formatDateTime(selectedOrder.date, true)}</p>
               </div>
 
               <button
                 className="orders-modal-close"
                 onClick={() => setSelectedOrder(null)}
                 aria-label="Close order details"
+                disabled={saving}
               >
                 <X size={21} />
               </button>
@@ -650,18 +644,25 @@ function SellerOrders() {
 
                 <div>
                   <Mail size={15} />
-                  <span>{selectedOrder.email}</span>
+                  <span>{selectedOrder.email || "Not provided"}</span>
                 </div>
 
                 <div>
                   <Phone size={15} />
-                  <span>{selectedOrder.phone}</span>
+                  <span>{selectedOrder.phone || "Not provided"}</span>
                 </div>
 
                 <div>
                   <MapPin size={15} />
                   <span>{selectedOrder.address}</span>
                 </div>
+
+                {selectedOrder.notes && (
+                  <div>
+                    <ClipboardList size={15} />
+                    <span>Customer note: {selectedOrder.notes}</span>
+                  </div>
+                )}
               </div>
 
               {/* PRODUCTS */}
@@ -671,11 +672,8 @@ function SellerOrders() {
               </div>
 
               <div className="orders-product-list">
-                {selectedOrder.items.map((item, index) => (
-                  <div
-                    className="orders-product-row"
-                    key={`${item.name}-${index}`}
-                  >
+                {selectedOrder.items.map((item) => (
+                  <div className="orders-product-row" key={item.id}>
                     <div className="orders-product-icon">
                       <Package size={20} />
                     </div>
@@ -683,12 +681,14 @@ function SellerOrders() {
                     <div className="orders-product-info">
                       <strong>{item.name}</strong>
                       <span>
-                        {item.category} Â· Qty: {item.quantity}
+                        {[item.sku, item.material].filter(Boolean).join(" · ")}
+                        {item.sku || item.material ? " · " : ""}
+                        Qty: {item.quantity} × {formatCurrency(item.unitPaise)}
                       </span>
                     </div>
 
                     <strong className="orders-product-price">
-                      {formatCurrency(item.price * item.quantity)}
+                      {formatCurrency(item.linePaise)}
                     </strong>
                   </div>
                 ))}
@@ -700,6 +700,13 @@ function SellerOrders() {
                   <span>Subtotal</span>
                   <strong>{formatCurrency(selectedOrder.subtotal)}</strong>
                 </div>
+
+                {Number(selectedOrder.tax) > 0 && (
+                  <div>
+                    <span>Tax</span>
+                    <strong>{formatCurrency(selectedOrder.tax)}</strong>
+                  </div>
+                )}
 
                 <div>
                   <span>Shipping</span>
@@ -733,25 +740,14 @@ function SellerOrders() {
 
                 <div>
                   <span>Payment Status</span>
-                  <select
-                    value={selectedOrder.paymentStatus}
-                    onChange={(e) =>
-                      updatePaymentStatus(
-                        selectedOrder.id,
-                        e.target.value
-                      )
-                    }
-                  >
-                    <option value="Paid">Paid</option>
-                    <option value="Pending">Pending</option>
-                  </select>
+                  <strong>{selectedOrder.paymentStatus}</strong>
                 </div>
               </div>
 
-              {/* SHADOWFAX TRACKING */}
+              {/* SHIPMENT TRACKING */}
               <div className="orders-section-title">
                 <Truck size={17} />
-                Shadowfax Shipment Tracking
+                Shipment Tracking
               </div>
 
               <div className="shadowfax-tracking-card">
@@ -762,7 +758,7 @@ function SellerOrders() {
                     </div>
                     <div>
                       <span>COURIER PARTNER</span>
-                      <strong>Shadowfax</strong>
+                      <strong>{courierName(selectedOrder)}</strong>
                     </div>
                   </div>
 
@@ -777,7 +773,7 @@ function SellerOrders() {
 
                 <div className="shadowfax-tracking-number">
                   <div>
-                    <span>AWB / TRACKING NUMBER</span>
+                    <span>TRACKING NUMBER</span>
                     <strong>
                       {selectedOrder.trackingNumber || "Not assigned yet"}
                     </strong>
@@ -787,60 +783,76 @@ function SellerOrders() {
                     <button
                       type="button"
                       title="Copy tracking number"
-                      onClick={() =>
-                        copyTrackingNumber(selectedOrder.trackingNumber)
-                      }
+                      onClick={() => copyTrackingNumber(selectedOrder.trackingNumber)}
                     >
                       <Copy size={15} />
                     </button>
                   )}
                 </div>
 
-                {selectedOrder.trackingNumber ? (
+                {selectedOrder.shipment ? (
                   <>
-                    <div className="shadowfax-tracking-history-heading">
-                      Tracking History
+                    <div className="shadowfax-tracking-history">
+                      {selectedOrder.shipment.awb_number && (
+                        <p className="shadowfax-no-tracking">
+                          AWB: {selectedOrder.shipment.awb_number}
+                        </p>
+                      )}
+                      {selectedOrder.shipment.shipped_at && (
+                        <p className="shadowfax-no-tracking">
+                          Shipped on {formatDateTime(selectedOrder.shipment.shipped_at, true)}
+                        </p>
+                      )}
+                      {selectedOrder.shipment.estimated_delivery_at && (
+                        <p className="shadowfax-no-tracking">
+                          Expected by {formatDate(selectedOrder.shipment.estimated_delivery_at)}
+                        </p>
+                      )}
+                      {selectedOrder.shipment.delivered_at && (
+                        <p className="shadowfax-no-tracking">
+                          Delivered on {formatDateTime(selectedOrder.shipment.delivered_at, true)}
+                        </p>
+                      )}
                     </div>
 
-                    {selectedOrder.trackingHistory?.length > 0 ? (
-                      <div className="shadowfax-tracking-history">
-                        {selectedOrder.trackingHistory.map((event, index) => (
-                          <div
-                            className="shadowfax-tracking-event"
-                            key={`${event.status}-${index}`}
+                    {selectedOrder.rawStatus === "shipped" && (
+                      <div className="orders-update-status">
+                        <div>
+                          <label htmlFor="shipment-status">Shipment Progress</label>
+                          <small>Update this from the courier&apos;s tracking page.</small>
+                        </div>
+                        <div className="orders-inline-actions">
+                          <select
+                            id="shipment-status"
+                            value={shipmentStatus}
+                            onChange={(e) => setShipmentStatus(e.target.value)}
+                            disabled={saving}
                           >
-                            <div className="shadowfax-event-marker">
-                              <CheckCircle2 size={16} />
-                            </div>
-
-                            <div className="shadowfax-event-content">
-                              <strong>{event.status}</strong>
-                              <span>{event.location}</span>
-                              <small>{formatDate(event.date)}</small>
-                            </div>
-                          </div>
-                        ))}
+                            {SHIPMENT_STATUSES.map((status) => (
+                              <option key={status} value={status}>
+                                {titleCase(status)}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            className="orders-action-btn"
+                            onClick={saveShipmentStatus}
+                            disabled={saving || shipmentStatus === selectedOrder.shipment.shipment_status}
+                          >
+                            Save
+                          </button>
+                        </div>
                       </div>
-                    ) : (
-                      <p className="shadowfax-no-tracking">
-                        Shipment created. Tracking events will appear here
-                        when received from Shadowfax.
-                      </p>
                     )}
-
-                    <div className="shadowfax-tracking-note">
-                      <ExternalLink size={14} />
-                      Live tracking will be enabled after Shadowfax API
-                      integration.
-                    </div>
                   </>
                 ) : (
                   <div className="shadowfax-no-shipment">
                     <Package size={22} />
                     <strong>Shipment not created yet</strong>
                     <p>
-                      Shadowfax tracking information will appear after the
-                      order is shipped and an AWB number is assigned.
+                      Add the courier tracking number when you mark the order
+                      as shipped.
                     </p>
                   </div>
                 )}
@@ -852,92 +864,178 @@ function SellerOrders() {
                 Order Progress
               </div>
 
-              {selectedOrder.status === "Cancelled" ? (
+              {selectedOrder.rawStatus === "cancelled" ? (
                 <div className="orders-cancelled-notice">
                   <XCircle size={19} />
                   This order has been cancelled.
+                  {selectedOrder.cancellationReason && ` Reason: ${selectedOrder.cancellationReason}`}
                 </div>
               ) : (
                 <div className="orders-timeline">
-                  {getTimelineSteps(selectedOrder.status).map(
-                    (step, index) => (
+                  {getTimelineSteps(selectedOrder.rawStatus).map((step, index, steps) => {
+                    const entry = historyFor(selectedOrder, step.key);
+                    return (
                       <div
-                        className={`orders-timeline-step ${
-                          step.completed ? "completed" : ""
-                        } ${step.current ? "current" : ""}`}
-                        key={step.label}
+                        className={`orders-timeline-step ${step.completed ? "completed" : ""} ${
+                          step.current ? "current" : ""
+                        }`}
+                        key={step.key}
                       >
                         <div className="orders-timeline-marker">
-                          {step.completed ? (
-                            <CheckCircle2 size={17} />
-                          ) : (
-                            <span>{index + 1}</span>
-                          )}
+                          {step.completed ? <CheckCircle2 size={17} /> : <span>{index + 1}</span>}
                         </div>
 
                         <div className="orders-timeline-label">
                           <strong>{step.label}</strong>
                           {step.current && <small>Current status</small>}
-                          {step.label === "Completed" && (
-                            <small>Confirmed delivery by Shadowfax</small>
-                          )}
+                          {entry && <small>{formatDateTime(entry.created_at, true)}</small>}
                         </div>
 
-                        {index < 6 && (
-                          <div className="orders-timeline-line" />
-                        )}
+                        {index < steps.length - 1 && <div className="orders-timeline-line" />}
                       </div>
-                    )
-                  )}
+                    );
+                  })}
                 </div>
               )}
 
               {/* UPDATE ORDER STATUS */}
-              <div className="orders-update-status">
-                <div>
-                  <label htmlFor="update-order-status">
-                    Update Order Status
-                  </label>
-                  <small>
-                    Completed is updated automatically after courier delivery
-                    confirmation.
-                  </small>
-                </div>
+              {nextStatuses.length > 0 ? (
+                <form className="orders-status-form" onSubmit={submitStatus}>
+                  <div className="orders-update-status">
+                    <div>
+                      <label htmlFor="update-order-status">Update Order Status</label>
+                      <small>
+                        {selectedOrder.rawStatus === "pending" && selectedOrder.rawPaymentStatus !== "paid" && !selectedOrder.isCod
+                          ? "This order is not paid yet, so it can only be cancelled."
+                          : selectedOrder.isCod && selectedOrder.rawPaymentStatus !== "paid"
+                            ? "Cash on Delivery: collect payment at delivery. It is marked paid when you mark the order delivered."
+                            : "Orders move one step at a time."}
+                      </small>
+                    </div>
 
-                <select
-                  id="update-order-status"
-                  value={selectedOrder.status}
-                  disabled={selectedOrder.status === "Completed"}
-                  onChange={(e) =>
-                    updateOrderStatus(selectedOrder.id, e.target.value)
-                  }
-                >
-                  {orderStatuses.map((status) => (
-                    <option key={status} value={status}>
-                      {status}
-                    </option>
-                  ))}
-                  {selectedOrder.status === "Completed" && (
-                    <option value="Completed">Completed</option>
+                    <select
+                      id="update-order-status"
+                      value={action.status}
+                      disabled={saving}
+                      onChange={(e) => updateAction("status", e.target.value)}
+                    >
+                      <option value="">Choose next step</option>
+                      {nextStatuses.map((status) => (
+                        <option
+                          key={status}
+                          value={status}
+                          disabled={status === "confirmed" && selectedOrder.rawPaymentStatus !== "paid" && !selectedOrder.isCod}
+                        >
+                          {STATUS_LABELS[status]}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {action.status === "shipped" && (
+                    <div className="orders-action-fields">
+                      <label>
+                        Courier
+                        <select
+                          value={action.courierProvider}
+                          onChange={(e) => updateAction("courierProvider", e.target.value)}
+                        >
+                          <option value="shadowfax">Shadowfax</option>
+                          <option value="other">Other courier</option>
+                        </select>
+                      </label>
+                      <label>
+                        Tracking Number *
+                        <input
+                          value={action.trackingNumber}
+                          maxLength={100}
+                          onChange={(e) => updateAction("trackingNumber", e.target.value)}
+                          placeholder="Courier tracking number"
+                        />
+                      </label>
+                      <label>
+                        AWB Number
+                        <input
+                          value={action.awbNumber}
+                          maxLength={100}
+                          onChange={(e) => updateAction("awbNumber", e.target.value)}
+                          placeholder="Optional"
+                        />
+                      </label>
+                      <label>
+                        Expected Delivery
+                        <input
+                          type="date"
+                          min={toDateInput(new Date())}
+                          value={action.estimatedDeliveryAt}
+                          onChange={(e) => updateAction("estimatedDeliveryAt", e.target.value)}
+                        />
+                      </label>
+                    </div>
                   )}
-                </select>
-              </div>
 
-              {selectedOrder.status === "Completed" && (
-                <div className="orders-completed-notice">
-                  <CheckCircle2 size={17} />
-                  <span>
-                    This order has been completed following delivery
-                    confirmation.
-                  </span>
-                </div>
+                  {action.status === "cancelled" && (
+                    <div className="orders-action-fields">
+                      <label className="full">
+                        Cancellation Reason * (shown to the customer)
+                        <textarea
+                          rows={2}
+                          maxLength={500}
+                          value={action.cancellationReason}
+                          onChange={(e) => updateAction("cancellationReason", e.target.value)}
+                          placeholder="e.g. Item out of stock"
+                        />
+                      </label>
+                    </div>
+                  )}
+
+                  {action.status && action.status !== "cancelled" && (
+                    <div className="orders-action-fields">
+                      <label className="full">
+                        Note (optional)
+                        <input
+                          value={action.note}
+                          maxLength={500}
+                          onChange={(e) => updateAction("note", e.target.value)}
+                          placeholder="Internal note for the order history"
+                        />
+                      </label>
+                    </div>
+                  )}
+
+                  {actionError && <p className="orders-action-error">{actionError}</p>}
+
+                  {action.status && (
+                    <button type="submit" className="orders-action-btn primary" disabled={saving}>
+                      {saving && <Loader2 size={15} className="seller-spin" />}
+                      {saving ? "Saving..." : `Mark as ${STATUS_LABELS[action.status]}`}
+                    </button>
+                  )}
+                </form>
+              ) : (
+                selectedOrder.rawStatus === "delivered" && (
+                  <div className="orders-completed-notice">
+                    <CheckCircle2 size={17} />
+                    <span>This order has been delivered.</span>
+                  </div>
+                )
               )}
             </div>
 
             <div className="orders-modal-footer">
               <button
                 className="orders-modal-done"
+                onClick={refreshSelected}
+                disabled={saving}
+                type="button"
+              >
+                <RefreshCw size={15} />
+                Refresh
+              </button>
+              <button
+                className="orders-modal-done"
                 onClick={() => setSelectedOrder(null)}
+                disabled={saving}
               >
                 Done
                 <ChevronRight size={16} />
@@ -951,4 +1049,3 @@ function SellerOrders() {
 }
 
 export default SellerOrders;
-

@@ -1,5 +1,5 @@
-
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   Wallet,
   CreditCard,
@@ -9,12 +9,10 @@ import {
   XCircle,
   Search,
   Download,
-  ArrowUpRight,
   ArrowDownLeft,
   RefreshCw,
   Eye,
   X,
-  CalendarDays,
   Filter,
   Building2,
   Smartphone,
@@ -22,207 +20,123 @@ import {
   Receipt,
   TrendingUp,
   CircleDollarSign,
+  Truck,
 } from "lucide-react";
 
 import "../../styles/seller/seller-payments.css";
+import { getSellerPayments, getStoreSettings } from "../../services/sellerService";
+import { getApiErrorMessage } from "../../services/api";
+import { downloadCsv, formatDate as formatDateTime, formatRupees, titleCase } from "../../utils/sellerFormat";
+import { SellerError, SellerLoading } from "../../components/seller/SellerState";
 
-const initialTransactions = [
-  {
-    id: "TXN-2026-001",
-    orderId: "ORD-2026-1045",
-    customer: "Arun Kumar",
-    email: "arun@example.com",
-    method: "UPI",
-    date: "2026-11-29",
-    amount: 2850,
-    fee: 50,
-    status: "Successful",
-    gateway: "Razorpay",
-    reference: "pay_demo_001",
-  },
-  {
-    id: "TXN-2026-002",
-    orderId: "ORD-2026-1044",
-    customer: "Priya Sharma",
-    email: "priya@example.com",
-    method: "Credit Card",
-    date: "2026-11-28",
-    amount: 4200,
-    fee: 75,
-    status: "Successful",
-    gateway: "Razorpay",
-    reference: "pay_demo_002",
-  },
-  {
-    id: "TXN-2026-003",
-    orderId: "ORD-2026-1043",
-    customer: "Rahul S",
-    email: "rahul@example.com",
-    method: "Net Banking",
-    date: "2026-11-28",
-    amount: 1800,
-    fee: 0,
-    status: "Pending",
-    gateway: "Razorpay",
-    reference: "pay_demo_003",
-  },
-  {
-    id: "TXN-2026-004",
-    orderId: "ORD-2026-1042",
-    customer: "Divya R",
-    email: "divya@example.com",
-    method: "UPI",
-    date: "2026-11-27",
-    amount: 1500,
-    fee: 27,
-    status: "Successful",
-    gateway: "Razorpay",
-    reference: "pay_demo_004",
-  },
-  {
-    id: "TXN-2026-005",
-    orderId: "ORD-2026-1041",
-    customer: "Karthik M",
-    email: "karthik@example.com",
-    method: "Debit Card",
-    date: "2026-11-26",
-    amount: 3200,
-    fee: 0,
-    status: "Failed",
-    gateway: "Razorpay",
-    reference: "pay_demo_005",
-  },
-  {
-    id: "TXN-2026-006",
-    orderId: "ORD-2026-1040",
-    customer: "Meena S",
-    email: "meena@example.com",
-    method: "UPI",
-    date: "2026-11-25",
-    amount: 5600,
-    fee: 100,
-    status: "Successful",
-    gateway: "Razorpay",
-    reference: "pay_demo_006",
-  },
-];
+const METHOD_ICONS = {
+  upi: Smartphone,
+  card: CreditCard,
+  netbanking: Landmark,
+  wallet: Wallet,
+  cod: Truck,
+};
 
-const initialPayouts = [
-  {
-    id: "PO-2026-001",
-    date: "2026-11-25",
-    amount: 12500,
-    method: "Bank Transfer",
-    account: "XXXX XXXX 4521",
-    status: "Processed",
-    reference: "payout_demo_001",
-  },
-  {
-    id: "PO-2026-002",
-    date: "2026-11-20",
-    amount: 8500,
-    method: "Bank Transfer",
-    account: "XXXX XXXX 4521",
-    status: "Processed",
-    reference: "payout_demo_002",
-  },
-  {
-    id: "PO-2026-003",
-    date: "2026-11-29",
-    amount: 6200,
-    method: "Bank Transfer",
-    account: "XXXX XXXX 4521",
-    status: "Processing",
-    reference: "payout_demo_003",
-  },
-];
+const STATUS_LABELS = {
+  captured: "Successful",
+  authorized: "Pending",
+  created: "Pending",
+  failed: "Failed",
+  refunded: "Refunded",
+  partially_refunded: "Partly Refunded",
+};
 
-const paymentMethods = [
-  {
-    name: "UPI",
-    description: "Google Pay, PhonePe, Paytm and other UPI apps",
-    icon: Smartphone,
-    status: "Enabled",
-  },
-  {
-    name: "Credit & Debit Cards",
-    description: "Visa, Mastercard and supported cards",
-    icon: CreditCard,
-    status: "Enabled",
-  },
-  {
-    name: "Net Banking",
-    description: "Supported Indian banking partners",
-    icon: Landmark,
-    status: "Enabled",
-  },
-];
+// CSS class for a status label (reuses the existing three colours).
+const statusClass = (status) =>
+  status === "Successful" ? "successful" : status === "Pending" ? "pending" : "failed";
 
-const formatCurrency = (amount) =>
-  new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 0,
-  }).format(amount);
+const formatCurrency = (paise) => formatRupees(paise, { decimals: true });
 
-const formatDate = (date) =>
-  new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
+const formatDate = (date) => formatDateTime(date);
+
+const toViewTransaction = (payment) => ({
+  id: payment.id,
+  ref: payment.razorpay_payment_id || payment.razorpay_order_id || payment.id.slice(0, 8).toUpperCase(),
+  orderId: payment.orders?.order_number || "—",
+  customer: payment.customer?.name || "Customer",
+  email: payment.customer?.email || "",
+  method: payment.payment_method ? titleCase(payment.payment_method) : "—",
+  date: payment.paid_at || payment.created_at,
+  amount: Number(payment.amount_paise || 0),
+  fee: Number(payment.fee_paise || 0) + Number(payment.tax_on_fee_paise || 0),
+  status: STATUS_LABELS[payment.payment_status] || titleCase(payment.payment_status),
+  gateway: payment.payment_provider ? titleCase(payment.payment_provider) : "Razorpay",
+  reference: payment.razorpay_payment_id || "—",
+  failureReason: payment.failure_reason || "",
+  refunds: payment.refunds || [],
+});
 
 function SellerPayments() {
-  const [transactions, setTransactions] = useState(initialTransactions);
-  const [payouts] = useState(initialPayouts);
+  const [transactions, setTransactions] = useState([]);
+  const [summary, setSummary] = useState(null);
+  const [settings, setSettings] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [activeTab, setActiveTab] = useState("transactions");
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [selectedTransaction, setSelectedTransaction] = useState(null);
   const [notice, setNotice] = useState("");
 
-  const successfulTransactions = transactions.filter(
-    (item) => item.status === "Successful"
+  const loadPage = useCallback(async () => {
+    setLoading(true);
+    setLoadError("");
+    try {
+      const [payments, storeSettings] = await Promise.all([
+        getSellerPayments(),
+        getStoreSettings().catch(() => null),
+      ]);
+      setTransactions((payments?.payments || []).map(toViewTransaction));
+      setSummary(payments?.summary || null);
+      setSettings(storeSettings);
+    } catch (error) {
+      setLoadError(getApiErrorMessage(error, "Unable to load payments."));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadPage();
+  }, [loadPage]);
+
+  const successfulTransactions = transactions.filter((item) => item.status === "Successful");
+  const pendingTransactions = transactions.filter((item) => item.status === "Pending");
+  const failedTransactions = transactions.filter((item) => item.status === "Failed");
+
+  const totalCollected = summary?.collected_paise || 0;
+  const totalFees = summary?.fees_paise || 0;
+  const totalRefunded = summary?.refunded_paise || 0;
+  const netCollected = totalCollected - totalFees - totalRefunded;
+
+  const refunds = useMemo(
+    () =>
+      transactions.flatMap((item) =>
+        item.refunds.map((refund) => ({ ...refund, orderId: item.orderId, customer: item.customer }))
+      ),
+    [transactions]
   );
 
-  const pendingTransactions = transactions.filter(
-    (item) => item.status === "Pending"
-  );
-
-  const failedTransactions = transactions.filter(
-    (item) => item.status === "Failed"
-  );
-
-  const totalCollected = successfulTransactions.reduce(
-    (sum, item) => sum + item.amount,
-    0
-  );
-
-  const totalFees = successfulTransactions.reduce(
-    (sum, item) => sum + item.fee,
-    0
-  );
-
-  const netCollected = totalCollected - totalFees;
-
-  const pendingPayout = payouts
-    .filter((item) => item.status === "Processing")
-    .reduce((sum, item) => sum + item.amount, 0);
-
-  const availableBalance = netCollected - pendingPayout - 21000;
+  const bank = settings?.bank;
+  const paymentMethods = settings?.payment_methods?.methods || [];
 
   const filteredTransactions = useMemo(() => {
-    return transactions.filter((item) => {
-      const search = searchTerm.toLowerCase();
+    const search = searchTerm.trim().toLowerCase();
 
+    return transactions.filter((item) => {
       const matchesSearch =
-        item.id.toLowerCase().includes(search) ||
+        !search ||
+        item.ref.toLowerCase().includes(search) ||
         item.orderId.toLowerCase().includes(search) ||
         item.customer.toLowerCase().includes(search) ||
         item.method.toLowerCase().includes(search);
 
-      const matchesStatus =
-        statusFilter === "All" || item.status === statusFilter;
+      const matchesStatus = statusFilter === "All" || item.status === statusFilter;
 
       return matchesSearch && matchesStatus;
     });
@@ -234,66 +148,48 @@ function SellerPayments() {
   };
 
   const downloadTransactions = () => {
-    const headers = [
-      "Transaction ID",
-      "Order ID",
-      "Customer",
-      "Payment Method",
-      "Date",
-      "Amount",
-      "Gateway Fee",
-      "Status",
-      "Gateway Reference",
-    ];
+    if (!transactions.length) {
+      showNotice("There are no transactions to export yet.");
+      return;
+    }
 
-    const rows = transactions.map((item) => [
-      item.id,
-      item.orderId,
-      item.customer,
-      item.method,
-      item.date,
-      item.amount,
-      item.fee,
-      item.status,
-      item.reference,
-    ]);
-
-    const csv = [headers, ...rows]
-      .map((row) =>
-        row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(",")
-      )
-      .join("\n");
-
-    const blob = new Blob(["\uFEFF" + csv], {
-      type: "text/csv;charset=utf-8;",
-    });
-
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-
-    link.href = url;
-    link.download = "jp-smart-tech-payment-transactions.csv";
-    link.click();
-
-    URL.revokeObjectURL(url);
-    showNotice("Transaction report downloaded.");
-  };
-
-  const handleStatusUpdate = (id, status) => {
-    setTransactions((previous) =>
-      previous.map((item) =>
-        item.id === id ? { ...item, status } : item
-      )
+    downloadCsv(
+      "jp-smart-tech-payment-transactions.csv",
+      transactions.map((item) => ({
+        "Payment Reference": item.reference,
+        "Order Number": item.orderId,
+        Customer: item.customer,
+        "Payment Method": item.method,
+        Date: formatDate(item.date),
+        "Amount (Rs)": (item.amount / 100).toFixed(2),
+        "Gateway Fee (Rs)": (item.fee / 100).toFixed(2),
+        Status: item.status,
+      }))
     );
-    setSelectedTransaction(null);
-    showNotice(`Demo transaction status changed to ${status}.`);
+    showNotice("Transaction report downloaded.");
   };
 
   const tabs = [
     { id: "transactions", label: "Transactions", icon: Receipt },
-    { id: "payouts", label: "Payout History", icon: Wallet },
+    { id: "payouts", label: "Refunds & Payouts", icon: Wallet },
     { id: "methods", label: "Payment Methods", icon: CreditCard },
   ];
+
+  if (loading) {
+    return (
+      <div className="seller-payments-page">
+        <SellerLoading label="Loading payments..." />
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="seller-payments-page">
+        <SellerError message={loadError} onRetry={loadPage} />
+      </div>
+    );
+  }
 
   return (
     <div className="seller-payments-page">
@@ -314,8 +210,8 @@ function SellerPayments() {
 
       <div className="payments-demo-notice">
         <span className="payments-demo-dot" />
-        Demo data — Razorpay and bank settlement integration will be connected
-        during backend development.
+        Payments are recorded when customers pay through Razorpay at
+        checkout. Razorpay settles the money to your bank account.
       </div>
 
       <section className="payments-summary-grid">
@@ -370,22 +266,24 @@ function SellerPayments() {
         <div className="payments-balance-card main-balance">
           <div className="balance-card-heading">
             <div>
-              <span>SELLER BALANCE</span>
-              <h3>Available Balance</h3>
+              <span>NET RECEIVED</span>
+              <h3>After Fees &amp; Refunds</h3>
             </div>
             <div className="balance-icon">
               <Wallet size={23} />
             </div>
           </div>
 
-          <h2>{formatCurrency(availableBalance)}</h2>
-          <p>Illustrative demo balance after sample settlements</p>
+          <h2>{formatCurrency(netCollected)}</h2>
+          <p>Collected payments minus gateway fees and processed refunds</p>
 
           <div className="balance-card-footer">
             <span>
               <CheckCircle size={14} /> Gateway: Razorpay
             </span>
-            <span>Demo account</span>
+            <span>
+              {bank?.hasAccountNumber ? `Bank ${bank.accountNumberMasked}` : "Bank account not added"}
+            </span>
           </div>
         </div>
 
@@ -393,9 +291,9 @@ function SellerPayments() {
           <div className="balance-small-icon orange">
             <Clock size={19} />
           </div>
-          <span>Pending Settlements</span>
-          <h2>{formatCurrency(pendingPayout)}</h2>
-          <p>Sample payouts currently processing</p>
+          <span>Refunded</span>
+          <h2>{formatCurrency(totalRefunded)}</h2>
+          <p>Refunds processed to customers</p>
         </div>
 
         <div className="payments-balance-card">
@@ -404,7 +302,7 @@ function SellerPayments() {
           </div>
           <span>Gateway Fees</span>
           <h2>{formatCurrency(totalFees)}</h2>
-          <p>Fees recorded in successful demo payments</p>
+          <p>Razorpay fees (incl. GST) on successful payments</p>
         </div>
       </section>
 
@@ -456,9 +354,9 @@ function SellerPayments() {
                   onChange={(event) => setStatusFilter(event.target.value)}
                 >
                   <option value="All">All Status</option>
-                  <option value="Successful">Successful</option>
-                  <option value="Pending">Pending</option>
-                  <option value="Failed">Failed</option>
+                  {["Successful", "Pending", "Failed", "Refunded", "Partly Refunded"].map((status) => (
+                    <option key={status} value={status}>{status}</option>
+                  ))}
                 </select>
               </div>
             </div>
@@ -481,8 +379,8 @@ function SellerPayments() {
                   {filteredTransactions.map((item) => (
                     <tr key={item.id}>
                       <td>
-                        <strong>{item.id}</strong>
-                        <small>{item.orderId}</small>
+                        <strong>{item.ref}</strong>
+                        <small>Order {item.orderId}</small>
                       </td>
                       <td>
                         <strong>{item.customer}</strong>
@@ -501,13 +399,13 @@ function SellerPayments() {
                       </td>
                       <td>
                         <span
-                          className={`payment-status ${item.status.toLowerCase()}`}
+                          className={`payment-status ${statusClass(item.status)}`}
                         >
                           {item.status === "Successful" && (
                             <CheckCircle size={12} />
                           )}
                           {item.status === "Pending" && <Clock size={12} />}
-                          {item.status === "Failed" && <XCircle size={12} />}
+                          {statusClass(item.status) === "failed" && <XCircle size={12} />}
                           {item.status}
                         </span>
                       </td>
@@ -529,7 +427,11 @@ function SellerPayments() {
                 <div className="payments-empty">
                   <Search size={25} />
                   <h4>No transactions found</h4>
-                  <p>Try changing your search or status filter.</p>
+                  <p>
+                    {transactions.length
+                      ? "Try changing your search or status filter."
+                      : "Customer payments will appear here after checkout goes live."}
+                  </p>
                 </div>
               )}
             </div>
@@ -540,8 +442,8 @@ function SellerPayments() {
           <div className="payments-tab-content">
             <div className="payments-section-heading">
               <div>
-                <h3>Payout History</h3>
-                <p>Track settlements sent to your registered bank account.</p>
+                <h3>Refunds &amp; Payouts</h3>
+                <p>Razorpay pays out collected money to your registered bank account.</p>
               </div>
             </div>
 
@@ -551,60 +453,80 @@ function SellerPayments() {
               </div>
               <div>
                 <strong>Registered Bank Account</strong>
-                <p>Account ending in 4521 · Demo account details</p>
+                <p>
+                  {bank?.hasAccountNumber
+                    ? `${bank.bankName || "Bank"} · ${bank.accountNumberMasked} · ${bank.ifsc || "IFSC not added"}`
+                    : "No bank account added yet."}{" "}
+                  <Link to="/seller/settings">Update in Account Settings</Link>
+                </p>
               </div>
-              <span className="payment-status successful">
-                <CheckCircle size={12} /> Demo
+              <span className={`payment-status ${bank?.hasAccountNumber ? "successful" : "pending"}`}>
+                {bank?.hasAccountNumber ? <CheckCircle size={12} /> : <Clock size={12} />}
+                {bank?.hasAccountNumber ? "Added" : "Missing"}
               </span>
+            </div>
+
+            <div className="razorpay-info-card">
+              <div className="razorpay-info-icon">
+                <CircleDollarSign size={22} />
+              </div>
+              <div>
+                <h4>Settlement history</h4>
+                <p>
+                  Razorpay settles payments to the bank account linked to your
+                  Razorpay account (usually T+2 working days). Settlement
+                  details are available in the Razorpay dashboard until
+                  settlement syncing is added here.
+                </p>
+              </div>
             </div>
 
             <div className="payments-table-wrapper">
               <table className="payments-table">
                 <thead>
                   <tr>
-                    <th>PAYOUT ID</th>
-                    <th>DATE</th>
-                    <th>DESTINATION</th>
+                    <th>ORDER</th>
+                    <th>CUSTOMER</th>
+                    <th>REQUESTED</th>
                     <th>AMOUNT</th>
                     <th>STATUS</th>
-                    <th>REFERENCE</th>
+                    <th>REASON</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {payouts.map((item) => (
-                    <tr key={item.id}>
+                  {refunds.map((refund) => (
+                    <tr key={refund.id}>
                       <td>
-                        <strong>{item.id}</strong>
+                        <strong>{refund.orderId}</strong>
                       </td>
-                      <td>{formatDate(item.date)}</td>
+                      <td>{refund.customer}</td>
+                      <td>{formatDate(refund.requested_at)}</td>
                       <td>
-                        <strong>{item.method}</strong>
-                        <small>{item.account}</small>
-                      </td>
-                      <td>
-                        <strong>{formatCurrency(item.amount)}</strong>
+                        <strong>{formatCurrency(refund.amount_paise)}</strong>
                       </td>
                       <td>
                         <span
                           className={`payment-status ${
-                            item.status === "Processed"
-                              ? "successful"
-                              : "pending"
+                            refund.refund_status === "processed" ? "successful" : refund.refund_status === "failed" ? "failed" : "pending"
                           }`}
                         >
-                          {item.status === "Processed" ? (
-                            <CheckCircle size={12} />
-                          ) : (
-                            <RefreshCw size={12} />
-                          )}
-                          {item.status}
+                          {refund.refund_status === "processed" ? <CheckCircle size={12} /> : <RefreshCw size={12} />}
+                          {titleCase(refund.refund_status)}
                         </span>
                       </td>
-                      <td>{item.reference}</td>
+                      <td>{refund.refund_reason || "—"}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+
+              {refunds.length === 0 && (
+                <div className="payments-empty">
+                  <RefreshCw size={25} />
+                  <h4>No refunds</h4>
+                  <p>Refunds issued to customers will appear here.</p>
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -615,18 +537,18 @@ function SellerPayments() {
               <div>
                 <h3>Accepted Payment Methods</h3>
                 <p>
-                  Payment options planned for customer checkout through
-                  Razorpay.
+                  Payment options offered at checkout. Change them in{" "}
+                  <Link to="/seller/store-management">Store Management</Link>.
                 </p>
               </div>
             </div>
 
             <div className="payment-methods-list">
               {paymentMethods.map((method) => {
-                const Icon = method.icon;
+                const Icon = METHOD_ICONS[method.id] || CreditCard;
 
                 return (
-                  <div className="payment-method-card" key={method.name}>
+                  <div className="payment-method-card" key={method.id}>
                     <div className="payment-method-icon">
                       <Icon size={21} />
                     </div>
@@ -634,9 +556,9 @@ function SellerPayments() {
                       <strong>{method.name}</strong>
                       <p>{method.description}</p>
                     </div>
-                    <span className="payment-status successful">
-                      <CheckCircle size={12} />
-                      {method.status}
+                    <span className={`payment-status ${method.enabled ? "successful" : "pending"}`}>
+                      {method.enabled ? <CheckCircle size={12} /> : <XCircle size={12} />}
+                      {method.enabled ? "Enabled" : "Off"}
                     </span>
                   </div>
                 );
@@ -650,10 +572,9 @@ function SellerPayments() {
               <div>
                 <h4>Razorpay Integration</h4>
                 <p>
-                  These are planned checkout methods. Actual availability,
-                  payment verification, fees, refunds and settlements will
-                  depend on your Razorpay account configuration and backend
-                  integration.
+                  Availability also depends on what is activated in your
+                  Razorpay account. Fees, refunds and settlements follow your
+                  Razorpay plan.
                 </p>
               </div>
             </div>
@@ -668,9 +589,8 @@ function SellerPayments() {
         <div>
           <h3>Payment Reconciliation</h3>
           <p>
-            Compare successful customer payments, gateway fees and bank
-            settlements. The current figures are sample data and will be
-            reconciled against verified Razorpay records after integration.
+            Successful payments minus Razorpay fees and processed refunds.
+            Compare this with the settlements in your Razorpay dashboard.
           </p>
         </div>
         <div className="reconciliation-net">
@@ -691,7 +611,7 @@ function SellerPayments() {
             <div className="payments-modal-header">
               <div>
                 <span>TRANSACTION DETAILS</span>
-                <h3>{selectedTransaction.id}</h3>
+                <h3>{selectedTransaction.ref}</h3>
               </div>
               <button onClick={() => setSelectedTransaction(null)}>
                 <X size={19} />
@@ -739,6 +659,12 @@ function SellerPayments() {
                 <span>Current Status</span>
                 <strong>{selectedTransaction.status}</strong>
               </div>
+              {selectedTransaction.failureReason && (
+                <div>
+                  <span>Failure Reason</span>
+                  <strong>{selectedTransaction.failureReason}</strong>
+                </div>
+              )}
             </div>
 
             <div className="payments-modal-footer">
@@ -748,19 +674,7 @@ function SellerPayments() {
               >
                 Close
               </button>
-              {selectedTransaction.status !== "Successful" && (
-                <button
-                  className="payments-demo-update-btn"
-                  onClick={() =>
-                    handleStatusUpdate(
-                      selectedTransaction.id,
-                      "Successful"
-                    )
-                  }
-                >
-                  Mark Successful (Demo)
-                </button>
-              )}
+
             </div>
           </div>
         </div>

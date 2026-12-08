@@ -38,6 +38,9 @@ const PRODUCT_SELECT = `
     height_mm,
     seo_title,
     seo_description,
+    color,
+    specifications,
+    warranty,
     created_at,
     updated_at,
     categories (
@@ -189,7 +192,11 @@ const mapProductInput = (input) => {
         widthMm: "width_mm",
         heightMm: "height_mm",
         seoTitle: "seo_title",
-        seoDescription: "seo_description"
+        seoDescription: "seo_description",
+        color: "color",
+        costPricePaise: "cost_price_paise",
+        specifications: "specifications",
+        warranty: "warranty"
     };
 
     const result = {};
@@ -201,6 +208,21 @@ const mapProductInput = (input) => {
     }
 
     return result;
+};
+
+// Columns added by migration 033. Until it is applied the database
+// rejects them, so a write is retried once without them.
+const SELLER_ONLY_COLUMNS = ["color", "cost_price_paise", "specifications", "warranty"];
+
+const isMissingSellerColumn = (error) =>
+    Boolean(error) &&
+    ["PGRST204", "42703"].includes(error.code) &&
+    SELLER_ONLY_COLUMNS.some((column) => String(error.message || "").includes(column));
+
+const withoutSellerColumns = (payload) => {
+    const copy = { ...payload };
+    SELLER_ONLY_COLUMNS.forEach((column) => delete copy[column]);
+    return copy;
 };
 
 const validatePrices = (basePrice, salePrice) => {
@@ -252,11 +274,17 @@ const createProduct = async (input) => {
         status: input.status || "draft"
     };
 
-    const { data: product, error } = await supabaseAdmin
+    const insertProduct = (payload) => supabaseAdmin
         .from("products")
-        .insert(productPayload)
+        .insert(payload)
         .select("*")
         .single();
+
+    let { data: product, error } = await insertProduct(productPayload);
+
+    if (isMissingSellerColumn(error)) {
+        ({ data: product, error } = await insertProduct(withoutSellerColumns(productPayload)));
+    }
 
     if (error) {
         if (process.env.NODE_ENV !== "production") {
@@ -417,17 +445,29 @@ const getProducts = async (filters = {}, isAdmin = false) => {
 // GET PRODUCT BY ID - FULL DETAILS
 // ==========================================
 
+// Columns added by migration 033; dropped from the query if that
+// migration has not been applied yet, so product pages keep working.
+const SELLER_DETAIL_COLUMNS = /^\s*(color|specifications|warranty),\n/gm;
+
 const getProductById = async (id, isAdmin = false) => {
-    let query = supabaseAdmin
-        .from("products")
-        .select(PRODUCT_SELECT)
-        .eq("id", id);
+    const run = (select) => {
+        let query = supabaseAdmin
+            .from("products")
+            .select(select)
+            .eq("id", id);
 
-    if (!isAdmin) {
-        query = query.eq("status", "active");
+        if (!isAdmin) {
+            query = query.eq("status", "active");
+        }
+
+        return query.maybeSingle();
+    };
+
+    let { data, error } = await run(PRODUCT_SELECT);
+
+    if (error?.code === "42703") {
+        ({ data, error } = await run(PRODUCT_SELECT.replace(SELLER_DETAIL_COLUMNS, "")));
     }
-
-    const { data, error } = await query.maybeSingle();
 
     if (error) {
         if (process.env.NODE_ENV !== "production") {
@@ -514,10 +554,19 @@ const updateProduct = async (id, input) => {
     }
 
     if (Object.keys(updatePayload).length > 0) {
-        const { error: updateError } = await supabaseAdmin
+        const saveProduct = (payload) => supabaseAdmin
             .from("products")
-            .update(updatePayload)
+            .update(payload)
             .eq("id", id);
+
+        let { error: updateError } = await saveProduct(updatePayload);
+
+        if (isMissingSellerColumn(updateError)) {
+            const reduced = withoutSellerColumns(updatePayload);
+            updateError = Object.keys(reduced).length > 0
+                ? (await saveProduct(reduced)).error
+                : null;
+        }
 
         if (updateError) {
             if (process.env.NODE_ENV !== "production") {

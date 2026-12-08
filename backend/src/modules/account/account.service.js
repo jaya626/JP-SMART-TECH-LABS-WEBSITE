@@ -307,10 +307,11 @@ const deleteAddress = async (supabase, userId, addressId) => {
 // ==========================================
 
 const listOrders = async (supabase, userId) => {
-    const { data, error } = await supabase
+    // payment_method (Cash on Delivery / online) comes with migration 034.
+    const run = (methodColumn) => supabase
         .from("orders")
         .select(`
-            id, order_number, status, payment_status, currency,
+            id, order_number, status, payment_status, ${methodColumn}currency,
             subtotal_paise, tax_paise, shipping_paise, discount_paise, total_paise,
             shipping_address, customer_notes, cancellation_reason, cancelled_at,
             placed_at, created_at, updated_at,
@@ -328,6 +329,9 @@ const listOrders = async (supabase, userId) => {
         .eq("user_id", userId)
         .order("placed_at", { ascending: false })
         .limit(100);
+
+    let { data, error } = await run("payment_method, ");
+    if (error?.code === "42703") ({ data, error } = await run(""));
 
     if (error) {
         throw new ApiError(500, "Unable to load your orders");

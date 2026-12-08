@@ -1,5 +1,4 @@
-
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Search,
   Package,
@@ -8,7 +7,6 @@ import {
   XCircle,
   Plus,
   Minus,
-  Eye,
   History,
   SlidersHorizontal,
   RefreshCw,
@@ -16,101 +14,55 @@ import {
   ArrowDownToLine,
   ArrowUpFromLine,
   CheckCircle2,
+  Loader2,
 } from "lucide-react";
 
 import "../../styles/seller/seller-inventory.css";
+import {
+  getInventory,
+  getStockMovements,
+  adjustStock,
+  updateStockSettings,
+} from "../../services/sellerService";
+import { getApiErrorMessage } from "../../services/api";
+import { formatDate } from "../../utils/sellerFormat";
+import { SellerError, SellerLoading, SellerNotice } from "../../components/seller/SellerState";
 
-const initialInventory = [
-  {
-    id: 1,
-    name: "PLA White Filament",
-    productId: "JP-PLA-WHT-001",
-    category: "PLA",
-    availableStock: 42,
-    reservedStock: 5,
-    threshold: 10,
-    unit: "Rolls",
-    movements: [
-      { type: "Stock Added", quantity: 20, date: "2026-11-28", note: "New stock received" },
-      { type: "Stock Deducted", quantity: 5, date: "2026-11-25", note: "Damaged material" },
-    ],
-  },
-  {
-    id: 2,
-    name: "PETG Black Filament",
-    productId: "JP-PETG-BLK-002",
-    category: "PETG",
-    availableStock: 8,
-    reservedStock: 2,
-    threshold: 10,
-    unit: "Rolls",
-    movements: [
-      { type: "Stock Added", quantity: 10, date: "2026-11-26", note: "Supplier restock" },
-    ],
-  },
-  {
-    id: 3,
-    name: "TPU Flexible Filament",
-    productId: "JP-TPU-FLX-003",
-    category: "TPU",
-    availableStock: 0,
-    reservedStock: 0,
-    threshold: 5,
-    unit: "Rolls",
-    movements: [
-      { type: "Stock Deducted", quantity: 12, date: "2026-11-27", note: "Stock sold" },
-    ],
-  },
-  {
-    id: 4,
-    name: "PVA Support Filament",
-    productId: "JP-PVA-SUP-004",
-    category: "PVA",
-    availableStock: 18,
-    reservedStock: 3,
-    threshold: 5,
-    unit: "Rolls",
-    movements: [],
-  },
-  {
-    id: 5,
-    name: "Custom 3D Printed Model",
-    productId: "JP-CUS-MDL-005",
-    category: "Custom Products",
-    availableStock: 4,
-    reservedStock: 1,
-    threshold: 5,
-    unit: "Units",
-    movements: [],
-  },
-  {
-    id: 6,
-    name: "Engineering Prototype",
-    productId: "JP-ENG-PRO-006",
-    category: "Engineering",
-    availableStock: 25,
-    reservedStock: 4,
-    threshold: 8,
-    unit: "Units",
-    movements: [],
-  },
-];
+const UNIT = "Units";
 
+// Available = on hand minus what is reserved for open orders.
 const getStatus = (item) => {
   if (item.availableStock <= 0) return "Out of Stock";
   if (item.availableStock <= item.threshold) return "Low Stock";
   return "In Stock";
 };
 
-const formatDate = (date) =>
-  new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
+const toViewItem = (product) => {
+  const stock = product.inventory || {};
+  const onHand = stock.quantity_on_hand ?? 0;
+  const reserved = stock.quantity_reserved ?? 0;
+
+  return {
+    id: product.id,
+    name: product.name,
+    productId: product.sku,
+    category: product.categories?.name || "Uncategorised",
+    status: product.status,
+    onHand,
+    reservedStock: reserved,
+    availableStock: Math.max(0, onHand - reserved),
+    threshold: stock.low_stock_threshold ?? 5,
+    trackInventory: stock.track_inventory !== false,
+    updatedAt: stock.updated_at,
+    unit: UNIT,
+  };
+};
 
 export default function SellerInventory() {
-  const [inventory, setInventory] = useState(initialInventory);
+  const [inventory, setInventory] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [notice, setNotice] = useState(null);
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("All Categories");
   const [statusFilter, setStatusFilter] = useState("All Status");
@@ -120,6 +72,38 @@ export default function SellerInventory() {
   const [note, setNote] = useState("");
   const [threshold, setThreshold] = useState("");
   const [formError, setFormError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [movements, setMovements] = useState([]);
+  const [movementsLoading, setMovementsLoading] = useState(false);
+  const [movementsError, setMovementsError] = useState("");
+
+  const closeNotice = useCallback(() => setNotice(null), []);
+
+  const loadInventory = useCallback(async () => {
+    const list = await getInventory();
+    setInventory((list || []).map(toViewItem));
+  }, []);
+
+  const loadPage = useCallback(async () => {
+    setLoading(true);
+    setLoadError("");
+    try {
+      await loadInventory();
+    } catch (error) {
+      setLoadError(getApiErrorMessage(error, "Unable to load inventory."));
+    } finally {
+      setLoading(false);
+    }
+  }, [loadInventory]);
+
+  useEffect(() => {
+    loadPage();
+  }, [loadPage]);
+
+  const categoryNames = useMemo(
+    () => [...new Set(inventory.map((item) => item.category))].sort(),
+    [inventory]
+  );
 
   const stats = useMemo(() => {
     return {
@@ -131,10 +115,13 @@ export default function SellerInventory() {
   }, [inventory]);
 
   const filteredInventory = useMemo(() => {
+    const term = search.trim().toLowerCase();
+
     return inventory.filter((item) => {
       const matchesSearch =
-        item.name.toLowerCase().includes(search.toLowerCase()) ||
-        item.productId.toLowerCase().includes(search.toLowerCase());
+        !term ||
+        item.name.toLowerCase().includes(term) ||
+        (item.productId || "").toLowerCase().includes(term);
 
       const matchesCategory =
         categoryFilter === "All Categories" || item.category === categoryFilter;
@@ -155,15 +142,18 @@ export default function SellerInventory() {
   };
 
   const closeModal = () => {
+    if (saving) return;
     setActiveModal(null);
     setSelectedItem(null);
     setQuantity("");
     setNote("");
     setThreshold("");
     setFormError("");
+    setMovements([]);
+    setMovementsError("");
   };
 
-  const submitStockMovement = (event) => {
+  const submitStockMovement = async (event) => {
     event.preventDefault();
 
     const amount = Number(quantity);
@@ -173,37 +163,39 @@ export default function SellerInventory() {
       return;
     }
 
-    if (activeModal === "deduct" && amount > selectedItem.availableStock) {
-      setFormError("You cannot deduct more than the available stock.");
+    if (activeModal === "deduct" && amount > selectedItem.onHand - selectedItem.reservedStock) {
+      setFormError(
+        selectedItem.reservedStock > 0
+          ? `You can deduct at most ${selectedItem.onHand - selectedItem.reservedStock}; ${selectedItem.reservedStock} are reserved for orders.`
+          : "You cannot deduct more than the available stock."
+      );
       return;
     }
 
-    const movement = {
-      type: activeModal === "restock" ? "Stock Added" : "Stock Deducted",
-      quantity: amount,
-      date: new Date().toISOString().slice(0, 10),
-      note: note.trim() || (activeModal === "restock" ? "Stock restocked" : "Stock adjustment"),
-    };
+    setSaving(true);
+    setFormError("");
 
-    setInventory((current) =>
-      current.map((item) =>
-        item.id === selectedItem.id
-          ? {
-              ...item,
-              availableStock:
-                activeModal === "restock"
-                  ? item.availableStock + amount
-                  : item.availableStock - amount,
-              movements: [movement, ...item.movements],
-            }
-          : item
-      )
-    );
-
-    closeModal();
+    try {
+      await adjustStock(selectedItem.id, {
+        mode: activeModal === "restock" ? "add" : "remove",
+        quantity: amount,
+        reason: note.trim() || undefined,
+      });
+      setNotice({
+        type: "success",
+        text: `${activeModal === "restock" ? "Added" : "Deducted"} ${amount} ${UNIT.toLowerCase()} for ${selectedItem.name}.`,
+      });
+      setSaving(false);
+      closeModal();
+      await loadInventory();
+    } catch (error) {
+      setFormError(getApiErrorMessage(error, "Unable to update the stock."));
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const saveThreshold = (event) => {
+  const saveThreshold = async (event) => {
     event.preventDefault();
     const amount = Number(threshold);
 
@@ -212,13 +204,20 @@ export default function SellerInventory() {
       return;
     }
 
-    setInventory((current) =>
-      current.map((item) =>
-        item.id === selectedItem.id ? { ...item, threshold: amount } : item
-      )
-    );
+    setSaving(true);
+    setFormError("");
 
-    closeModal();
+    try {
+      await updateStockSettings(selectedItem.id, { lowStockThreshold: amount });
+      setNotice({ type: "success", text: "Low stock alert level saved." });
+      setSaving(false);
+      closeModal();
+      await loadInventory();
+    } catch (error) {
+      setFormError(getApiErrorMessage(error, "Unable to save the alert level."));
+    } finally {
+      setSaving(false);
+    }
   };
 
   const openThresholdModal = (item) => {
@@ -228,13 +227,42 @@ export default function SellerInventory() {
     setActiveModal("threshold");
   };
 
-  const openHistory = (item) => {
+  const openHistory = async (item) => {
     setSelectedItem(item);
     setActiveModal("history");
+    setMovements([]);
+    setMovementsError("");
+    setMovementsLoading(true);
+
+    try {
+      setMovements((await getStockMovements(item.id)) || []);
+    } catch (error) {
+      setMovementsError(getApiErrorMessage(error, "Unable to load stock history."));
+    } finally {
+      setMovementsLoading(false);
+    }
   };
+
+  if (loading) {
+    return (
+      <div className="seller-inventory-page">
+        <SellerLoading label="Loading inventory..." />
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="seller-inventory-page">
+        <SellerError message={loadError} onRetry={loadPage} />
+      </div>
+    );
+  }
 
   return (
     <div className="seller-inventory-page">
+      <SellerNotice notice={notice} onClose={closeNotice} />
+
       <div className="inventory-heading">
         <div>
           <span className="inventory-eyebrow">INVENTORY CONTROL</span>
@@ -248,10 +276,11 @@ export default function SellerInventory() {
             setSearch("");
             setCategoryFilter("All Categories");
             setStatusFilter("All Status");
+            loadPage();
           }}
         >
           <RefreshCw size={16} />
-          Reset Filters
+          Refresh
         </button>
       </div>
 
@@ -301,6 +330,7 @@ export default function SellerInventory() {
         </div>
       </div>
 
+      {stats.lowStock + stats.outOfStock > 0 && (
       <div className="inventory-alert-banner">
         <div className="inventory-alert-symbol">
           <AlertTriangle size={20} />
@@ -313,6 +343,7 @@ export default function SellerInventory() {
           </p>
         </div>
       </div>
+      )}
 
       <section className="inventory-catalogue">
         <div className="inventory-catalogue-header">
@@ -341,12 +372,9 @@ export default function SellerInventory() {
               onChange={(event) => setCategoryFilter(event.target.value)}
             >
               <option>All Categories</option>
-              <option>PLA</option>
-              <option>PETG</option>
-              <option>TPU</option>
-              <option>PVA</option>
-              <option>Custom Products</option>
-              <option>Engineering</option>
+              {categoryNames.map((name) => (
+                <option key={name}>{name}</option>
+              ))}
             </select>
           </div>
 
@@ -370,6 +398,7 @@ export default function SellerInventory() {
                 <th>PRODUCT</th>
                 <th>PRODUCT ID</th>
                 <th>CATEGORY</th>
+                <th>ON HAND</th>
                 <th>AVAILABLE</th>
                 <th>RESERVED</th>
                 <th>LOW STOCK ALERT</th>
@@ -389,13 +418,17 @@ export default function SellerInventory() {
                         <div className="inventory-product-icon">
                           <Package size={19} />
                         </div>
-                        <strong>{item.name}</strong>
+                        <div>
+                          <strong>{item.name}</strong>
+                          {item.status === "draft" && <small> (Draft)</small>}
+                        </div>
                       </div>
                     </td>
                     <td className="inventory-product-id">{item.productId}</td>
                     <td>
                       <span className="inventory-category-tag">{item.category}</span>
                     </td>
+                    <td>{item.onHand} {item.unit}</td>
                     <td>
                       <strong className="inventory-quantity">
                         {item.availableStock} {item.unit}
@@ -446,11 +479,15 @@ export default function SellerInventory() {
 
               {filteredInventory.length === 0 && (
                 <tr>
-                  <td colSpan="8">
+                  <td colSpan="9">
                     <div className="inventory-empty">
                       <Package size={30} />
                       <strong>No products found</strong>
-                      <span>Try changing your search or filters.</span>
+                      <span>
+                        {inventory.length
+                          ? "Try changing your search or filters."
+                          : "Add products on the My Products page to manage their stock."}
+                      </span>
                     </div>
                   </td>
                 </tr>
@@ -476,7 +513,7 @@ export default function SellerInventory() {
                   {activeModal === "history" && "Stock Movement History"}
                 </h2>
               </div>
-              <button className="inventory-modal-close" onClick={closeModal}>
+              <button className="inventory-modal-close" onClick={closeModal} disabled={saving} aria-label="Close">
                 <X size={20} />
               </button>
             </div>
@@ -494,8 +531,8 @@ export default function SellerInventory() {
             {activeModal === "restock" || activeModal === "deduct" ? (
               <form onSubmit={submitStockMovement}>
                 <div className="inventory-current-stock">
-                  <span>Current Available Stock</span>
-                  <strong>{selectedItem?.availableStock} {selectedItem?.unit}</strong>
+                  <span>Stock on Hand{selectedItem?.reservedStock ? ` (${selectedItem.reservedStock} reserved)` : ""}</span>
+                  <strong>{selectedItem?.onHand} {selectedItem?.unit}</strong>
                 </div>
 
                 <label className="inventory-form-label">
@@ -523,12 +560,15 @@ export default function SellerInventory() {
                       : "e.g. Damaged material or stock adjustment"
                   }
                   rows="3"
+                  maxLength={300}
                 />
 
                 {formError && <p className="inventory-form-error">{formError}</p>}
 
-                <button className="inventory-submit-btn" type="submit">
-                  {activeModal === "restock" ? (
+                <button className="inventory-submit-btn" type="submit" disabled={saving}>
+                  {saving ? (
+                    <><Loader2 size={17} className="seller-spin" /> Saving...</>
+                  ) : activeModal === "restock" ? (
                     <><ArrowDownToLine size={17} /> Add Stock</>
                   ) : (
                     <><ArrowUpFromLine size={17} /> Deduct Stock</>
@@ -554,34 +594,47 @@ export default function SellerInventory() {
                   required
                 />
                 {formError && <p className="inventory-form-error">{formError}</p>}
-                <button className="inventory-submit-btn" type="submit">
-                  Save Alert Level
+                <button className="inventory-submit-btn" type="submit" disabled={saving}>
+                  {saving ? "Saving..." : "Save Alert Level"}
                 </button>
               </form>
             )}
 
             {activeModal === "history" && (
               <div className="inventory-history-list">
-                {selectedItem?.movements.length > 0 ? (
-                  selectedItem.movements.map((movement, index) => (
-                    <div className="inventory-history-item" key={`${movement.date}-${index}`}>
-                      <div className={`inventory-history-icon ${movement.type === "Stock Added" ? "added" : "deducted"}`}>
-                        {movement.type === "Stock Added" ? (
-                          <ArrowDownToLine size={17} />
-                        ) : (
-                          <ArrowUpFromLine size={17} />
-                        )}
+                {movementsLoading ? (
+                  <div className="inventory-history-empty">
+                    <Loader2 size={28} className="seller-spin" />
+                    <strong>Loading stock history...</strong>
+                  </div>
+                ) : movementsError ? (
+                  <div className="inventory-history-empty">
+                    <AlertTriangle size={28} />
+                    <strong>{movementsError}</strong>
+                  </div>
+                ) : movements.length > 0 ? (
+                  movements.map((movement) => {
+                    const added = movement.direction === "in";
+                    return (
+                      <div className="inventory-history-item" key={movement.id}>
+                        <div className={`inventory-history-icon ${added ? "added" : "deducted"}`}>
+                          {added ? (
+                            <ArrowDownToLine size={17} />
+                          ) : (
+                            <ArrowUpFromLine size={17} />
+                          )}
+                        </div>
+                        <div className="inventory-history-content">
+                          <strong>{movement.label}</strong>
+                          <span>{movement.reason || "—"}</span>
+                          <small>{formatDate(movement.created_at, true)}</small>
+                        </div>
+                        <b className={added ? "positive" : "negative"}>
+                          {added ? "+" : "-"}{movement.quantity}
+                        </b>
                       </div>
-                      <div className="inventory-history-content">
-                        <strong>{movement.type}</strong>
-                        <span>{movement.note}</span>
-                        <small>{formatDate(movement.date)}</small>
-                      </div>
-                      <b className={movement.type === "Stock Added" ? "positive" : "negative"}>
-                        {movement.type === "Stock Added" ? "+" : "-"}{movement.quantity}
-                      </b>
-                    </div>
-                  ))
+                    );
+                  })
                 ) : (
                   <div className="inventory-history-empty">
                     <History size={28} />
@@ -592,7 +645,7 @@ export default function SellerInventory() {
               </div>
             )}
 
-            <button className="inventory-cancel-btn" onClick={closeModal}>
+            <button className="inventory-cancel-btn" onClick={closeModal} disabled={saving}>
               Close
             </button>
           </div>

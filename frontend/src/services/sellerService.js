@@ -1,0 +1,94 @@
+import api from "./api";
+
+// All calls go to /api/v1/seller (seller or admin accounts only)
+// unless noted. Each returns the response's `data`.
+const get = async (url, params) => (await api.get(url, { params })).data.data;
+const post = async (url, body, config) => (await api.post(url, body, config)).data.data;
+const patch = async (url, body) => (await api.patch(url, body)).data.data;
+const put = async (url, body) => (await api.put(url, body)).data.data;
+const remove = async (url) => (await api.delete(url)).data.data;
+
+// Dashboard
+export const getSellerDashboard = () => get("/seller/dashboard");
+
+// Products (create/update/archive and images use the product API)
+export const getSellerProducts = () => get("/seller/products");
+export const createSellerProduct = (product) => post("/products", product);
+export const updateSellerProduct = (productId, product) => patch(`/products/${productId}`, product);
+export const archiveSellerProduct = (productId) => remove(`/products/${productId}`);
+export const getMaterials = () => get("/products/materials");
+
+export const uploadProductImages = (productId, files) => {
+  const form = new FormData();
+  files.forEach((file) => form.append("images", file));
+  return post(`/products/${productId}/images`, form, {
+    headers: { "Content-Type": "multipart/form-data" },
+    timeout: 60000,
+  });
+};
+export const deleteProductImage = (productId, imageId) => remove(`/products/${productId}/images/${imageId}`);
+export const setPrimaryProductImage = (productId, imageId) => patch(`/products/${productId}/images/${imageId}/primary`);
+export const reorderProductImages = (productId, imageIds) => patch(`/seller/products/${productId}/images/order`, { imageIds });
+
+// Inventory
+export const getInventory = () => get("/seller/inventory");
+export const getStockMovements = (productId) => get(`/seller/inventory/${productId}/movements`);
+export const adjustStock = (productId, { mode, quantity, reason }) =>
+  post(`/seller/inventory/${productId}/adjust`, { mode, quantity, reason });
+export const updateStockSettings = (productId, settings) => patch(`/seller/inventory/${productId}`, settings);
+
+// Categories
+export const getSellerCategories = () => get("/seller/categories");
+export const createCategory = (category) => post("/seller/categories", category);
+export const updateCategory = (categoryId, category) => patch(`/seller/categories/${categoryId}`, category);
+export const uploadCategoryImage = (categoryId, file) => {
+  const form = new FormData();
+  form.append("image", file);
+  return post(`/seller/categories/${categoryId}/image`, form, {
+    headers: { "Content-Type": "multipart/form-data" },
+    timeout: 60000,
+  });
+};
+
+// Coupons
+export const getCoupons = () => get("/seller/coupons");
+export const createCoupon = (coupon) => post("/seller/coupons", coupon);
+export const updateCoupon = (couponId, coupon) => patch(`/seller/coupons/${couponId}`, coupon);
+
+// Inbox
+export const getInboxMessages = () => get("/seller/inbox");
+export const updateInboxMessage = (messageId, changes) => patch(`/seller/inbox/${messageId}`, changes);
+
+// Reviews
+export const getSellerReviews = () => get("/seller/reviews");
+export const updateSellerReview = (reviewId, changes) => patch(`/seller/reviews/${reviewId}`, changes);
+
+// Custom Studio
+export const getCustomRequests = () => get("/seller/custom-requests");
+export const updateCustomRequest = (requestId, changes) => patch(`/seller/custom-requests/${requestId}`, changes);
+export const getCustomRequestFileUrl = (requestId) => get(`/seller/custom-requests/${requestId}/attachment`);
+
+// Orders
+export const getSellerOrders = () => get("/seller/orders");
+export const getSellerOrder = (orderId) => get(`/seller/orders/${orderId}`);
+export const updateOrderStatus = (orderId, body) => patch(`/seller/orders/${orderId}/status`, body);
+export const updateOrderShipment = (orderId, body) => patch(`/seller/orders/${orderId}/shipment`, body);
+
+// Payments
+export const getSellerPayments = () => get("/seller/payments");
+
+// Analytics and expenses
+export const getAnalytics = (period) => get("/seller/analytics", { period });
+export const createExpense = (expense) => post("/seller/expenses", expense);
+export const updateExpense = (expenseId, expense) => patch(`/seller/expenses/${expenseId}`, expense);
+export const deleteExpense = (expenseId) => remove(`/seller/expenses/${expenseId}`);
+
+// Store settings, delivery zones, profile
+export const getStoreSettings = () => get("/seller/settings");
+export const saveStoreSetting = (key, value) => put(`/seller/settings/${key}`, value);
+export const getDeliveryZones = () => get("/seller/delivery-zones");
+export const createDeliveryZone = (zone) => post("/seller/delivery-zones", zone);
+export const updateDeliveryZone = (zoneId, zone) => patch(`/seller/delivery-zones/${zoneId}`, zone);
+export const deleteDeliveryZone = (zoneId) => remove(`/seller/delivery-zones/${zoneId}`);
+export const getSellerProfile = () => get("/seller/profile");
+export const updateSellerProfile = (profile) => patch("/seller/profile", profile);

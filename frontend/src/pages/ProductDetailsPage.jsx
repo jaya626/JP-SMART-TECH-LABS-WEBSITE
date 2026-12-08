@@ -491,10 +491,21 @@ export default function ProductDetailsPage() {
         .join(", ");
     }
 
+    if (product.color) {
+      details["Colour"] = product.color;
+    }
+
     if (product.is_customizable != null) {
       details["Customization"] = product.is_customizable
         ? "Available"
         : "Not available";
+    }
+
+    // Seller-entered specifications (name/value pairs) come last.
+    if (Array.isArray(product.specifications)) {
+      product.specifications.forEach((item) => {
+        if (item?.label && item?.value) details[item.label] = item.value;
+      });
     }
 
     return details;
@@ -558,21 +569,46 @@ export default function ProductDetailsPage() {
           <div>
             <h3>Warranty Information</h3>
 
-            <div className="warranty-highlight">
-              <span className="warranty-icon" aria-hidden="true">✓</span>
+            {product.warranty?.duration || product.warranty?.coverage || product.warranty?.terms ? (
+              <>
+                <div className="warranty-highlight">
+                  <span className="warranty-icon" aria-hidden="true">✓</span>
 
-              <div>
-                <strong>Warranty information unavailable</strong>
-                <p>Warranty period</p>
-              </div>
-            </div>
+                  <div>
+                    <strong>{product.warranty.duration || "Warranty included"}</strong>
+                    <p>{product.warranty.coverage || "Warranty period"}</p>
+                  </div>
+                </div>
 
-            <div className="warranty-details">
-              <p>
-                Please <Link to="/contact">contact JP SMART TECH LABS</Link> for
-                warranty information about this product.
-              </p>
-            </div>
+                <div className="warranty-details">
+                  {product.warranty.terms && (
+                    <p style={{ whiteSpace: "pre-line" }}>{product.warranty.terms}</p>
+                  )}
+                  <p>
+                    For warranty claims, please{" "}
+                    <Link to="/contact">contact JP SMART TECH LABS</Link>.
+                  </p>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="warranty-highlight">
+                  <span className="warranty-icon" aria-hidden="true">✓</span>
+
+                  <div>
+                    <strong>Warranty information unavailable</strong>
+                    <p>Warranty period</p>
+                  </div>
+                </div>
+
+                <div className="warranty-details">
+                  <p>
+                    Please <Link to="/contact">contact JP SMART TECH LABS</Link> for
+                    warranty information about this product.
+                  </p>
+                </div>
+              </>
+            )}
           </div>
         );
 

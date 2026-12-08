@@ -980,3 +980,215 @@
     padding: 17px;
   }
 }
+
+/* =========================================
+   SAVED ADDRESSES
+========================================= */
+
+.jp-address-options,
+.jp-payment-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.jp-address-option,
+.jp-payment-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 15px;
+  border: 1px solid var(--jp-border);
+  border-radius: 8px;
+  background: #fffefa;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.jp-address-option:hover,
+.jp-payment-option:hover {
+  border-color: #cdb9dc;
+}
+
+.jp-address-option.selected,
+.jp-payment-option.selected {
+  border-color: var(--jp-purple);
+  background: #faf7fc;
+  box-shadow: 0 0 0 1px var(--jp-purple) inset;
+}
+
+.jp-address-option input,
+.jp-payment-option input {
+  margin-top: 3px;
+  accent-color: var(--jp-purple);
+}
+
+.jp-address-option strong,
+.jp-payment-option strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--jp-dark-purple);
+  font-size: 13px;
+}
+
+.jp-address-option p,
+.jp-payment-option p {
+  margin: 4px 0 0;
+  color: #77716f;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.jp-payment-option > svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--jp-purple);
+}
+
+.jp-address-default {
+  padding: 2px 7px;
+  border-radius: 20px;
+  background: var(--jp-light-purple);
+  color: var(--jp-purple);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.jp-add-address-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 14px;
+  padding: 9px 14px;
+  border: 1px dashed #cdb9dc;
+  border-radius: 7px;
+  background: none;
+  color: var(--jp-purple);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.jp-add-address-btn:hover {
+  background: var(--jp-light-purple);
+}
+
+.jp-address-options + .jp-address-form,
+.jp-address-options ~ .jp-location-error {
+  margin-top: 16px;
+}
+
+.jp-address-form-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.jp-cancel-address-btn {
+  border: none;
+  background: none;
+  color: var(--jp-muted);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.jp-save-address-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+/* =========================================
+   PAYMENT AND NOTES
+========================================= */
+
+.jp-order-notes {
+  margin-top: 16px;
+}
+
+.jp-order-notes textarea {
+  height: auto;
+  padding-top: 10px;
+  resize: vertical;
+}
+
+/* =========================================
+   COUPON STATES
+========================================= */
+
+.jp-coupon-message.error {
+  color: var(--jp-danger);
+}
+
+.jp-coupon-message.success {
+  color: var(--jp-success);
+}
+
+.jp-coupon-applied {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 18px;
+  padding: 11px 13px;
+  border: 1px solid #b9dcc6;
+  border-radius: 7px;
+  background: #f1faf4;
+  color: var(--jp-success);
+  font-size: 12px;
+}
+
+.jp-coupon-applied span {
+  flex: 1;
+}
+
+.jp-coupon-applied button {
+  display: flex;
+  border: none;
+  background: none;
+  color: var(--jp-muted);
+  cursor: pointer;
+}
+
+/* =========================================
+   SUMMARY STATES
+========================================= */
+
+.jp-place-order-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.jp-checkout-message p {
+  margin: 0 0 4px;
+}
+
+.jp-checkout-message a {
+  color: inherit;
+  font-weight: 700;
+}
+
+.jp-checkout-shipping-note svg {
+  vertical-align: -2px;
+}
+
+/* =========================================
+   ORDER PLACED
+========================================= */
+
+.jp-order-success strong {
+  color: var(--jp-dark-purple);
+}
+
+.jp-order-success-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}

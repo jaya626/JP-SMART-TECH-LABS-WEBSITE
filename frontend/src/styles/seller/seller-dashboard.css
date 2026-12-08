@@ -573,3 +573,72 @@
     font-size: 8px;
   }
 }
+
+/* =========================================
+   LIVE DASHBOARD ADDITIONS (appended)
+========================================= */
+
+.seller-status.cancelled {
+  color: #c34f4f;
+  background: #ffeded;
+}
+
+.seller-summary-link {
+  width: 100%;
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.seller-summary-link:hover strong {
+  color: #542177;
+}
+
+.seller-low-stock-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.seller-low-stock-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 0;
+  border-bottom: 1px solid #f1e9f4;
+}
+
+.seller-low-stock-list li:last-child {
+  border-bottom: none;
+}
+
+.seller-low-stock-list strong {
+  display: block;
+  color: #30283a;
+  font-size: 13px;
+}
+
+.seller-low-stock-list span {
+  color: #96859f;
+  font-size: 11px;
+}
+
+.seller-low-stock-list b {
+  flex-shrink: 0;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+}
+
+.seller-low-stock-list b.low {
+  color: #c47717;
+  background: #fff2dc;
+}
+
+.seller-low-stock-list b.empty {
+  color: #c34f4f;
+  background: #ffeded;
+}

@@ -46,6 +46,98 @@ const PRODUCT_STATUSES = ["draft", "active", "archived"];
 const PRODUCT_SORT_OPTIONS = ["newest", "price_asc", "price_desc", "name_asc"];
 
 // ==========================================
+// SELLER DETAIL FIELDS (create and update)
+// Colour, specifications, warranty and unit cost.
+// ==========================================
+
+const productDetailRules = () => [
+    body("shortDescription")
+        .optional({ nullable: true })
+        .isString()
+        .withMessage("Short description must be text")
+        .bail()
+        .trim()
+        .isLength({ max: 255 })
+        .withMessage("Short description cannot exceed 255 characters"),
+
+    body("description")
+        .optional({ nullable: true })
+        .isString()
+        .withMessage("Description must be text")
+        .bail()
+        .isLength({ max: 10000 })
+        .withMessage("Description cannot exceed 10000 characters"),
+
+    body("color")
+        .optional({ nullable: true })
+        .isString()
+        .withMessage("Colour must be text")
+        .bail()
+        .trim()
+        .isLength({ max: 50 })
+        .withMessage("Colour cannot exceed 50 characters"),
+
+    body("costPricePaise")
+        .optional({ nullable: true })
+        .isInt({ min: 0 })
+        .withMessage("Cost price must be a non-negative integer in paise"),
+
+    body("specifications")
+        .optional()
+        .isArray({ max: 30 })
+        .withMessage("Specifications must be a list of up to 30 items")
+        .bail()
+        .custom((items) =>
+            items.every(
+                (item) =>
+                    item &&
+                    typeof item.label === "string" &&
+                    typeof item.value === "string" &&
+                    item.label.trim().length > 0 &&
+                    item.label.trim().length <= 80 &&
+                    item.value.trim().length > 0 &&
+                    item.value.trim().length <= 300
+            )
+        )
+        .withMessage("Each specification needs a name (up to 80 characters) and a value (up to 300 characters)")
+        .customSanitizer((items) =>
+            items.map((item) => ({
+                label: item.label.trim(),
+                value: item.value.trim()
+            }))
+        ),
+
+    body("warranty")
+        .optional()
+        .isObject()
+        .withMessage("Warranty must be an object")
+        .bail()
+        .custom((warranty) =>
+            ["duration", "coverage", "terms"].every(
+                (key) =>
+                    warranty[key] === undefined ||
+                    warranty[key] === null ||
+                    (typeof warranty[key] === "string" &&
+                        warranty[key].length <= (key === "terms" ? 2000 : 120))
+            )
+        )
+        .withMessage("Warranty duration/coverage must be up to 120 characters and terms up to 2000")
+        .customSanitizer((warranty) => ({
+            duration: (warranty.duration || "").trim(),
+            coverage: (warranty.coverage || "").trim(),
+            terms: (warranty.terms || "").trim()
+        })),
+
+    body("materialIds")
+        .optional()
+        .isArray({ max: 20 })
+        .withMessage("Material IDs must be a list")
+        .bail()
+        .custom((ids) => ids.every((id) => typeof id === "string" && validateUUID(id)))
+        .withMessage("Invalid material ID")
+];
+
+// ==========================================
 // CREATE PRODUCT VALIDATION
 // ==========================================
 
@@ -77,16 +169,7 @@ const createProductValidator = [
         .isLength({ min: 2, max: 100 })
         .withMessage("SKU must be between 2 and 100 characters"),
 
-    body("shortDescription")
-        .optional({ nullable: true })
-        .trim()
-        .isLength({ max: 255 })
-        .withMessage("Short description cannot exceed 255 characters"),
 
-    body("description")
-        .optional({ nullable: true })
-        .isString()
-        .withMessage("Description must be text"),
 
     body("basePricePaise")
         .notEmpty()
@@ -148,6 +231,8 @@ const createProductValidator = [
         .trim()
         .isLength({ max: 500 })
         .withMessage("SEO description cannot exceed 500 characters"),
+
+    ...productDetailRules(),
 
     validateRequest
 ];
@@ -220,6 +305,20 @@ const updateProductValidator = [
             .isFloat({ min: 0.01 })
             .withMessage(`${field} must be greater than zero`)
     ),
+
+    body("seoTitle")
+        .optional({ nullable: true })
+        .trim()
+        .isLength({ max: 255 })
+        .withMessage("SEO title cannot exceed 255 characters"),
+
+    body("seoDescription")
+        .optional({ nullable: true })
+        .trim()
+        .isLength({ max: 500 })
+        .withMessage("SEO description cannot exceed 500 characters"),
+
+    ...productDetailRules(),
 
     validateRequest
 ];
