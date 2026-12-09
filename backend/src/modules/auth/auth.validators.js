@@ -34,9 +34,19 @@ const emailRule = () =>
         .withMessage("Email must be a string")
         .bail()
         .trim()
+        .isLength({ max: 254 })
+        .withMessage("Email address is too long")
+        .bail()
         .isEmail()
         .withMessage("Please provide a valid email address")
         .normalizeEmail();
+
+// Strips spaces, dashes and brackets; a 10-digit Indian mobile
+// number gets the +91 country code.
+const normalizePhone = (value) => {
+    const compact = String(value).replace(/[\s()-]/g, "");
+    return /^[6-9]\d{9}$/.test(compact) ? `+91${compact}` : compact;
+};
 
 // ==========================================
 // CUSTOMER REGISTRATION VALIDATION
@@ -48,8 +58,12 @@ const registerValidationRules = [
         .withMessage("Full name must be a string")
         .bail()
         .trim()
+        .customSanitizer((value) => value.replace(/\s+/g, " "))
         .isLength({ min: 2, max: 80 })
-        .withMessage("Full name must contain 2 to 80 characters"),
+        .withMessage("Full name must contain 2 to 80 characters")
+        .bail()
+        .matches(/^\p{L}[\p{L}\p{M} .'-]*$/u)
+        .withMessage("Full name can only contain letters, spaces, dots, apostrophes and hyphens"),
 
     emailRule(),
 
@@ -58,12 +72,73 @@ const registerValidationRules = [
         .withMessage("Phone number must be a string")
         .bail()
         .trim()
+        .customSanitizer(normalizePhone)
         .matches(/^\+?[1-9]\d{7,14}$/)
         .withMessage("Please provide a valid phone number"),
 
     newPasswordRule(),
 
     confirmPasswordRule()
+];
+
+// ==========================================
+// EMAIL VERIFICATION
+// ==========================================
+
+const verifyEmailValidationRules = [
+    body("token")
+        .isString()
+        .withMessage("Verification token is required")
+        .bail()
+        .trim()
+        .matches(/^[A-Za-z0-9_-]{16,256}$/)
+        .withMessage("This verification link is invalid"),
+
+    body("type")
+        .optional()
+        .isIn(["signup"])
+        .withMessage("This verification link is invalid")
+];
+
+const resendVerificationValidationRules = [
+    emailRule(),
+
+    body("password")
+        .isString()
+        .withMessage("Password is required")
+        .bail()
+        .isLength({ min: 1, max: 128 })
+        .withMessage("Password is required")
+];
+
+// ==========================================
+// GOOGLE SIGN-IN
+// ==========================================
+
+const accountTypeRule = () =>
+    body("accountType")
+        .optional()
+        .isIn(["customer", "seller"])
+        .withMessage("Account type must be customer or seller");
+
+const googleStartValidationRules = [accountTypeRule()];
+
+const googleCallbackValidationRules = [
+    body("code")
+        .isString()
+        .withMessage("Google sign-in code is missing")
+        .bail()
+        .matches(/^[A-Za-z0-9._~-]{8,512}$/)
+        .withMessage("Google sign-in code is invalid"),
+
+    body("codeVerifier")
+        .isString()
+        .withMessage("Google sign-in session is missing")
+        .bail()
+        .matches(/^[A-Za-z0-9._~-]{43,128}$/)
+        .withMessage("Google sign-in session is invalid"),
+
+    accountTypeRule()
 ];
 
 // ==========================================
@@ -141,7 +216,12 @@ const changePasswordValidationRules = [
 ];
 
 module.exports = {
+    googleStartValidationRules,
+    googleCallbackValidationRules,
     changePasswordValidationRules,
+    verifyEmailValidationRules,
+    resendVerificationValidationRules,
+    normalizePhone,
     registerValidationRules,
     loginValidationRules,
     refreshValidationRules,

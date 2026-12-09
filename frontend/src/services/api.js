@@ -23,6 +23,9 @@ const PUBLIC_AUTH_PATHS = [
   "/auth/refresh",
   "/auth/forgot-password",
   "/auth/reset-password",
+  "/auth/verify-email",
+  "/auth/resend-verification",
+  "/auth/google",
 ];
 
 const isPublicAuthRequest = (config) =>

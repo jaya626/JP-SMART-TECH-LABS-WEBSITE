@@ -19,8 +19,8 @@ const productLinks = [
 ];
 
 const supportLinks = [
-  { label: "My Account", path: "/account" },
-  { label: "My Orders", path: "/orders" },
+  { label: "My Account", path: "/customer-account" },
+  { label: "My Orders", path: "/customer-account?section=orders" },
   { label: "Wishlist", path: "/wishlist" },
   { label: "Shopping Cart", path: "/cart" },
   { label: "Contact Support", path: "/contact" },

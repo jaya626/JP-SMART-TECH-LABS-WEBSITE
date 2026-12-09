@@ -1,16 +1,21 @@
-﻿
-import { Link } from "react-router-dom";
+import { Link, Navigate, useLocation } from "react-router-dom";
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 import "../styles/payment-failed.css";
 
+const formatPaise = (paise) =>
+  `₹${(Number(paise || 0) / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+
+const SUPPORT_WHATSAPP = "https://wa.me/918300635597";
+
+// Shown when an online payment went through Razorpay but could not be
+// confirmed. Opened directly (no payment details), it goes back to the cart.
 function PaymentFailedPage() {
-  // Mock payment details for frontend preview
-  const payment = {
-    transactionId: "TXN-JP-928374",
-    amount: 2499,
-    reason: "Payment could not be completed.",
-  };
+  const { state } = useLocation();
+
+  if (!state?.orderNumber) {
+    return <Navigate to="/cart" replace />;
+  }
 
   return (
     <>
@@ -27,49 +32,48 @@ function PaymentFailedPage() {
 
           <span className="result-brand">JP SMART TECH LABS</span>
 
-          <h1>Payment Failed</h1>
+          <h1>Payment Not Confirmed</h1>
 
           <p className="result-description">
-            Unfortunately, we couldn't complete your payment.
-            Don't worry â€” you can try again.
+            We could not confirm your payment. Don&apos;t worry &mdash; your cart is still saved.
           </p>
 
           <div className="failed-status">
             <span className="failed-status-dot"></span>
-            Payment Unsuccessful
+            Payment Unconfirmed
           </div>
 
           <div className="order-details">
             <div className="order-details-heading">
               <h2>Payment Details</h2>
-              <span>DEMO</span>
             </div>
 
             <div className="order-detail-row">
-              <span>Transaction ID</span>
-              <strong>{payment.transactionId}</strong>
+              <span>Order Number</span>
+              <strong>{state.orderNumber}</strong>
             </div>
 
-            <div className="order-detail-row">
-              <span>Amount Attempted</span>
-              <strong>
-                ₹{payment.amount.toLocaleString("en-IN")}
-              </strong>
-            </div>
+            {state.totalPaise ? (
+              <div className="order-detail-row">
+                <span>Amount</span>
+                <strong>{formatPaise(state.totalPaise)}</strong>
+              </div>
+            ) : null}
 
             <div className="order-detail-row">
               <span>Status</span>
-              <strong className="failed-text">Failed</strong>
+              <strong className="failed-text">Not confirmed</strong>
             </div>
           </div>
 
           <div className="failed-reason">
             <strong>What happened?</strong>
-            <p>{payment.reason}</p>
+            <p>{state.reason || "The payment could not be completed."}</p>
             <p>
-              If money was deducted, your bank or payment provider
-              may take some time to update the transaction status.
-              Please verify the transaction before trying again.
+              If money was deducted, please{" "}
+              <a href={SUPPORT_WHATSAPP} target="_blank" rel="noreferrer">contact us on WhatsApp</a>{" "}
+              with your order number before paying again. Failed payments are usually
+              returned by your bank within a few working days.
             </p>
           </div>
 
@@ -95,4 +99,3 @@ function PaymentFailedPage() {
 }
 
 export default PaymentFailedPage;
-

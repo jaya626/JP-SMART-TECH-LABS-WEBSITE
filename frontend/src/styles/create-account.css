@@ -626,3 +626,180 @@
     gap: 18px;
   }
 }
+
+/* ==========================================
+   FIELD ERRORS, MESSAGES AND EMAIL VERIFICATION
+   ========================================== */
+
+.account-input-wrap.has-error {
+  border-color: #d14343;
+  background: #fff;
+}
+
+.account-input-wrap.has-error:focus-within {
+  box-shadow: 0 0 0 3px rgba(209,67,67,.12);
+}
+
+.field-error,
+.field-hint {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.field-error {
+  color: #c03434;
+  font-weight: 600;
+}
+
+.field-hint {
+  color: #8c8392;
+}
+
+.account-message {
+  margin: 4px 0 12px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.account-message.is-error {
+  background: #fdecec;
+  border: 1px solid #f5c2c2;
+  color: #a52a2a;
+}
+
+.account-message.is-success {
+  background: #eaf7ef;
+  border: 1px solid #bfe5cc;
+  color: #1f6b3d;
+}
+
+.account-message a {
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.google-register-button:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+}
+
+.google-register-button:disabled:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+a.create-account-button {
+  text-decoration: none;
+}
+
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #542177;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.link-button:hover {
+  text-decoration: underline;
+}
+
+.verify-sent,
+.verify-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.verify-sent h2,
+.verify-card h2 {
+  margin: 0;
+  color: #2c1a3a;
+  font-size: 28px;
+  font-weight: 800;
+}
+
+.verify-sent p,
+.verify-card > p {
+  margin: 0;
+  color: #6f6576;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.verify-sent strong {
+  color: #2c1a3a;
+  word-break: break-all;
+}
+
+.verify-sent-icon {
+  width: 60px;
+  height: 60px;
+  display: grid;
+  place-items: center;
+  border-radius: 18px;
+  background: #eaf7ef;
+  color: #1f8a4c;
+}
+
+.verify-sent-icon.is-error {
+  background: #fdecec;
+  color: #c03434;
+}
+
+.verify-sent-icon.is-pending {
+  background: #f3ecf8;
+  color: #542177;
+}
+
+.verify-sent-tips {
+  margin: 0;
+  padding-left: 18px;
+  color: #8c8392;
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.verify-card {
+  width: 100%;
+  max-width: 480px;
+  padding: 42px 36px;
+  background: #fff;
+  border-radius: 22px;
+  border: 1px solid rgba(84,33,119,.08);
+  box-shadow: 0 22px 70px rgba(84,33,119,.12);
+}
+
+.verify-card .account-form {
+  margin-top: 6px;
+}
+
+.spin {
+  animation: account-spin 1s linear infinite;
+}
+
+@keyframes account-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin { animation: none; }
+}
+
+@media (max-width: 480px) {
+  .verify-card {
+    padding: 30px 20px;
+  }
+
+  .verify-sent h2,
+  .verify-card h2 {
+    font-size: 24px;
+  }
+}

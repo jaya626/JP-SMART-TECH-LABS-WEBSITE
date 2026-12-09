@@ -1,10 +1,14 @@
 
-import { Link } from "react-router-dom";
+import { Link, Navigate, useLocation } from "react-router-dom";
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 import "../styles/payment-processing.css";
 
+// Only meaningful while a payment is running; opened directly, go to checkout.
 function PaymentProcessingPage() {
+  const { state } = useLocation();
+  if (!state?.processing) return <Navigate to="/checkout" replace />;
+
   return (
     <>
       <Navbar />

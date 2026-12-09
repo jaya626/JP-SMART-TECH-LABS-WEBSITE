@@ -5,6 +5,10 @@ const authController = require("./auth.controller");
 
 const {
     registerValidationRules,
+    googleStartValidationRules,
+    googleCallbackValidationRules,
+    verifyEmailValidationRules,
+    resendVerificationValidationRules,
     loginValidationRules,
     refreshValidationRules,
     forgotPasswordValidationRules,
@@ -51,6 +55,28 @@ const accountEmailLimiter = rateLimit({
     )
 });
 
+// Email verification attempts (tokens are single-use).
+const verifyEmailLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 20,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: limiterMessage(
+        "Too many verification attempts. Please try again in 15 minutes."
+    )
+});
+
+// Google sign-in: two requests per sign-in (start + callback).
+const googleLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 40,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: limiterMessage(
+        "Too many sign-in attempts. Please try again in 15 minutes."
+    )
+});
+
 // ==========================================
 // PUBLIC AUTHENTICATION ROUTES
 // ==========================================
@@ -62,6 +88,43 @@ router.post(
     registerValidationRules,
     validateRequest,
     authController.register
+);
+
+// POST /api/v1/auth/verify-email
+router.post(
+    "/verify-email",
+    verifyEmailLimiter,
+    verifyEmailValidationRules,
+    validateRequest,
+    authController.verifyEmail
+);
+
+// POST /api/v1/auth/resend-verification
+router.post(
+    "/resend-verification",
+    accountEmailLimiter,
+    resendVerificationValidationRules,
+    validateRequest,
+    authController.resendVerification
+);
+
+// POST /api/v1/auth/google/start
+// Returns the Google consent URL and the PKCE code verifier.
+router.post(
+    "/google/start",
+    googleLimiter,
+    googleStartValidationRules,
+    validateRequest,
+    authController.googleStart
+);
+
+// POST /api/v1/auth/google/callback
+router.post(
+    "/google/callback",
+    googleLimiter,
+    googleCallbackValidationRules,
+    validateRequest,
+    authController.googleCallback
 );
 
 // POST /api/v1/auth/login

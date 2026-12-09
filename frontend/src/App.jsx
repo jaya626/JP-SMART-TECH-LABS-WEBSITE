@@ -30,6 +30,7 @@ import CustomerAccountPage from "./pages/customer/CustomerAccountPage";
 import PaymentSuccessPage from "./pages/PaymentSuccessPage";
 import PaymentFailedPage from "./pages/PaymentFailedPage";
 import PaymentProcessingPage from "./pages/PaymentProcessingPage";
+import NotFoundPage from "./pages/NotFoundPage";
 
 // Seller Pages
 import SellerDashboard from "./pages/seller/SellerDashboard";
@@ -48,6 +49,8 @@ import SellerCustomStudio from "./pages/seller/SellerCustomStudio";
 
 // Registration
 import CreateAccountPage from "./pages/CreateAccountPage";
+import VerifyEmailPage from "./pages/VerifyEmailPage";
+import AuthCallbackPage from "./pages/AuthCallbackPage";
 
 function App() {
   return (
@@ -138,6 +141,26 @@ function App() {
         element={<CreateAccountPage />}
       />
 
+      <Route
+        path="/auth/callback"
+        element={
+          <>
+            <Navbar />
+            <AuthCallbackPage />
+          </>
+        }
+      />
+
+      <Route
+        path="/verify-email"
+        element={
+          <>
+            <Navbar />
+            <VerifyEmailPage />
+          </>
+        }
+      />
+
       {/* PUBLIC SERVICES */}
 
       <Route path="/services" element={<ServicesPage />} />
@@ -173,6 +196,9 @@ function App() {
           />
         </Route>
       </Route>
+
+      {/* ANY OTHER ADDRESS */}
+      <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );
 }

@@ -1,18 +1,22 @@
-﻿
-import { Link } from "react-router-dom";
+import { Link, Navigate, useLocation } from "react-router-dom";
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 import "../styles/payment-success.css";
 
+const formatPaise = (paise) =>
+  `₹${(Number(paise || 0) / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+
+// Shown after checkout places an order. The order comes from checkout in the
+// page's navigation state; opened directly, it goes to the customer's orders.
 function PaymentSuccessPage() {
-  // Mock payment details for frontend preview
-  const order = {
-    orderId: "JP-ORD-2026-001",
-    transactionId: "TXN-JP-928374",
-    amount: 2499,
-    paymentMethod: "UPI",
-    date: new Date().toLocaleDateString("en-IN"),
-  };
+  const { state } = useLocation();
+  const order = state?.order;
+
+  if (!order?.order_number) {
+    return <Navigate to="/customer-account?section=orders" replace />;
+  }
+
+  const isCod = order.payment_method === "cod";
 
   return (
     <>
@@ -29,64 +33,56 @@ function PaymentSuccessPage() {
 
           <span className="result-brand">JP SMART TECH LABS</span>
 
-          <h1>Payment Successful!</h1>
+          <h1>{isCod ? "Order Placed!" : "Payment Successful!"}</h1>
 
           <p className="result-description">
-            Thank you for your order. Your payment has been
-            successfully completed.
+            {isCod
+              ? "Thank you for your order. Please keep the amount ready to pay when it is delivered."
+              : "Thank you for your order. Your payment has been received."}
           </p>
 
           <div className="success-status">
             <span className="status-dot"></span>
-            Payment Completed
+            {isCod ? "Pay on Delivery" : "Payment Completed"}
           </div>
 
           <div className="order-details">
             <div className="order-details-heading">
               <h2>Order Details</h2>
-              <span>DEMO</span>
             </div>
 
             <div className="order-detail-row">
-              <span>Order ID</span>
-              <strong>{order.orderId}</strong>
-            </div>
-
-            <div className="order-detail-row">
-              <span>Transaction ID</span>
-              <strong>{order.transactionId}</strong>
+              <span>Order Number</span>
+              <strong>{order.order_number}</strong>
             </div>
 
             <div className="order-detail-row">
               <span>Payment Method</span>
-              <strong>{order.paymentMethod}</strong>
+              <strong>{isCod ? "Cash on Delivery" : "Online Payment"}</strong>
             </div>
 
             <div className="order-detail-row">
-              <span>Payment Date</span>
-              <strong>{order.date}</strong>
+              <span>Order Date</span>
+              <strong>{new Date().toLocaleDateString("en-IN")}</strong>
             </div>
 
             <div className="order-total-row">
-              <span>Amount Paid</span>
-              <strong>
-                ₹{order.amount.toLocaleString("en-IN")}
-              </strong>
+              <span>{isCod ? "Amount to Pay" : "Amount Paid"}</span>
+              <strong>{formatPaise(order.total_paise)}</strong>
             </div>
           </div>
 
           <p className="success-note">
-            This is a frontend demonstration. Your actual order
-            confirmation will be available after backend integration.
+            You can follow your order&apos;s progress in My Orders.
           </p>
 
           <div className="result-actions">
-            <Link to="/shop" className="result-primary-btn">
-              Continue Shopping
+            <Link to="/customer-account?section=orders" className="result-primary-btn">
+              View My Orders
             </Link>
 
-            <Link to="/" className="result-secondary-btn">
-              Back to Home
+            <Link to="/shop" className="result-secondary-btn">
+              Continue Shopping
             </Link>
           </div>
         </div>
@@ -98,4 +94,3 @@ function PaymentSuccessPage() {
 }
 
 export default PaymentSuccessPage;
-

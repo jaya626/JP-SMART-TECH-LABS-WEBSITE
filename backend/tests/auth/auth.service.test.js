@@ -34,6 +34,15 @@ jest.mock("../../src/database/supabase", () => ({
     }))
 }));
 
+// These tests cover the fallback path where Supabase sends the
+// verification email (Resend not configured). The Resend path is
+// covered in auth.registration.test.js.
+jest.mock("../../src/services/email.service", () => ({
+    isEmailConfigured: jest.fn(() => false),
+    sendVerificationEmail: jest.fn(),
+    sendWelcomeEmail: jest.fn()
+}));
+
 const {
     registerCustomer,
     loginCustomer,

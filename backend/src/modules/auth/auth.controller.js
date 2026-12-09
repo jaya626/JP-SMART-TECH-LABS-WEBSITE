@@ -34,6 +34,82 @@ const register = async (req, res, next) => {
 };
 
 // ==========================================
+// VERIFY EMAIL (TOKEN FROM THE EMAILED LINK)
+// ==========================================
+
+const verifyEmail = async (req, res, next) => {
+    try {
+        const result = await authService.verifyEmail({
+            tokenHash: req.body.token
+        });
+
+        return res.status(200).json({
+            success: true,
+            message: result.message,
+            data: result
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+// ==========================================
+// RESEND VERIFICATION EMAIL
+// ==========================================
+
+const resendVerification = async (req, res, next) => {
+    try {
+        const result = await authService.resendVerification({
+            email: req.body.email,
+            password: req.body.password
+        });
+
+        return res.status(200).json({
+            success: true,
+            message: result.message
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+// ==========================================
+// GOOGLE SIGN-IN
+// ==========================================
+
+const googleStart = async (req, res, next) => {
+    try {
+        const result = await authService.startGoogleSignIn();
+
+        return res.status(200).json({
+            success: true,
+            message: "Continue to Google",
+            data: result
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+const googleCallback = async (req, res, next) => {
+    try {
+        const result = await authService.completeGoogleSignIn({
+            code: req.body.code,
+            codeVerifier: req.body.codeVerifier,
+            accountType: req.body.accountType || "customer"
+        });
+
+        return res.status(200).json({
+            success: true,
+            message: "Login successful",
+            data: result
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
+// ==========================================
 // CUSTOMER / SELLER LOGIN
 // ==========================================
 
@@ -169,8 +245,12 @@ const changePassword = async (req, res, next) => {
 };
 
 module.exports = {
+    googleStart,
+    googleCallback,
     changePassword,
     register,
+    verifyEmail,
+    resendVerification,
     login,
     logout,
     getCurrentUser,

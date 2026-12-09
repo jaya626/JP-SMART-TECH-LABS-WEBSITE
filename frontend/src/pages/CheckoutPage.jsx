@@ -1,5 +1,5 @@
 ﻿import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 import {
   MapPin,
@@ -83,6 +83,7 @@ const deliveryEstimate = (zone) => {
 ========================================= */
 
 export default function CheckoutPage() {
+  const navigate = useNavigate();
   const setCartCount = useShopCountsStore((state) => state.setCartCount);
 
   /* PAGE DATA */
@@ -353,7 +354,7 @@ export default function CheckoutPage() {
   const finishOrder = (order) => {
     setCartCount(0);
     setPlacedOrder(order);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    navigate("/payment-success", { replace: true, state: { order } });
   };
 
   const payOnline = async (order) => {
@@ -387,7 +388,7 @@ export default function CheckoutPage() {
             });
             settle({ paid: true });
           } catch (error) {
-            settle({ paid: false, error: getApiErrorMessage(error, "Payment could not be verified.") });
+            settle({ paid: false, verifyFailed: true, error: getApiErrorMessage(error, "Payment could not be verified.") });
           }
         },
         modal: {
@@ -445,6 +446,10 @@ export default function CheckoutPage() {
       const result = await payOnline(order);
       if (result.paid) {
         finishOrder(order);
+      } else if (result.verifyFailed) {
+        navigate("/payment-failed", {
+          state: { orderNumber: order.order_number, totalPaise: order.total_paise, reason: result.error },
+        });
       } else {
         setMessage({ type: "error", text: result.error });
         refreshQuote();
@@ -505,33 +510,8 @@ export default function CheckoutPage() {
     );
   }
 
-  if (placedOrder) {
-    return shell(
-      <section className="jp-checkout-empty jp-order-success">
-        <div className="jp-checkout-empty-icon">
-          <CheckCircle2 size={38} />
-        </div>
-        <h2>Thank You! Your Order is Placed</h2>
-        <p>
-          Order number <strong>{placedOrder.order_number}</strong> ·{" "}
-          {formatPaise(placedOrder.total_paise)}
-        </p>
-        <p>
-          {placedOrder.payment_method === "cod"
-            ? "Please keep the amount ready to pay when your order is delivered."
-            : "Your payment was received. We will start preparing your order."}
-        </p>
-        <div className="jp-order-success-actions">
-          <Link to="/customer-account?section=orders" className="jp-checkout-shop-btn">
-            View My Orders
-          </Link>
-          <Link to="/shop" className="jp-checkout-back">
-            Continue Shopping
-          </Link>
-        </div>
-      </section>
-    );
-  }
+  // On success the page moves to /payment-success.
+  if (placedOrder) return null;
 
   const items = quote.items || [];
   const problems = quote.problems || [];

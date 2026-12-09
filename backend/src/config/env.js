@@ -25,6 +25,12 @@ const env = {
     RAZORPAY_KEY_SECRET: process.env.RAZORPAY_KEY_SECRET,
     RAZORPAY_WEBHOOK_SECRET: process.env.RAZORPAY_WEBHOOK_SECRET,
 
+    // Resend email (verification, welcome and notification emails).
+    // When RESEND_API_KEY is missing, Supabase sends its own verification email.
+    RESEND_API_KEY: process.env.RESEND_API_KEY,
+    EMAIL_FROM: process.env.EMAIL_FROM,
+    EMAIL_REPLY_TO: process.env.EMAIL_REPLY_TO,
+
     // Cloudflare Turnstile (optional: login CAPTCHA is enforced only when set)
     TURNSTILE_SECRET_KEY: process.env.TURNSTILE_SECRET_KEY
 };

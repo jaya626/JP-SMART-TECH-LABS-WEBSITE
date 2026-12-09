@@ -816,3 +816,20 @@ a.login-submit {
 .password-rules li.met::before {
   content: "✓ ";
 }
+
+/* Resend-verification action inside the login message */
+.login-inline-action {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.login-inline-action:disabled {
+  opacity: .6;
+  cursor: wait;
+}

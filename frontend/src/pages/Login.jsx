@@ -11,7 +11,11 @@ import {
   isUsableSession,
   saveAuthSession,
 } from "../services/api";
-import { loginUser } from "../services/authService";
+import {
+  beginGoogleSignIn,
+  loginUser,
+  resendVerificationEmail,
+} from "../services/authService";
 
 const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY;
 
@@ -42,6 +46,10 @@ export default function Login() {
     location.state?.notice ? "success" : "error"
   );
   const [isLoading, setIsLoading] = useState(false);
+  // Set when the account exists but its email is not verified yet.
+  const [needsVerification, setNeedsVerification] = useState(false);
+  const [isResending, setIsResending] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
   const captchaRef = useRef(null);
   const widgetId = useRef(null);
@@ -142,6 +150,7 @@ export default function Login() {
     if (isLoading) return;
 
     setMessage("");
+    setNeedsVerification(false);
 
     if (!email.trim() || !password) {
       showError("Please enter your email and password.");
@@ -204,20 +213,58 @@ export default function Login() {
     } catch (error) {
       clearAuthSession();
       resetCaptcha();
+      setNeedsVerification(error?.data?.details?.code === "EMAIL_NOT_VERIFIED");
       showError(getApiErrorMessage(error));
     } finally {
       setIsLoading(false);
     }
   };
 
+  // The password was just accepted by the server, which proves the
+  // pending account is theirs, so a new link can be sent right away.
+  const handleResendVerification = async () => {
+    if (isResending) return;
+
+    setIsResending(true);
+
+    try {
+      const text = await resendVerificationEmail({
+        email: email.trim().toLowerCase(),
+        password,
+      });
+
+      setNeedsVerification(false);
+      setMessageType("success");
+      setMessage(text);
+    } catch (error) {
+      showError(getApiErrorMessage(error));
+    } finally {
+      setIsResending(false);
+    }
+  };
+
   // ==========================================
-  // GOOGLE LOGIN PLACEHOLDER
+  // GOOGLE LOGIN
+  // Leaves the site for Google; /auth/callback finishes the sign-in.
   // ==========================================
 
-  const handleGoogleLogin = () => {
-    showError(
-      `Google ${isSeller ? "Seller" : "Customer"} login is not connected yet.`
-    );
+  const handleGoogleLogin = async () => {
+    if (isGoogleLoading || isLoading) return;
+
+    setMessage("");
+    setNeedsVerification(false);
+    setIsGoogleLoading(true);
+
+    try {
+      await beginGoogleSignIn({
+        accountType: role,
+        from: getSafeRedirectPath(location.state?.from),
+        remember: rememberMe,
+      });
+    } catch (error) {
+      showError(getApiErrorMessage(error));
+      setIsGoogleLoading(false);
+    }
   };
 
   // ==========================================
@@ -416,6 +463,19 @@ export default function Login() {
               role={messageType === "success" ? "status" : "alert"}
             >
               {message}
+              {needsVerification && (
+                <>
+                  {" "}
+                  <button
+                    type="button"
+                    className="login-inline-action"
+                    onClick={handleResendVerification}
+                    disabled={isResending}
+                  >
+                    {isResending ? "Sending..." : "Resend verification email"}
+                  </button>
+                </>
+              )}
             </p>
           )}
 
@@ -448,10 +508,10 @@ export default function Login() {
           type="button"
           className="google-login"
           onClick={handleGoogleLogin}
-          disabled={isLoading}
+          disabled={isLoading || isGoogleLoading}
         >
           <span className="google-icon">G</span>
-          Continue with Google
+          {isGoogleLoading ? "Opening Google..." : "Continue with Google"}
         </button>
 
         {/* Registration */}

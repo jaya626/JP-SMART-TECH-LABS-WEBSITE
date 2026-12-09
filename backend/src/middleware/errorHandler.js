@@ -28,13 +28,19 @@ const errorHandler = (err, req, res, next) => {
         statusCode = 500;
     }
 
-    // Hide internal errors in production
-    if (statusCode >= 500 && env.NODE_ENV === "production") {
+    // Hide unexpected internal errors in production. ApiError messages are
+    // written for users, so they are kept.
+    if (statusCode >= 500 && env.NODE_ENV === "production" && !err.isOperational) {
         message = "Internal Server Error";
     }
 
-    if (env.NODE_ENV !== "production") {
-        console.error(err);
+    // Server faults are always logged (with the stack) so production problems
+    // leave a trace. Expected client errors (bad input, not signed in) get one
+    // line, and only outside production.
+    if (statusCode >= 500) {
+        console.error(`[${req.method} ${req.originalUrl}]`, err);
+    } else if (env.NODE_ENV !== "production" && env.NODE_ENV !== "test") {
+        console.warn(`[${req.method} ${req.originalUrl}] ${statusCode} ${message}`);
     }
 
     const response = {
