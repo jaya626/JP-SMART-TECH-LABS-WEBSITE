@@ -1,6 +1,7 @@
 const { supabaseAdmin } = require("../../database/supabase");
 const ApiError = require("../../utils/ApiError");
 const { fail, requireRow, getProfilesByIds } = require("./seller.helpers");
+const { withMediaUrls } = require("../products/review-media");
 
 // ==========================================
 // COUPONS
@@ -143,16 +144,22 @@ const updateMessage = async (supabase, userId, messageId, { status, adminNotes }
 // REVIEWS
 // ==========================================
 
+const REVIEW_COLUMNS = `
+    id, product_id, user_id, rating, title, review, is_verified_purchase,
+    status, seller_response, seller_responded_at, created_at, updated_at,
+    products ( id, name, sku )
+`;
+
 const listReviews = async (supabase) => {
-    const { data, error } = await supabase
+    const query = (columns) => supabase
         .from("product_reviews")
-        .select(`
-            id, product_id, user_id, rating, title, review, is_verified_purchase,
-            status, seller_response, seller_responded_at, created_at, updated_at,
-            products ( id, name, sku )
-        `)
+        .select(columns)
         .order("created_at", { ascending: false })
         .limit(1000);
+
+    // Photos and videos arrive with migration 035; before it, load without them.
+    let { data, error } = await query(`${REVIEW_COLUMNS}, media`);
+    if (error?.code === "42703") ({ data, error } = await query(REVIEW_COLUMNS));
 
     if (error) fail(error, "Unable to load reviews");
 
@@ -160,6 +167,7 @@ const listReviews = async (supabase) => {
 
     return (data || []).map((review) => ({
         ...review,
+        media: withMediaUrls(review.media),
         customer: {
             name: profiles[review.user_id]?.full_name || "Customer",
             email: profiles[review.user_id]?.email || null

@@ -1,15 +1,9 @@
-﻿
-import { useState } from "react";
 
-/* MATERIALS */
-const MATERIALS = {
-  PLA: { rate: 4, density: 1.24 },
-  ABS: { rate: 4.5, density: 1.04 },
-  PETG: { rate: 5, density: 1.27 },
-  Nylon: { rate: 9, density: 1.14 },
-  TPU: { rate: 7, density: 1.21 },
-  Resin: { rate: 10, density: 1.10 },
-};
+import { useState } from "react";
+import { MATERIAL_RATES } from "../../data/printMaterials";
+
+/* MATERIALS (shared with the home page) */
+const MATERIALS = MATERIAL_RATES;
 
 /* COLORS */
 const COLORS = [
@@ -161,7 +155,7 @@ export function PrintOptionsPanel({
 
       <div className="print-panel-heading">
         <div>
-          <h3>Choose Print Options</h3>
+          <h3>Print options</h3>
           <p>Configure your printing preferences.</p>
         </div>
       </div>
@@ -197,7 +191,7 @@ export function PrintOptionsPanel({
 
       {/* COLOR */}
       <div className="print-field">
-        <label>Choose Color</label>
+        <label>Colour</label>
 
         <div className="color-options">
           {COLORS.map((item) => (
@@ -225,7 +219,7 @@ export function PrintOptionsPanel({
 
       {/* INFILL */}
       <div className="print-field">
-        <label>Infill Density</label>
+        <label>Infill</label>
 
         <div className="choice-options">
           {INFILLS.map((value) => (
@@ -247,7 +241,7 @@ export function PrintOptionsPanel({
 
       {/* LAYER */}
       <div className="print-field">
-        <label>Layer Resolution</label>
+        <label>Layer height</label>
 
         <div className="layer-options">
           {LAYERS.map((layer) => (
@@ -270,7 +264,7 @@ export function PrintOptionsPanel({
 
       {/* NOZZLE SETTINGS */}
       <div className="print-field">
-        <label>Nozzle Settings</label>
+        <label>Nozzle</label>
 
         <div className="nozzle-options">
           {[
@@ -296,7 +290,7 @@ export function PrintOptionsPanel({
       {/* WEIGHT */}
       <div className="print-weight-card">
         <div>
-          <span>ESTIMATED PART WEIGHT</span>
+          <span>Estimated part weight</span>
           <p>Based on selected material and infill</p>
         </div>
 
@@ -347,7 +341,7 @@ export function PrintOptionsPanel({
 
         <div className="print-field requirements-field">
           <label htmlFor="print-notes">
-            Additional Requirements
+            Notes for us
           </label>
 
           <textarea

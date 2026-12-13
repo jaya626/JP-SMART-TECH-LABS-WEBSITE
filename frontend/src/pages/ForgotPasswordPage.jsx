@@ -49,7 +49,7 @@ export default function ForgotPasswordPage() {
     <main className="login-page">
       <section className="login-card">
         <div className="login-heading">
-          <div className="login-logo">JP</div>
+          <div className="login-logo"><img src="/brand/jp-mark.webp" alt="JP Smart Tech Labs" width="32" height="23" /></div>
           <h1>Forgot Password</h1>
           <p>Enter your account email and we will send you a reset link</p>
         </div>

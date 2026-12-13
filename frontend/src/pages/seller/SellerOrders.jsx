@@ -21,6 +21,8 @@ import {
   PackageCheck,
   Loader2,
   RefreshCw,
+  FileText,
+  Tag,
 } from "lucide-react";
 
 import "../../styles/seller/seller-orders.css";
@@ -29,7 +31,10 @@ import {
   getSellerOrder,
   updateOrderStatus as saveOrderStatus,
   updateOrderShipment,
+  refundOrder,
+  getSellerOrderInvoice,
 } from "../../services/sellerService";
+import { downloadInvoicePdf, downloadShippingLabelPdf } from "../../utils/orderDocuments";
 import { getApiErrorMessage } from "../../services/api";
 import { formatDate as formatDateTime, formatRupees, titleCase, toDateInput } from "../../utils/sellerFormat";
 import { SellerError, SellerLoading, SellerNotice } from "../../components/seller/SellerState";
@@ -126,6 +131,8 @@ const toViewOrder = (order) => {
           ? titleCase(payment.payment_method)
           : "—",
     rawPaymentStatus: order.payment_status,
+    // Cancelled after an online payment and not refunded yet.
+    refundDue: order.status === "cancelled" && order.payment_method !== "cod" && order.payment_status === "paid",
     paymentStatus: PAYMENT_LABELS[order.payment_status] || titleCase(order.payment_status),
     rawStatus: order.status,
     status: STATUS_LABELS[order.status] || titleCase(order.status),
@@ -144,7 +151,9 @@ const emptyAction = {
   status: "",
   note: "",
   cancellationReason: "",
-  courierProvider: "shadowfax",
+  // Shadowfax pickup is coming soon; until then the store delivers itself.
+  courierProvider: "self",
+  courierName: "",
   trackingNumber: "",
   awbNumber: "",
   estimatedDeliveryAt: "",
@@ -163,6 +172,29 @@ function SellerOrders() {
   const [actionError, setActionError] = useState("");
   const [saving, setSaving] = useState(false);
   const [shipmentStatus, setShipmentStatus] = useState("");
+  const [refund, setRefund] = useState({ amount: "", reason: "", error: "" });
+  const [documentBusy, setDocumentBusy] = useState("");
+
+  // Invoice (A4) or parcel label (A6) for the open order.
+  const downloadDocument = async (kind) => {
+    if (!selectedOrder || documentBusy) return;
+    setDocumentBusy(kind);
+    try {
+      const invoice = await getSellerOrderInvoice(selectedOrder.id);
+      if (kind === "label") await downloadShippingLabelPdf(invoice);
+      else await downloadInvoicePdf(invoice);
+      if (!invoice.seller?.address || !invoice.seller?.pincode) {
+        setNotice({
+          type: "error",
+          text: "Downloaded. Add your business address and PIN code in Settings > Business so they print as the sender address.",
+        });
+      }
+    } catch (error) {
+      setNotice({ type: "error", text: getApiErrorMessage(error, "Unable to prepare the document.") });
+    } finally {
+      setDocumentBusy("");
+    }
+  };
 
   const closeNotice = useCallback(() => setNotice(null), []);
 
@@ -228,7 +260,52 @@ function SellerOrders() {
     setSelectedOrder(order);
     setAction(emptyAction);
     setActionError("");
+    setRefund({ amount: "", reason: "", error: "" });
     setShipmentStatus(order.shipment?.shipment_status || "");
+  };
+
+  const canRefund = (order) =>
+    !order.isCod && ["paid", "partially_refunded"].includes(order.rawPaymentStatus);
+
+  const submitRefund = async (event) => {
+    event.preventDefault();
+    setRefund((current) => ({ ...current, error: "" }));
+
+    const amountText = refund.amount.trim();
+    const amountPaise = amountText ? Math.round(Number(amountText) * 100) : undefined;
+
+    if (amountText && (!Number.isFinite(amountPaise) || amountPaise < 100)) {
+      setRefund((current) => ({ ...current, error: "Enter an amount of at least Rs. 1, or leave it empty for a full refund." }));
+      return;
+    }
+
+    if (
+      !window.confirm(
+        amountPaise
+          ? `Refund ${formatCurrency(amountPaise)} to the customer through Razorpay? This cannot be undone.`
+          : "Refund the full remaining amount to the customer through Razorpay? This cannot be undone."
+      )
+    ) {
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const result = await refundOrder(selectedOrder.id, {
+        amountPaise,
+        reason: refund.reason.trim() || undefined,
+      });
+      setRefund({ amount: "", reason: "", error: "" });
+      setNotice({
+        type: "success",
+        text: `${amountPaise ? `Refund of ${formatCurrency(amountPaise)}` : "Full refund"} sent (Razorpay ID ${result?.razorpay_refund_id || "—"}).`,
+      });
+      await refreshSelected();
+    } catch (error) {
+      setRefund((current) => ({ ...current, error: getApiErrorMessage(error, "Unable to issue the refund.") }));
+    } finally {
+      setSaving(false);
+    }
   };
 
   const applySavedOrder = (saved) => {
@@ -271,7 +348,7 @@ function SellerOrders() {
       return;
     }
 
-    if (action.status === "shipped" && !action.trackingNumber.trim()) {
+    if (action.status === "shipped" && action.courierProvider === "other" && !action.trackingNumber.trim()) {
       setActionError("Enter the courier tracking number to mark the order shipped.");
       return;
     }
@@ -280,7 +357,7 @@ function SellerOrders() {
       action.status === "cancelled" &&
       !window.confirm(
         selectedOrder.rawPaymentStatus === "paid"
-          ? "Cancel this paid order? Remember to refund the customer from the Razorpay dashboard."
+          ? "Cancel this paid order? Then use \"Refund Payment\" below to return the customer's money."
           : "Cancel this order?"
       )
     ) {
@@ -291,10 +368,12 @@ function SellerOrders() {
     if (action.note.trim()) body.note = action.note.trim();
     if (action.status === "cancelled") body.cancellationReason = action.cancellationReason.trim();
     if (action.status === "shipped") {
+      const viaCourier = action.courierProvider === "other";
       body.shipment = {
         courierProvider: action.courierProvider,
-        trackingNumber: action.trackingNumber.trim(),
-        awbNumber: action.awbNumber.trim() || undefined,
+        courierName: viaCourier ? action.courierName.trim() || undefined : undefined,
+        trackingNumber: viaCourier ? action.trackingNumber.trim() : undefined,
+        awbNumber: viaCourier ? action.awbNumber.trim() || undefined : undefined,
         estimatedDeliveryAt: action.estimatedDeliveryAt
           ? new Date(`${action.estimatedDeliveryAt}T18:00:00`).toISOString()
           : undefined,
@@ -358,8 +437,18 @@ function SellerOrders() {
     return "Not Shipped";
   };
 
-  const courierName = (order) =>
-    order.shipment?.courier_provider === "shadowfax" ? "Shadowfax" : order.shipment ? "Other Courier" : "Shadowfax";
+  const courierName = (order) => {
+    const shipment = order.shipment;
+    if (!shipment) return "Own Delivery";
+    if (shipment.courier_provider === "shadowfax") return "Shadowfax";
+    if (shipment.courier_metadata?.delivery_mode === "courier") {
+      return shipment.courier_metadata.courier_name || "Other Courier";
+    }
+    return shipment.courier_metadata?.delivery_mode === "self" ? "Own Delivery" : "Other Courier";
+  };
+
+  const isOwnDelivery = (order) =>
+    !order.shipment || order.shipment.courier_metadata?.delivery_mode === "self";
 
   if (loading) {
     return (
@@ -568,6 +657,11 @@ function SellerOrders() {
                     <span className={`orders-status ${getStatusClass(order.status)}`}>
                       {order.status}
                     </span>
+                    {order.refundDue && (
+                      <span className="orders-refund-due" title="Paid online and cancelled: refund the customer">
+                        Refund due
+                      </span>
+                    )}
                   </td>
 
                   <td>
@@ -631,6 +725,37 @@ function SellerOrders() {
             </div>
 
             <div className="orders-modal-body">
+              {/* DOCUMENTS: tax invoice and parcel label */}
+              {selectedOrder.rawStatus !== "cancelled" && (
+                <div className="orders-documents">
+                  <button
+                    type="button"
+                    className="orders-document-btn"
+                    onClick={() => downloadDocument("invoice")}
+                    disabled={Boolean(documentBusy)}
+                  >
+                    {documentBusy === "invoice" ? <Loader2 size={16} className="orders-spin" /> : <FileText size={16} />}
+                    Download invoice
+                  </button>
+                  <button
+                    type="button"
+                    className="orders-document-btn"
+                    onClick={() => downloadDocument("label")}
+                    disabled={Boolean(documentBusy)}
+                  >
+                    {documentBusy === "label" ? <Loader2 size={16} className="orders-spin" /> : <Tag size={16} />}
+                    Shipping label
+                  </button>
+                </div>
+              )}
+
+              {selectedOrder.refundDue && (
+                <p className="orders-refund-due-note">
+                  This order was paid online and then cancelled. Refund the customer with
+                  &quot;Refund Payment&quot; below.
+                </p>
+              )}
+
               {/* CUSTOMER DETAILS */}
               <div className="orders-section-title">
                 <ClipboardList size={17} />
@@ -757,7 +882,7 @@ function SellerOrders() {
                       <Truck size={19} />
                     </div>
                     <div>
-                      <span>COURIER PARTNER</span>
+                      <span>DELIVERY BY</span>
                       <strong>{courierName(selectedOrder)}</strong>
                     </div>
                   </div>
@@ -775,7 +900,8 @@ function SellerOrders() {
                   <div>
                     <span>TRACKING NUMBER</span>
                     <strong>
-                      {selectedOrder.trackingNumber || "Not assigned yet"}
+                      {selectedOrder.trackingNumber ||
+                        (isOwnDelivery(selectedOrder) ? "Not needed for own delivery" : "Not assigned yet")}
                     </strong>
                   </div>
 
@@ -819,7 +945,11 @@ function SellerOrders() {
                       <div className="orders-update-status">
                         <div>
                           <label htmlFor="shipment-status">Shipment Progress</label>
-                          <small>Update this from the courier&apos;s tracking page.</small>
+                          <small>
+                            {isOwnDelivery(selectedOrder)
+                              ? "Update this as you deliver the order."
+                              : "Update this from the courier's tracking page."}
+                          </small>
                         </div>
                         <div className="orders-inline-actions">
                           <select
@@ -851,8 +981,8 @@ function SellerOrders() {
                     <Package size={22} />
                     <strong>Shipment not created yet</strong>
                     <p>
-                      Add the courier tracking number when you mark the order
-                      as shipped.
+                      Choose own delivery or a courier when you mark the order
+                      as shipped. Shadowfax pickup is coming soon.
                     </p>
                   </div>
                 )}
@@ -935,33 +1065,55 @@ function SellerOrders() {
                   {action.status === "shipped" && (
                     <div className="orders-action-fields">
                       <label>
-                        Courier
+                        Delivery
                         <select
                           value={action.courierProvider}
                           onChange={(e) => updateAction("courierProvider", e.target.value)}
                         >
-                          <option value="shadowfax">Shadowfax</option>
+                          <option value="self">Own delivery (we deliver it)</option>
                           <option value="other">Other courier</option>
+                          <option value="shadowfax" disabled>
+                            Shadowfax (coming soon)
+                          </option>
                         </select>
                       </label>
-                      <label>
-                        Tracking Number *
-                        <input
-                          value={action.trackingNumber}
-                          maxLength={100}
-                          onChange={(e) => updateAction("trackingNumber", e.target.value)}
-                          placeholder="Courier tracking number"
-                        />
-                      </label>
-                      <label>
-                        AWB Number
-                        <input
-                          value={action.awbNumber}
-                          maxLength={100}
-                          onChange={(e) => updateAction("awbNumber", e.target.value)}
-                          placeholder="Optional"
-                        />
-                      </label>
+                      {action.courierProvider === "other" ? (
+                        <>
+                          <label>
+                            Courier Name
+                            <input
+                              value={action.courierName}
+                              maxLength={100}
+                              onChange={(e) => updateAction("courierName", e.target.value)}
+                              placeholder="e.g. DTDC, India Post"
+                            />
+                          </label>
+                          <label>
+                            Tracking Number *
+                            <input
+                              value={action.trackingNumber}
+                              maxLength={100}
+                              onChange={(e) => updateAction("trackingNumber", e.target.value)}
+                              placeholder="Courier tracking number"
+                            />
+                          </label>
+                          <label>
+                            AWB Number
+                            <input
+                              value={action.awbNumber}
+                              maxLength={100}
+                              onChange={(e) => updateAction("awbNumber", e.target.value)}
+                              placeholder="Optional"
+                            />
+                          </label>
+                        </>
+                      ) : (
+                        <p className="orders-delivery-note full">
+                          You deliver this order yourself, so no tracking number is needed. The
+                          customer is emailed that it is out for delivery. Shadowfax pickup is
+                          coming soon.
+                        </p>
+                      )}
                       <label>
                         Expected Delivery
                         <input
@@ -1021,6 +1173,43 @@ function SellerOrders() {
                 )
               )}
             </div>
+
+            {canRefund(selectedOrder) && (
+              <form className="orders-refund-card" onSubmit={submitRefund}>
+                <h3>Refund Payment</h3>
+                <p className="orders-refund-hint">
+                  Sends the money back through Razorpay and emails the customer. Leave the amount empty
+                  to refund everything not yet refunded.
+                </p>
+                <div className="orders-action-fields">
+                  <label>
+                    Amount (Rs.)
+                    <input
+                      type="number"
+                      min="1"
+                      step="0.01"
+                      value={refund.amount}
+                      onChange={(e) => setRefund((current) => ({ ...current, amount: e.target.value }))}
+                      placeholder={`Full: ${formatCurrency(selectedOrder.total)}`}
+                    />
+                  </label>
+                  <label>
+                    Reason (optional)
+                    <input
+                      maxLength={500}
+                      value={refund.reason}
+                      onChange={(e) => setRefund((current) => ({ ...current, reason: e.target.value }))}
+                      placeholder="e.g. Order cancelled"
+                    />
+                  </label>
+                </div>
+                {refund.error && <p className="orders-action-error">{refund.error}</p>}
+                <button type="submit" className="orders-action-btn" disabled={saving}>
+                  {saving && <Loader2 size={15} className="seller-spin" />}
+                  Refund Payment
+                </button>
+              </form>
+            )}
 
             <div className="orders-modal-footer">
               <button

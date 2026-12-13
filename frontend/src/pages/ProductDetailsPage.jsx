@@ -18,8 +18,10 @@ import {
   removeWishlistItem,
 } from "../services/wishlistService";
 import useShopCountsStore from "../store/shopCountsStore";
+import ProductReviews from "../components/shop/ProductReviews";
 
 import "../styles/product-details.css";
+import RelatedProducts from "../components/product/RelatedProducts";
 
 const tabs = [
   "Description",
@@ -76,14 +78,6 @@ const formatRupees = (paise) =>
   `₹${(Number(paise || 0) / 100).toLocaleString("en-IN", {
     maximumFractionDigits: 2,
   })}`;
-
-const getInitials = (name = "") =>
-  name
-    .split(" ")
-    .map((word) => word[0])
-    .join("")
-    .slice(0, 3)
-    .toUpperCase();
 
 const normalizeProduct = (product) => {
   const salePaise = product.sale_price_paise;
@@ -145,7 +139,9 @@ export default function ProductDetailsPage() {
      PAGE STATES
   --------------------------------------- */
 
-  const [activeTab, setActiveTab] = useState("Description");
+  // ?review=1 (from My Orders) opens the Reviews tab with the review form.
+  const wantsReview = new URLSearchParams(location.search).get("review") === "1";
+  const [activeTab, setActiveTab] = useState(wantsReview ? "Reviews" : "Description");
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [selectedMaterialId, setSelectedMaterialId] = useState(null);
   const [pendingAction, setPendingAction] = useState("");
@@ -613,22 +609,7 @@ export default function ProductDetailsPage() {
         );
 
       case "Reviews":
-        return (
-          <div>
-            <h3>Customer Reviews</h3>
-
-            <div className="no-reviews">
-              <span aria-hidden="true">☆</span>
-              <h4>No Reviews Yet</h4>
-
-              <p>
-                Customer reviews are not available yet.
-                Be the first to share your experience once
-                reviews are enabled.
-              </p>
-            </div>
-          </div>
-        );
+        return <ProductReviews productId={product.id} openForm={wantsReview} />;
 
       default:
         return null;
@@ -727,21 +708,21 @@ export default function ProductDetailsPage() {
 
             <div className="product-details-image">
               {activeImage ? (
-                <img
-                  src={activeImage.image_url}
-                  alt={activeImage.alt_text || product.name}
-                  style={{
-                    width: "100%",
-                    height: "100%",
-                    maxHeight: "430px",
-                    objectFit: "contain",
-                    padding: "25px",
-                  }}
-                />
+                <div className="details-main-image">
+                  <img
+                    src={activeImage.image_url}
+                    alt={activeImage.alt_text || product.name}
+                  />
+                </div>
               ) : (
-                <span className="product-image-number" aria-hidden="true">
-                  {getInitials(product.name)}
-                </span>
+                <div className="details-main-image details-main-placeholder">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M3 7.5 12 3l9 4.5-9 4.5-9-4.5Z" />
+                    <path d="m3 12 9 4.5 9-4.5" />
+                    <path d="m3 16.5 9 4.5 9-4.5" />
+                  </svg>
+                  <small>Photo coming soon</small>
+                </div>
               )}
 
               {product.images.length > 1 && (
@@ -811,7 +792,14 @@ export default function ProductDetailsPage() {
                     )}
                   </span>
                 )}
+
+                {product.originalPaise > product.pricePaise && (
+                  <span className="details-off-chip">
+                    {Math.round((1 - product.pricePaise / product.originalPaise) * 100)}% OFF
+                  </span>
+                )}
               </p>
+              <p className="details-tax-note">Includes GST</p>
 
               <p className="details-description">
                 {product.short_description ||
@@ -847,7 +835,7 @@ export default function ProductDetailsPage() {
 
               <div className="details-stock">
                 <span className="stock-dot" />
-                Availability on request
+                Printed to order in our Coimbatore workshop
               </div>
 
               {/* PURCHASE ACTIONS */}
@@ -862,7 +850,7 @@ export default function ProductDetailsPage() {
                     disabled={isBusy}
                   >
                     <CartIcon />
-                    {pendingAction === "cart" ? "Adding..." : "Add to Cart"}
+                    {pendingAction === "cart" ? "Adding…" : "Add to cart"}
                   </button>
                 ) : (
                   <div
@@ -902,10 +890,14 @@ export default function ProductDetailsPage() {
                   onClick={handleBuyNow}
                   disabled={isBusy}
                 >
-                  {pendingAction === "buy" ? "Please wait..." : "Buy Now"}
+                  {pendingAction === "buy" ? "Please wait…" : "Buy now"}
                 </button>
 
               </div>
+
+              <Link to={`/bulk-order?product=${product.id}`} className="details-bulk-link">
+                Need 20 or more? Get bulk pricing →
+              </Link>
             </div>
           </section>
 
@@ -943,10 +935,12 @@ export default function ProductDetailsPage() {
             </div>
           </section>
 
+          <RelatedProducts productId={product.id} categoryId={product.category_id} />
+
           {/* CONTINUE SHOPPING */}
 
           <div className="back-to-shop">
-            <Link to="/shop">← Continue Shopping</Link>
+            <Link to="/shop">← Continue shopping</Link>
           </div>
 
         </div>

@@ -160,15 +160,6 @@ const getProductImage = (product) => {
   );
 };
 
-const getInitials = (name) =>
-  name
-    .split(" ")
-    .filter(Boolean)
-    .map((word) => word[0])
-    .join("")
-    .slice(0, 3)
-    .toUpperCase();
-
 const normalizeProduct = (product) => {
   const basePrice =
     Number(product?.base_price_paise ?? 0) / 100;
@@ -851,93 +842,96 @@ export default function ProductsPage() {
           </div>
         )}
 
+        {/* PAGE HEADER */}
+        <section className="shop-header jp-grid-band">
+          <div className="shop-header-inner">
+            <nav className="shop-breadcrumb" aria-label="Breadcrumb">
+              <Link to="/">Home</Link> <span aria-hidden="true">/</span> <span>Shop</span>
+            </nav>
+            <h1>The 3D print shop</h1>
+            <p>
+              Printed to order in our Coimbatore workshop. Browse our ready-made prints and
+              functional parts, or upload your own STL for custom manufacturing.
+            </p>
+            <ul className="shop-header-facts">
+              {pagination.total > 0 && <li>{pagination.total} products available</li>}
+              <li>Materials: PLA, PETG, ABS, TPU</li>
+              <li>GST invoices</li>
+              <li>Made in Coimbatore</li>
+            </ul>
+          </div>
+        </section>
+
         <div className="shop-container">
 
-          {/* SHOP TOOLBAR */}
-
-          <section className="shop-toolbar">
-            <div className="shop-toolbar-title">
-              <h2>
-                JP SMART TECH <span>LAB STORE</span>
-              </h2>
-
-              <p>Explore our products</p>
-            </div>
-
-            <div className="shop-toolbar-right">
-
+          {/* FILTERS */}
+          <section className="shop-filters" aria-label="Filter products">
+            <div className="shop-filters-top">
               <div className="shop-search">
                 <SearchIcon />
-
                 <input
                   type="search"
-                  placeholder="Search products..."
+                  placeholder="Search products, categories, materials..."
                   aria-label="Search products"
                   maxLength={100}
                   value={searchInput}
-                  onChange={(event) =>
-                    setSearchInput(event.target.value)
-                  }
+                  onChange={(event) => setSearchInput(event.target.value)}
                 />
               </div>
 
-              <div className="shop-category">
-                <label htmlFor="category-filter">
-                  Category
-                </label>
-
-                <select
-                  id="category-filter"
-                  value={categoryId}
-                  onChange={(event) =>
-                    updateFilters({
-                      category: event.target.value,
-                    })
-                  }
-                >
-                  <option value="">All Categories</option>
-
-                  {categories.map((item) => (
-                    <option
-                      key={item.id}
-                      value={item.id}
-                    >
-                      {item.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
               <div className="shop-sort">
-                <label htmlFor="sort-products">
-                  Sort By
-                </label>
-
+                <label htmlFor="sort-products" className="sr-only">Sort by</label>
                 <select
                   id="sort-products"
                   value={sort}
                   onChange={(event) =>
                     updateFilters({
-                      sort:
-                        event.target.value === DEFAULT_SORT
-                          ? ""
-                          : event.target.value,
+                      sort: event.target.value === DEFAULT_SORT ? "" : event.target.value,
                     })
                   }
                 >
                   {SORT_OPTIONS.map((option) => (
-                    <option
-                      key={option.value}
-                      value={option.value}
-                    >
-                      {option.label}
+                    <option key={option.value} value={option.value}>
+                      Sort: {option.label}
                     </option>
                   ))}
                 </select>
               </div>
+            </div>
 
+            <div className="shop-filters-bottom">
+              <div className="shop-chips" role="group" aria-label="Category">
+                <button
+                  type="button"
+                  className={!categoryId ? "active" : ""}
+                  aria-pressed={!categoryId}
+                  onClick={() => updateFilters({ category: "" })}
+                >
+                  All products
+                </button>
+                {categories.map((item) => (
+                  <button
+                    type="button"
+                    key={item.id}
+                    className={categoryId === item.id ? "active" : ""}
+                    aria-pressed={categoryId === item.id}
+                    onClick={() => updateFilters({ category: item.id })}
+                  >
+                    {item.name}
+                  </button>
+                ))}
+              </div>
+
+              <span className="shop-count" aria-live="polite">
+                {loading ? "Updating..." : resultsSummary}
+              </span>
             </div>
           </section>
+
+          <p className="shop-bulk-strip">
+            <strong>Bulk orders (20+ pieces):</strong> business pricing and GST tax invoices.{" "}
+            <Link to="/bulk-order">Ask for a bulk quote</Link>
+          </p>
 
           {/* INITIAL LOADING */}
 
@@ -969,19 +963,39 @@ export default function ProductsPage() {
 
           {showResults && (
             <>
-              <div className="shop-results-heading">
-                <h2>Our Products</h2>
-
-                <span aria-live="polite">
-                  {loading ? "Updating..." : resultsSummary}
-                </span>
-              </div>
-
               {products.length > 0 ? (
                 <section
                   className="products-grid"
                   aria-busy={loading}
                 >
+
+                  {/* FIRST CARD: CUSTOM PRINTS */}
+                  <Link
+                    to="/customize"
+                    className="product-card shop-custom-card"
+                    aria-label="Customize your own print: upload an STL file for an instant estimate"
+                  >
+                    <div className="shop-custom-visual" aria-hidden="true">
+                      <svg viewBox="0 0 120 120">
+                        <path className="cube-top" d="M60 14 102 36 60 58 18 36Z" />
+                        <path className="cube-left" d="M18 36 60 58v48L18 84Z" />
+                        <path className="cube-right" d="M102 36 60 58v48l42-22Z" />
+                        <path className="cube-arrow" d="M60 80V40m-12 12 12-12 12 12" />
+                      </svg>
+                    </div>
+
+                    <div className="shop-custom-body">
+                      <span className="shop-custom-eyebrow">Made to order</span>
+                      <h3>Customize your own</h3>
+                      <p>
+                        Upload your STL, pick material, colour and infill, and
+                        see a live 3D preview with an instant estimate.
+                      </p>
+                      <span className="shop-custom-cta">
+                        Start customizing <span aria-hidden="true">→</span>
+                      </span>
+                    </div>
+                  </Link>
 
                   {products.map(
                     (product, index) => {
@@ -1035,11 +1049,13 @@ export default function ProductsPage() {
                                   }
                                 />
                               ) : (
-                                <span
-                                  className="product-image-symbol"
-                                  aria-hidden="true"
-                                >
-                                  {getInitials(product.name)}
+                                <span className="product-image-symbol">
+                                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="M3 7.5 12 3l9 4.5-9 4.5-9-4.5Z" />
+                                    <path d="m3 12 9 4.5 9-4.5" />
+                                    <path d="m3 16.5 9 4.5 9-4.5" />
+                                  </svg>
+                                  <small>Photo coming soon</small>
                                 </span>
                               )}
                             </Link>
@@ -1128,10 +1144,10 @@ export default function ProductsPage() {
 
                               <span>
                                 {isAddingToCart
-                                  ? "Adding..."
+                                  ? "Adding…"
                                   : cartQuantity > 0
-                                    ? "Add Another"
-                                    : "Add to Cart"}
+                                    ? "Add another"
+                                    : "Add to cart"}
                               </span>
                             </button>
 
@@ -1207,8 +1223,14 @@ export default function ProductsPage() {
               {/* END OF PRODUCTS */}
 
               {!hasMore && !loading && products.length > 0 && (
-                <div className="shop-end-message">
-                  You've reached the end of our products.
+                <div className="shop-design-band">
+                  <div>
+                    <h2>Have your own 3D design file?</h2>
+                    <p>Get an instant price in seconds with our 3D print customizer.</p>
+                  </div>
+                  <Link to="/customize" className="shop-design-button">
+                    Price your print now <span aria-hidden="true">→</span>
+                  </Link>
                 </div>
               )}
 

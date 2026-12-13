@@ -297,8 +297,8 @@ export default function Login() {
         {/* Heading */}
 
         <div className="login-heading">
-          <div className="login-logo">JP</div>
-          <h1>Welcome Back</h1>
+          <div className="login-logo"><img src="/brand/jp-mark.webp" alt="JP Smart Tech Labs" width="32" height="23" /></div>
+          <h1>Welcome back</h1>
           <p>Login to your JP Smart Tech Labs account</p>
         </div>
 
@@ -500,7 +500,7 @@ export default function Login() {
 
         <div className="login-divider">
           <span></span>
-          <p>OR</p>
+          <p>or</p>
           <span></span>
         </div>
 

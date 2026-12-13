@@ -5,9 +5,16 @@ import "../styles/Login.css";
 import { clearAuthSession, getApiErrorMessage } from "../services/api";
 import { resetPassword } from "../services/authService";
 
-// Supabase's recovery link returns to this page with the session in the
-// URL fragment: #access_token=...&type=recovery, or #error=...&error_description=...
+// Our emailed link: /reset-password?token=... (sent through Resend).
+// Supabase's own link returns with the session in the URL fragment:
+// #access_token=...&type=recovery, or #error=...&error_description=...
 const readRecoveryFragment = () => {
+  const tokenHash = new URLSearchParams(window.location.search).get("token");
+
+  if (tokenHash) {
+    return { token: "", tokenHash, linkError: "" };
+  }
+
   const params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
 
   if (params.get("error") || params.get("error_code")) {
@@ -37,7 +44,7 @@ export default function ResetPasswordPage() {
   const navigate = useNavigate();
 
   // Read once on first render (before the fragment is removed below).
-  const [{ token, linkError }] = useState(readRecoveryFragment);
+  const [{ token, tokenHash, linkError }] = useState(readRecoveryFragment);
 
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -51,12 +58,8 @@ export default function ResetPasswordPage() {
 
   // Remove the tokens from the address bar and browser history.
   useEffect(() => {
-    if (window.location.hash) {
-      window.history.replaceState(
-        window.history.state,
-        "",
-        window.location.pathname + window.location.search
-      );
+    if (window.location.hash || window.location.search) {
+      window.history.replaceState(window.history.state, "", window.location.pathname);
     }
   }, []);
 
@@ -84,6 +87,7 @@ export default function ResetPasswordPage() {
     try {
       const notice = await resetPassword({
         recoveryToken: token,
+        tokenHash,
         password,
         confirmPassword,
       });
@@ -108,12 +112,12 @@ export default function ResetPasswordPage() {
     <main className="login-page">
       <section className="login-card">
         <div className="login-heading">
-          <div className="login-logo">JP</div>
+          <div className="login-logo"><img src="/brand/jp-mark.webp" alt="JP Smart Tech Labs" width="32" height="23" /></div>
           <h1>Set New Password</h1>
           <p>Choose a new password for your JP Smart Tech Labs account</p>
         </div>
 
-        {!token ? (
+        {!token && !tokenHash ? (
           <>
             <p className="login-message" role="alert">
               {linkError}

@@ -409,13 +409,13 @@ const SellerDashboard = () => {
 
                       <stop
                         offset="0%"
-                        stopColor="#542177"
+                        stopColor="#1E6BFF"
                         stopOpacity={0.35}
                       />
 
                       <stop
                         offset="95%"
-                        stopColor="#542177"
+                        stopColor="#1E6BFF"
                         stopOpacity={0.02}
                       />
 
@@ -427,7 +427,7 @@ const SellerDashboard = () => {
                   <CartesianGrid
                     strokeDasharray="3 3"
                     vertical={false}
-                    stroke="#EDE4F0"
+                    stroke="rgba(148, 163, 184, 0.25)"
                   />
 
 
@@ -436,7 +436,7 @@ const SellerDashboard = () => {
                     axisLine={false}
                     tickLine={false}
                     tick={{
-                      fill: "#96859F",
+                      fill: "#8593A8",
                       fontSize: 10
                     }}
                     dy={10}
@@ -448,7 +448,7 @@ const SellerDashboard = () => {
                     axisLine={false}
                     tickLine={false}
                     tick={{
-                      fill: "#96859F",
+                      fill: "#8593A8",
                       fontSize: 10
                     }}
                     tickFormatter={(value) =>
@@ -465,8 +465,8 @@ const SellerDashboard = () => {
                     ]}
                     contentStyle={{
                       borderRadius: "12px",
-                      border: "1px solid #EDE4F0",
-                      boxShadow: "0 5px 20px rgba(84,33,119,0.12)",
+                      border: "1px solid var(--jp-border)", background: "var(--jp-surface)", color: "var(--jp-text)",
+                      boxShadow: "0 5px 20px rgba(23, 24, 28,0.18)",
                       fontSize: "12px"
                     }}
                   />
@@ -475,12 +475,12 @@ const SellerDashboard = () => {
                   <Area
                     type="monotone"
                     dataKey="revenue"
-                    stroke="#542177"
+                    stroke="#1E6BFF"
                     strokeWidth={3}
                     fill="url(#sellerPurpleGradient)"
                     activeDot={{
                       r: 6,
-                      fill: "#FFA239",
+                      fill: "#FFB000",
                       stroke: "#FFFFFF",
                       strokeWidth: 3
                     }}

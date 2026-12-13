@@ -7,13 +7,20 @@ dotenv.config({
     path: path.resolve(__dirname, "../../.env")
 });
 
+// FRONTEND_URL may hold several sites, comma separated. The first one is
+// the main site, used for links in emails and auth redirects.
+const frontendOrigins = (process.env.FRONTEND_URL || "http://localhost:5173")
+    .split(",")
+    .map((origin) => origin.trim().replace(/\/+$/, ""))
+    .filter(Boolean);
+
 const env = {
     PORT: Number(process.env.PORT) || 5000,
     NODE_ENV: process.env.NODE_ENV || "development",
     API_VERSION: process.env.API_VERSION || "v1",
 
-    FRONTEND_URL:
-        process.env.FRONTEND_URL || "http://localhost:5173",
+    FRONTEND_URL: frontendOrigins[0] || "http://localhost:5173",
+    FRONTEND_ORIGINS: frontendOrigins,
 
     // Supabase configuration
     SUPABASE_URL: process.env.SUPABASE_URL,
@@ -30,6 +37,18 @@ const env = {
     RESEND_API_KEY: process.env.RESEND_API_KEY,
     EMAIL_FROM: process.env.EMAIL_FROM,
     EMAIL_REPLY_TO: process.env.EMAIL_REPLY_TO,
+
+    // Number of proxy hops in front of the API (hosting load balancer).
+    // Defaults to 1 in production, 0 otherwise.
+    TRUST_PROXY:
+        process.env.TRUST_PROXY !== undefined && process.env.TRUST_PROXY !== ""
+            ? Number(process.env.TRUST_PROXY)
+            : undefined,
+
+    // Requests per visitor per 15 minutes across the API (default 600).
+    API_RATE_LIMIT_MAX: Number(process.env.API_RATE_LIMIT_MAX) > 0
+        ? Number(process.env.API_RATE_LIMIT_MAX)
+        : 600,
 
     // Cloudflare Turnstile (optional: login CAPTCHA is enforced only when set)
     TURNSTILE_SECRET_KEY: process.env.TURNSTILE_SECRET_KEY

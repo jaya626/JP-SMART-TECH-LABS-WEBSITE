@@ -119,10 +119,10 @@ const rupees = (paise) => Number(paise || 0) / 100;
 const shortDate = (value) => (value ? formatDateTime(value) : "—");
 
 const chartPalette = [
-  "#542177",
-  "#8E5CA8",
-  "#FFA239",
-  "#5377BD",
+  "#1E6BFF",
+  "#19B5FE",
+  "#FFB000",
+  "#8B5CF6",
   "#20965B",
   "#D8894A",
 ];
@@ -371,7 +371,7 @@ export default function SellerAnalytics() {
 
   const operatingExpenseRecords = expenses
     .filter((expense) => expense.type === "Operating Expense")
-    .map(({ id, ...expense }) => ({ ...expense, id: expense.ref }));
+    .map((expense) => ({ ...expense, id: expense.ref }));
 
   const inventoryPurchaseRecords = expenses
     .filter((expense) => expense.type === "Inventory Purchase")
@@ -457,7 +457,13 @@ export default function SellerAnalytics() {
     "Inventory Purchases": inventoryPurchaseRecords,
     "Gross Profit": grossProfitRecords,
     "Net Profit": netProfitRecords,
-    "Product Performance": productReport.map(({ id, costKnown, ...record }) => record),
+    // Export columns only: drop the internal id and costKnown flag.
+    "Product Performance": productReport.map((row) => {
+      const record = { ...row };
+      delete record.id;
+      delete record.costKnown;
+      return record;
+    }),
     "Payment Transactions": paymentRecords,
   };
 
@@ -758,7 +764,7 @@ export default function SellerAnalytics() {
     const canvas = await html2canvas(reportRef.current, {
       scale: 1.5,
       useCORS: true,
-      backgroundColor: "#fffafc",
+      backgroundColor: "#ffffff",
       logging: false,
       windowWidth: Math.max(
         document.documentElement.clientWidth,
@@ -773,7 +779,7 @@ export default function SellerAnalytics() {
           report.style.width = "1500px";
           report.style.maxWidth = "none";
           report.style.padding = "25px";
-          report.style.background = "#fffafc";
+          report.style.background = "#ffffff";
         }
 
         clonedDocument
@@ -1219,17 +1225,17 @@ export default function SellerAnalytics() {
                 <AreaChart data={selectedChartData}>
                   <defs>
                     <linearGradient id="revenueGradient" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#542177" stopOpacity={0.25} />
-                      <stop offset="95%" stopColor="#542177" stopOpacity={0} />
+                      <stop offset="5%" stopColor="#1E6BFF" stopOpacity={0.25} />
+                      <stop offset="95%" stopColor="#1E6BFF" stopOpacity={0} />
                     </linearGradient>
 
                     <linearGradient id="expenseGradient" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#FFA239" stopOpacity={0.25} />
-                      <stop offset="95%" stopColor="#FFA239" stopOpacity={0} />
+                      <stop offset="5%" stopColor="#FFB000" stopOpacity={0.25} />
+                      <stop offset="95%" stopColor="#FFB000" stopOpacity={0} />
                     </linearGradient>
                   </defs>
 
-                  <CartesianGrid strokeDasharray="3 3" stroke="#eee7f1" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(148, 163, 184, 0.25)" />
 
                   <XAxis dataKey="name" tick={{ fontSize: 10 }} />
 
@@ -1245,7 +1251,7 @@ export default function SellerAnalytics() {
                     type="monotone"
                     dataKey="revenue"
                     name="Revenue"
-                    stroke="#542177"
+                    stroke="#1E6BFF"
                     fill="url(#revenueGradient)"
                     strokeWidth={2.5}
                   />
@@ -1254,7 +1260,7 @@ export default function SellerAnalytics() {
                     type="monotone"
                     dataKey="expenses"
                     name="Expenses"
-                    stroke="#FFA239"
+                    stroke="#FFB000"
                     fill="url(#expenseGradient)"
                     strokeWidth={2.5}
                   />

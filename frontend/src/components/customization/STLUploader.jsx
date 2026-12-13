@@ -86,8 +86,8 @@ function STLUploader({ onFileAccepted }) {
       return;
     }
 
-    if (file.size > 50 * 1024 * 1024) {
-      setError("File size must be 50 MB or less.");
+    if (file.size > 20 * 1024 * 1024) {
+      setError("File size must be 20 MB or less.");
       return;
     }
 
@@ -186,7 +186,7 @@ function STLUploader({ onFileAccepted }) {
             {isLoading ? "Reading STL file..." : "Drop your STL file here"}
           </strong>
 
-          <p>or click to browse · Maximum 50 MB</p>
+          <p>or click to browse · Maximum 20 MB</p>
 
           <button
             type="button"
@@ -197,7 +197,7 @@ function STLUploader({ onFileAccepted }) {
             }}
             disabled={isLoading}
           >
-            {isLoading ? "Please wait..." : "Browse Files"}
+            {isLoading ? "Please wait..." : "Browse files"}
           </button>
         </div>
       ) : (

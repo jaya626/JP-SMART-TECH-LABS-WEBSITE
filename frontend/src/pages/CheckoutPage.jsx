@@ -378,7 +378,7 @@ export default function CheckoutPage() {
         name: payment.name,
         description: payment.description,
         prefill: payment.prefill,
-        theme: { color: "#54217a" },
+        theme: { color: "#1E6BFF" },
         handler: async (response) => {
           try {
             await verifyOnlinePayment(order.order_id, {

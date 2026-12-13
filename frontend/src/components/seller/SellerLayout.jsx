@@ -1,8 +1,9 @@
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { Outlet } from "react-router-dom";
 import SellerSidebar from "./SellerSidebar";
 import SellerNavbar from "./SellerNavbar";
+import { SellerLoading } from "./SellerState";
 import "../../styles/seller/seller-layout.css";
 
 const SellerLayout = () => {
@@ -21,7 +22,9 @@ const SellerLayout = () => {
         />
 
         <main className="seller-content">
-          <Outlet />
+          <Suspense fallback={<SellerLoading />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
     </div>

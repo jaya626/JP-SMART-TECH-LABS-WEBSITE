@@ -14,6 +14,11 @@ function CategoryGrid() {
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
 
+  // Category images that failed to load show the placeholder instead.
+  const [brokenImages, setBrokenImages] = useState(() => new Set());
+  const markBroken = (id) =>
+    setBrokenImages((current) => new Set(current).add(id));
+
   // Fetch categories from backend
   useEffect(() => {
     let isMounted = true;
@@ -115,32 +120,18 @@ function CategoryGrid() {
     });
   };
 
-  return (
-    <section className="category-section" id="categories">
-      <div className="category-section-container">
+  const shopLink = (slug) => `/shop?category=${encodeURIComponent(slug)}`;
 
-        {/* Section Heading */}
+  return (
+    <section className="category-section" id="categories" aria-labelledby="category-title">
+      <div className="category-section-container">
         <div className="category-section-heading">
           <div className="category-heading-content">
-            <span className="category-eyebrow">
-              EXPLORE OUR COLLECTION
-            </span>
-
-            <h2>
-              Explore Our <span>Categories</span>
-            </h2>
-
-            <p>
-              Discover our carefully curated product collections,
-              designed to meet your technical and industrial needs.
-            </p>
+            <h2 id="category-title">Shop our categories</h2>
+            <p>Ready-made prints and parts, made to order in our workshop.</p>
           </div>
 
           <div className="category-heading-actions">
-            <span className="category-total">
-              {String(categories.length).padStart(2, "0")} CATEGORIES
-            </span>
-
             {canScrollLeft && (
               <button
                 className="category-scroll-btn"
@@ -148,7 +139,7 @@ function CategoryGrid() {
                 onClick={() => scrollCategories(-1)}
                 aria-label="Scroll categories left"
               >
-                ←
+                ‹
               </button>
             )}
 
@@ -159,92 +150,72 @@ function CategoryGrid() {
                 onClick={() => scrollCategories(1)}
                 aria-label="Scroll categories right"
               >
-                →
+                ›
               </button>
             )}
+
+            <Link to="/shop" className="category-all-link">
+              View all categories <span aria-hidden="true">→</span>
+            </Link>
           </div>
         </div>
 
-        {/* Loading State */}
         {loading && (
-          <div className="category-grid">
-            <p>Loading categories...</p>
+          <div className="category-grid" aria-busy="true">
+            {[0, 1, 2].map((key) => (
+              <div className="category-card category-card-skeleton" key={key} aria-hidden="true" />
+            ))}
           </div>
         )}
 
-        {/* Error State */}
         {!loading && error && (
-          <div className="category-grid">
-            <p role="alert">{error}</p>
+          <div className="category-message" role="alert">
+            <p>Categories could not be loaded. Refresh the page, or browse every product in the shop.</p>
+            <Link to="/shop">Open the shop</Link>
           </div>
         )}
 
-        {/* Empty State */}
-        {!loading && !error && categories.length === 0 && (
-          <div className="category-grid">
-            <p>No categories are available at the moment.</p>
-          </div>
-        )}
-
-        {/* Category Cards */}
-        {!loading && !error && categories.length > 0 && (
+        {!loading && !error && (
           <div className="category-scroll-wrapper">
-            <div className="category-grid" ref={scrollRef}>
+            <div
+              className={`category-grid ${categories.length <= 5 ? "category-grid-fill" : ""}`}
+              style={{ "--category-count": categories.length }}
+              ref={scrollRef}
+            >
               {categories.map((category) => (
-                <article
+                <Link
+                  to={shopLink(category.slug)}
                   className="category-card"
                   key={category.id}
                 >
-                  {/* Category Image */}
-                  <Link
-                    to={`/shop?category=${encodeURIComponent(
-                      category.slug
-                    )}`}
-                    className="category-card-image"
-                    aria-label={`Explore ${category.name}`}
-                  >
-                    {category.image_url ? (
+                  <span className="category-card-image">
+                    {category.image_url && !brokenImages.has(category.id) ? (
                       <img
                         src={category.image_url}
-                        alt={category.name}
+                        alt=""
                         loading="lazy"
+                        decoding="async"
+                        onError={() => markBroken(category.id)}
                       />
                     ) : (
-                      <div
-                        className="category-image-placeholder"
-                        role="img"
-                        aria-label={`${category.name} image unavailable`}
-                      >
-                        <span>3D PRINTING</span>
-                      </div>
+                      <span className="category-image-placeholder" aria-hidden="true" />
                     )}
-                  </Link>
+                  </span>
 
-                  {/* Category Details */}
-                  <div className="category-card-content">
-                    <h3>{category.name}</h3>
-
-                    <p>
-                      {category.description ||
-                        "Explore our products and custom solutions in this category."}
-                    </p>
-
-                    <Link
-                      to={`/shop?category=${encodeURIComponent(
-                        category.slug
-                      )}`}
-                      className="category-card-link"
-                    >
-                      Explore Category
-                      <span>↗</span>
-                    </Link>
-                  </div>
-                </article>
+                  <span className="category-card-content">
+                    <span className="category-card-name">{category.name}</span>
+                    {category.description && (
+                      <span className="category-card-description">{category.description}</span>
+                    )}
+                  </span>
+                  <span className="category-card-arrow" aria-hidden="true">→</span>
+                </Link>
               ))}
+
+
             </div>
           </div>
         )}
-
       </div>
     </section>
   );

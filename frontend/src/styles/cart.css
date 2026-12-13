@@ -14,7 +14,7 @@
 
   padding: 115px 0 75px;
 
-  background: var(--jp-background);
+  background: var(--jp-bg);
 }
 
 .jp-cart-container {
@@ -37,7 +37,7 @@
 }
 
 .jp-cart-eyebrow {
-  color: var(--jp-purple);
+  color: var(--jp-heading);
 
   font-size: 11px;
   font-weight: 800;
@@ -48,7 +48,7 @@
 .jp-cart-heading h1 {
   margin: 7px 0;
 
-  color: var(--jp-purple);
+  color: var(--jp-heading);
 
   font-size: 34px;
   font-weight: 800;
@@ -66,7 +66,7 @@
 
   padding-bottom: 5px;
 
-  color: var(--jp-purple);
+  color: var(--jp-heading);
 
   font-size: 12px;
   font-weight: 700;
@@ -76,7 +76,7 @@
 }
 
 .jp-continue-top:hover {
-  color: var(--jp-orange-hover);
+  color: var(--jp-accent-text);
 }
 
 /* ==========================================
@@ -120,7 +120,7 @@
   min-height: 137px;
   padding: 15px 17px;
 
-  background: var(--jp-white);
+  background: var(--jp-surface);
 
   border: 1px solid var(--jp-border);
   border-radius: 14px;
@@ -131,7 +131,7 @@
 }
 
 .jp-cart-product:hover {
-  border-color: var(--jp-border-strong);
+  border-color: rgba(var(--jp-tint-rgb), 0.2);
 }
 
 /* PRODUCT IMAGE */
@@ -145,7 +145,7 @@
 
   overflow: hidden;
 
-  background: var(--jp-surface-purple);
+  background: var(--jp-surface-muted);
 
   border: 1px solid var(--jp-border);
   border-radius: 10px;
@@ -159,7 +159,7 @@
 }
 
 .jp-cart-image span {
-  color: var(--jp-purple);
+  color: var(--jp-heading);
 
   font-size: 27px;
   font-weight: 800;
@@ -174,19 +174,19 @@
 .jp-cart-category {
   display: block;
 
-  color: var(--jp-orange-hover);
+  color: var(--jp-accent-text);
 
   font-size: 10px;
   font-weight: 800;
 
   letter-spacing: 1px;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .jp-cart-product-info h3 {
   margin: 5px 0;
 
-  color: var(--jp-purple);
+  color: var(--jp-heading);
 
   font-size: 16px;
   font-weight: 700;
@@ -195,7 +195,7 @@
 }
 
 .jp-cart-unit-price {
-  color: var(--jp-purple);
+  color: var(--jp-heading);
   font-size: 14px;
 }
 
@@ -219,7 +219,7 @@
 
   overflow: hidden;
 
-  border: 1px solid var(--jp-border-strong);
+  border: 1px solid rgba(var(--jp-tint-rgb), 0.2);
   border-radius: 7px;
 }
 
@@ -230,8 +230,8 @@
   display: grid;
   place-items: center;
 
-  color: var(--jp-purple);
-  background: var(--jp-surface-purple);
+  color: var(--jp-heading);
+  background: var(--jp-surface-muted);
 
   border: none;
 
@@ -239,7 +239,7 @@
 }
 
 .jp-quantity button:hover:not(:disabled) {
-  background: var(--jp-orange);
+  background: var(--jp-primary-hover);
 }
 
 .jp-quantity button:disabled {
@@ -283,7 +283,7 @@
 /* PRODUCT TOTAL */
 
 .jp-cart-line-total {
-  color: var(--jp-purple);
+  color: var(--jp-heading);
 
   font-size: 15px;
   font-weight: 800;
@@ -302,14 +302,14 @@
 
   margin-top: 12px;
 
-  color: var(--jp-purple);
+  color: var(--jp-heading);
 
   font-size: 12px;
   font-weight: 700;
 }
 
 .jp-continue-bottom:hover {
-  color: var(--jp-orange-hover);
+  color: var(--jp-accent-text);
 }
 
 /* ==========================================
@@ -322,8 +322,8 @@
 
   padding: 23px 22px;
 
-  color: var(--jp-white);
-  background: var(--jp-purple);
+  color: #FFFFFF;
+  background: var(--jp-ink);
 
   border-radius: 15px;
 
@@ -381,7 +381,7 @@
 .jp-summary-row .jp-shipping-text {
   max-width: 145px;
 
-  color: var(--jp-orange);
+  color: var(--jp-accent-text);
 
   font-size: 10px;
   font-weight: 700;
@@ -395,7 +395,7 @@
 
   margin: 17px 0;
 
-  background: rgba(255,255,255,0.2);
+  background: rgba(var(--jp-surface-rgb), 0.2);
 }
 
 /* ==========================================
@@ -426,7 +426,7 @@
   padding: 0 10px;
 
   color: var(--jp-text);
-  background: white;
+  background: var(--jp-surface);
 
   border: none;
   border-radius: 6px;
@@ -437,8 +437,8 @@
 .jp-coupon-input button {
   padding: 0 14px;
 
-  color: var(--jp-purple);
-  background: var(--jp-orange);
+  color: var(--jp-on-primary);
+  background: var(--jp-primary);
 
   border: none;
   border-radius: 6px;
@@ -482,7 +482,7 @@
 }
 
 .jp-summary-total strong {
-  color: var(--jp-orange);
+  color: var(--jp-accent-text);
   font-size: 19px;
 }
 
@@ -500,8 +500,8 @@
 
   padding: 12px;
 
-  color: var(--jp-purple);
-  background: var(--jp-orange);
+  color: var(--jp-on-primary);
+  background: var(--jp-primary);
 
   border: none;
   border-radius: 8px;
@@ -515,9 +515,9 @@
 }
 
 .jp-cart-checkout:hover {
-  color: var(--jp-purple);
+  color: var(--jp-on-primary);
 
-  background: var(--jp-orange-hover);
+  background: var(--jp-primary-hover);
 
   transform: translateY(-2px);
 }
@@ -556,7 +556,7 @@
 
   text-align: center;
 
-  background: var(--jp-white);
+  background: var(--jp-surface);
 
   border: 1px solid var(--jp-border);
   border-radius: 17px;
@@ -576,8 +576,8 @@
 
   margin-bottom: 20px;
 
-  color: var(--jp-purple);
-  background: var(--jp-surface-purple);
+  color: var(--jp-heading);
+  background: var(--jp-surface-muted);
 
   border-radius: 50%;
 }
@@ -587,9 +587,9 @@
 .jp-empty-cart h2 {
   margin-bottom: 10px;
 
-  color: var(--jp-purple);
+  color: var(--jp-heading);
 
-  font-family: Georgia, "Times New Roman", serif;
+  font-family: var(--jp-font-display);
 
   font-size: 30px;
   font-weight: 700;
@@ -620,8 +620,8 @@
 
   padding: 12px 24px;
 
-  color: var(--jp-purple);
-  background: var(--jp-orange);
+  color: var(--jp-on-primary);
+  background: var(--jp-primary);
 
   border: none;
   border-radius: 8px;
@@ -633,7 +633,7 @@
 }
 
 .jp-empty-cart-btn:hover {
-  background: var(--jp-orange-hover);
+  background: var(--jp-primary-hover);
   transform: translateY(-2px);
 }
 
@@ -806,7 +806,6 @@
 
 }
 
-
 /* ==========================================
    CART ADDITIONS
    (messages, pending rows, clear cart, a11y)
@@ -821,13 +820,13 @@
 }
 
 .jp-cart-error {
-  background: #fdecec;
-  color: #a03030;
+  background: rgba(220, 38, 38, 0.14);
+  color: var(--jp-danger);
 }
 
 .jp-cart-info {
-  background: #f5e8f5;
-  color: #542177;
+  background: var(--jp-surface-muted);
+  color: var(--jp-heading);
 }
 
 .jp-cart-product.is-pending {
@@ -859,7 +858,7 @@
 
 .jp-cart-page button:focus-visible,
 .jp-cart-page a:focus-visible {
-  outline: 2px solid #542177;
+  outline: 2px solid var(--jp-blue);
   outline-offset: 2px;
 }
 

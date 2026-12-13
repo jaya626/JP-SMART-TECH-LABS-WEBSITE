@@ -203,10 +203,10 @@ function ServiceDetailPage() {
                 <h2>{service.subtitle}</h2>
                 <p>{service.introduction}</p>
 
-                <a href="/contact" className="services-hero-link">
-                  ENQUIRE ABOUT THIS SERVICE
+                <Link to={`/quote?service=${encodeURIComponent(serviceSlug)}`} className="services-hero-link">
+                  REQUEST A QUOTE FOR THIS SERVICE
                   <ArrowUpRight size={18} />
-                </a>
+                </Link>
               </div>
 
               <div className="service-detail-visual">
@@ -300,9 +300,14 @@ function ServiceDetailPage() {
               Contact JP SMART TECH LABS to discuss your design,
               product, or engineering requirements.
             </p>
-            <a href="/contact" className="services-cta-button">
-              SEND AN ENQUIRY <ArrowUpRight size={18} />
-            </a>
+            <div className="services-cta-actions">
+              <Link to={`/quote?service=${encodeURIComponent(serviceSlug)}`} className="services-cta-button">
+                REQUEST A QUOTE <ArrowUpRight size={18} />
+              </Link>
+              <Link to="/contact" className="services-cta-button secondary">
+                SEND AN ENQUIRY
+              </Link>
+            </div>
           </div>
         </section>
       </main>

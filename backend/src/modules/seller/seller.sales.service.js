@@ -1,5 +1,7 @@
 const { supabaseAdmin } = require("../../database/supabase");
 const ApiError = require("../../utils/ApiError");
+const { notifyOrderStatus, notifyRefund } = require("../../services/orderEmails");
+const rpcError = require("../../utils/rpcError");
 const { fail, requireRow, getProfilesByIds, isMissingTable } = require("./seller.helpers");
 
 // Orders count as revenue once paid, unless cancelled.
@@ -19,7 +21,7 @@ const ORDER_SELECT = `
     placed_at, created_at, updated_at,
     order_items ( id, product_id, product_name, product_sku, material_name, quantity, unit_price_paise, line_total_paise, customization ),
     order_status_history ( id, previous_status, new_status, notes, changed_by, created_at ),
-    shipments ( id, shipment_number, courier_provider, tracking_number, awb_number, shipment_status, shipped_at, estimated_delivery_at, delivered_at, created_at ),
+    shipments ( id, shipment_number, courier_provider, courier_metadata, tracking_number, awb_number, shipment_status, shipped_at, estimated_delivery_at, delivered_at, created_at ),
     payments ( id, razorpay_payment_id, amount_paise, payment_status, payment_method, paid_at )
 `;
 
@@ -107,7 +109,8 @@ const updateOrderStatus = async (supabase, userId, orderId, { status, note, canc
         throw new ApiError(400, "Give a reason for cancelling the order.");
     }
 
-    if (status === "shipped" && !shipment?.trackingNumber) {
+    // Own delivery (the default) needs no tracking number; a courier does.
+    if (status === "shipped" && shipment?.courierProvider === "other" && !shipment?.trackingNumber) {
         throw new ApiError(400, "Add the courier tracking number to mark the order shipped.");
     }
 
@@ -143,7 +146,12 @@ const updateOrderStatus = async (supabase, userId, orderId, { status, note, canc
     if (historyError) fail(historyError, "Order updated, but the status history could not be saved");
 
     if (status === "shipped") {
-        await saveShipment(supabase, orderId, order.order_number, { ...shipment, shipmentStatus: "in_transit", markShipped: true });
+        await saveShipment(supabase, orderId, order.order_number, {
+            courierProvider: "self",
+            ...shipment,
+            shipmentStatus: shipment?.courierProvider === "other" ? "in_transit" : "out_for_delivery",
+            markShipped: true
+        });
     }
 
     if (status === "delivered") {
@@ -153,6 +161,12 @@ const updateOrderStatus = async (supabase, userId, orderId, { status, note, canc
             .eq("order_id", orderId)
             .neq("shipment_status", "delivered");
     }
+
+    // Tell the customer (not awaited: an email problem never blocks the update).
+    notifyOrderStatus(order.user_id, order, status, {
+        shipment: status === "shipped" ? { courierProvider: "self", ...shipment } : shipment,
+        reason: cancellationReason
+    });
 
     return getOrder(supabase, orderId);
 };
@@ -169,7 +183,15 @@ const saveShipment = async (supabase, orderId, orderNumber, input) => {
     if (readError) fail(readError, "Unable to load shipment");
 
     const row = {};
-    if (input.courierProvider !== undefined) row.courier_provider = input.courierProvider;
+    // The database knows "shadowfax" and "other"; own delivery is stored as
+    // "other" with delivery_mode "self" until a courier integration exists.
+    if (input.courierProvider !== undefined) {
+        const selfDelivery = input.courierProvider === "self";
+        row.courier_provider = "other";
+        row.courier_metadata = selfDelivery
+            ? { delivery_mode: "self" }
+            : { delivery_mode: "courier", courier_name: input.courierName || null };
+    }
     if (input.trackingNumber !== undefined) row.tracking_number = input.trackingNumber || null;
     if (input.awbNumber !== undefined) row.awb_number = input.awbNumber || null;
     if (input.shipmentStatus !== undefined) row.shipment_status = input.shipmentStatus;
@@ -708,7 +730,113 @@ const getDashboard = async (supabase) => {
     };
 };
 
+// ==========================================
+// REFUND AN ONLINE PAYMENT (migration 035)
+// Razorpay sends the money back; the database records it and updates the
+// payment and order. Before Razorpay is called, the database is asked to
+// validate a zero refund, which fails safely and proves migration 035 is
+// applied, so a refund can never be issued without being recorded.
+// ==========================================
+
+const ACTIVE_REFUND = ["processing", "processed"];
+
+const refundOrder = async (supabase, orderId, { amountPaise, reason } = {}) => {
+    // Required lazily: checkout pulls in the Razorpay SDK.
+    const checkout = require("../checkout/checkout.service");
+
+    if (!checkout.isRazorpayConfigured()) {
+        throw new ApiError(400, "Online refunds need the Razorpay keys to be set on the server.");
+    }
+
+    const { data: order, error: orderError } = await supabase
+        .from("orders")
+        .select("id, order_number, user_id, payment_status")
+        .eq("id", orderId)
+        .maybeSingle();
+
+    if (orderError) fail(orderError, "Unable to load order");
+    requireRow(order, "Order not found");
+
+    const { data: payments, error: paymentError } = await supabase
+        .from("payments")
+        .select("id, razorpay_payment_id, amount_paise, payment_status, refunds ( amount_paise, refund_status )")
+        .eq("order_id", orderId)
+        .in("payment_status", ["captured", "partially_refunded"])
+        .order("paid_at", { ascending: false })
+        .limit(1);
+
+    if (paymentError) fail(paymentError, "Unable to load the payment");
+
+    const payment = payments?.[0];
+
+    if (!payment?.razorpay_payment_id) {
+        throw new ApiError(400, "This order has no captured online payment to refund.");
+    }
+
+    const alreadyRefunded = (payment.refunds || [])
+        .filter((refund) => ACTIVE_REFUND.includes(refund.refund_status))
+        .reduce((total, refund) => total + Number(refund.amount_paise || 0), 0);
+    const remaining = Number(payment.amount_paise) - alreadyRefunded;
+    const amount = amountPaise ? Number(amountPaise) : remaining;
+
+    if (remaining <= 0) {
+        throw new ApiError(400, "This payment has already been fully refunded.");
+    }
+
+    if (!Number.isInteger(amount) || amount <= 0 || amount > remaining) {
+        throw new ApiError(400, `You can refund up to ${remaining} paise on this order.`);
+    }
+
+    // Safe check that the database can record the refund.
+    const { error: probeError } = await supabase.rpc("seller_record_refund", {
+        p_order_id: orderId,
+        p_amount_paise: 0,
+        p_reason: null,
+        p_razorpay_refund_id: null,
+        p_refund_status: "processed",
+        p_gateway_metadata: {}
+    });
+
+    if (probeError && probeError.code !== "P0001") {
+        throw rpcError(probeError, "Unable to refund", "035");
+    }
+
+    let gatewayRefund;
+    try {
+        gatewayRefund = await checkout.razorpay().payments.refund(payment.razorpay_payment_id, {
+            amount,
+            notes: { order_number: order.order_number, reason: (reason || "").slice(0, 200) }
+        });
+    } catch (gatewayError) {
+        const description = gatewayError?.error?.description || gatewayError?.message;
+        console.error("[REFUND] Razorpay refund failed:", description);
+        throw new ApiError(502, `Razorpay could not process the refund${description ? `: ${description}` : "."}`);
+    }
+
+    const { data: recorded, error: recordError } = await supabase.rpc("seller_record_refund", {
+        p_order_id: orderId,
+        p_amount_paise: amount,
+        p_reason: reason || null,
+        p_razorpay_refund_id: gatewayRefund.id,
+        p_refund_status: gatewayRefund.status === "processed" ? "processed" : "processing",
+        p_gateway_metadata: { speed: gatewayRefund.speed_processed || null, status: gatewayRefund.status || null }
+    });
+
+    if (recordError) {
+        console.error("[REFUND] Issued at Razorpay but not recorded:", gatewayRefund.id, recordError.code, recordError.message);
+        throw new ApiError(
+            500,
+            `The refund was sent by Razorpay (ID ${gatewayRefund.id}) but could not be saved here. Please note this ID.`
+        );
+    }
+
+    notifyRefund(order.user_id, order, amount);
+
+    return { ...recorded, razorpay_refund_id: gatewayRefund.id };
+};
+
 module.exports = {
+    refundOrder,
     ORDER_TRANSITIONS,
     listOrders,
     getOrder,

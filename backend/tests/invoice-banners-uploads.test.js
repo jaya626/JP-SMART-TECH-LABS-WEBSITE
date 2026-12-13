@@ -1,0 +1,306 @@
+// Invoices and parcel labels, home page offer banners, upload content
+// checks and the bulk order minimum.
+
+const express = require("express");
+const request = require("supertest");
+
+// ---------- Supabase mock (service role) ----------
+
+let mockAdminTables = {};
+let mockRpc = jest.fn();
+
+const chain = (result) => {
+    const builder = {
+        select: () => builder,
+        eq: () => builder,
+        in: () => Promise.resolve(result),
+        order: () => builder,
+        maybeSingle: () => Promise.resolve(result),
+        then: (resolve, reject) => Promise.resolve(result).then(resolve, reject)
+    };
+    return builder;
+};
+
+jest.mock("../src/database/supabase", () => ({
+    supabaseAdmin: {
+        from: jest.fn((table) => chain(mockAdminTables[table] || { data: [], error: null })),
+        rpc: (...args) => mockRpc(...args),
+        storage: {
+            from: jest.fn(() => ({
+                getPublicUrl: (path) => ({ data: { publicUrl: `https://cdn.test/promo-banners/${path}` } }),
+                upload: jest.fn().mockResolvedValue({ error: null }),
+                remove: jest.fn().mockResolvedValue({ error: null })
+            }))
+        }
+    },
+    createSupabaseAuthClient: jest.fn(),
+    createSupabaseUserClient: jest.fn()
+}));
+
+const { matchesSignature, verifyFileSignatures } = require("../src/utils/fileSignature");
+const invoice = require("../src/services/invoice.service");
+const { listPublicBanners, toRow } = require("../src/modules/seller/seller.banners.service");
+const { createBannerValidator } = require("../src/modules/seller/seller.validators");
+const { createServiceRequestValidator } = require("../src/modules/services/serviceRequest.validators");
+const errorHandler = require("../src/middleware/errorHandler");
+
+beforeEach(() => {
+    mockAdminTables = {};
+    mockRpc = jest.fn();
+    jest.spyOn(console, "error").mockImplementation(() => {});
+});
+
+afterEach(() => console.error.mockRestore());
+
+// ==========================================
+// UPLOAD CONTENT CHECKS
+// ==========================================
+
+describe("file signatures", () => {
+    const file = (name, bytes) => ({ originalname: name, buffer: Buffer.from(bytes) });
+
+    test.each([
+        ["photo.jpg", [0xff, 0xd8, 0xff, 0xe0, 0, 0]],
+        ["photo.png", [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]],
+        ["photo.webp", [...Buffer.from("RIFF"), 0, 0, 0, 0, ...Buffer.from("WEBP")]],
+        ["spec.pdf", [...Buffer.from("%PDF-1.7")]],
+        ["model.3mf", [0x50, 0x4b, 0x03, 0x04, 0]],
+        ["part.stl", [...Buffer.from("solid part\nfacet normal 0 0 1\nendsolid")]],
+        ["part.step", [...Buffer.from("ISO-10303-21;\nHEADER;")]],
+        ["clip.mp4", [0, 0, 0, 0x18, ...Buffer.from("ftypmp42")]]
+    ])("accepts a real %s", (name, bytes) => {
+        expect(matchesSignature(file(name, bytes))).toBe(true);
+    });
+
+    test("accepts a binary STL whose size matches its triangle count", () => {
+        const buffer = Buffer.alloc(84 + 2 * 50);
+        buffer.writeUInt32LE(2, 80);
+        expect(matchesSignature({ originalname: "bracket.stl", buffer })).toBe(true);
+    });
+
+    test.each([
+        ["script.jpg", "#!/bin/sh\nrm -rf /"],
+        ["page.png", "<html><script>alert(1)</script></html>"],
+        ["virus.stl", "MZ\u0000\u0000binary"],
+        ["photo.gif", "GIF89a"]
+    ])("rejects %s whose contents do not match", (name, contents) => {
+        expect(matchesSignature(file(name, [...Buffer.from(contents)]))).toBe(false);
+    });
+
+    test("middleware returns 400 for a renamed file", async () => {
+        const app = express();
+        app.post("/upload", (req, res, next) => {
+            req.file = { originalname: "logo.png", buffer: Buffer.from("not an image") };
+            next();
+        }, verifyFileSignatures, (req, res) => res.json({ ok: true }));
+        app.use(errorHandler);
+
+        const response = await request(app).post("/upload");
+        expect(response.status).toBe(400);
+        expect(response.body.message).toMatch(/not a valid PNG file/);
+    });
+});
+
+// ==========================================
+// INVOICE MATHS
+// ==========================================
+
+describe("invoice amounts", () => {
+    test("writes amounts in Indian words", () => {
+        expect(invoice.numberToWords(1011)).toBe("One Thousand Eleven");
+        expect(invoice.numberToWords(250000)).toBe("Two Lakh Fifty Thousand");
+        expect(invoice.numberToWords(12345678)).toBe("One Crore Twenty Three Lakh Forty Five Thousand Six Hundred Seventy Eight");
+        expect(invoice.amountInWords(101180)).toBe("Rupees One Thousand Eleven and Eighty Paise Only");
+        expect(invoice.amountInWords(50000)).toBe("Rupees Five Hundred Only");
+    });
+
+    test("splits GST out of a tax-inclusive total: CGST + SGST in the same state", () => {
+        const tax = invoice.taxBreakup(118000, 18, "Tamil Nadu", " tamil  nadu ");
+        expect(tax.type).toBe("CGST_SGST");
+        expect(tax.taxablePaise).toBe(100000);
+        expect(tax.cgstPaise + tax.sgstPaise).toBe(18000);
+        expect(tax.igstPaise).toBe(0);
+    });
+
+    test("uses IGST for another state, and the parts always add up", () => {
+        const tax = invoice.taxBreakup(101181, 18, "Tamil Nadu", "Maharashtra");
+        expect(tax.type).toBe("IGST");
+        expect(tax.taxablePaise + tax.igstPaise).toBe(101181);
+    });
+});
+
+// ==========================================
+// INVOICE DATA
+// ==========================================
+
+const ORDER = {
+    id: "33333333-3333-4333-8333-333333333333",
+    order_number: "JP-20261212-0001",
+    user_id: "u1",
+    status: "confirmed",
+    payment_status: "pending",
+    payment_method: "cod",
+    currency: "INR",
+    subtotal_paise: 99800,
+    tax_paise: 0,
+    shipping_paise: 4000,
+    discount_paise: 0,
+    total_paise: 103800,
+    placed_at: "2026-12-12T10:00:00Z",
+    shipping_address: {
+        full_name: "Asha Kumar", phone: "9876543210", address_line1: "12 Main Road",
+        address_line2: "", city: "Coimbatore", state: "Tamil Nadu", postal_code: "641032", country: "India"
+    },
+    order_items: [
+        { id: "i1", product_id: "p1", product_name: "Project enclosure", product_sku: "ENC-1", material_name: "PETG", quantity: 2, unit_price_paise: 49900, line_total_paise: 99800 }
+    ],
+    shipments: []
+};
+
+const userClient = (order) => ({
+    from: () => chain({ data: order, error: null })
+});
+
+describe("invoice data", () => {
+    beforeEach(() => {
+        mockAdminTables.store_settings = {
+            data: [
+                { key: "business", value: { businessName: "JP SMART TECH LABS", gstin: "33ABCDE1234F1Z5", gstRate: 18, defaultHsn: "3926", address: "1 Lab Street", city: "Coimbatore", state: "Tamil Nadu", pincode: "641001" } },
+                { key: "store_profile", value: { supportEmail: "hello@example.com", supportPhone: "9000000000" } }
+            ],
+            error: null
+        };
+        mockAdminTables.products = { data: [{ id: "p1", specifications: {}, weight_grams: 150 }], error: null };
+        mockAdminTables.profiles = { data: { full_name: "Asha Kumar", email: "asha@example.com", phone: "9876543210" }, error: null };
+    });
+
+    test("customer invoice has seller, buyer, HSN, GST split and words", async () => {
+        const data = await invoice.getCustomerInvoice(userClient(ORDER), "u1", ORDER.id);
+
+        expect(data.invoiceNumber).toBe("INV-JP-20261212-0001");
+        expect(data.seller).toMatchObject({ name: "JP SMART TECH LABS", gstin: "33ABCDE1234F1Z5", pincode: "641001" });
+        expect(data.buyer).toMatchObject({ name: "Asha Kumar", pincode: "641032", state: "Tamil Nadu" });
+        expect(data.items[0]).toMatchObject({ hsn: "3926", quantity: 2, amountPaise: 99800, weightGrams: 300 });
+        expect(data.tax.type).toBe("CGST_SGST");
+        expect(data.tax.taxablePaise + data.tax.taxPaise).toBe(103800);
+        expect(data.amountInWords).toBe("Rupees One Thousand Thirty Eight Only");
+        expect(data.totalWeightGrams).toBe(300);
+    });
+
+    test("no GST breakup when the store has no GSTIN", async () => {
+        mockAdminTables.store_settings = { data: [{ key: "business", value: { gstRate: 18 } }], error: null };
+        const data = await invoice.getCustomerInvoice(userClient(ORDER), "u1", ORDER.id);
+        expect(data.tax).toBeNull();
+    });
+
+    test.each([
+        ["pending", /once the store confirms/],
+        ["cancelled", /no invoice/]
+    ])("customer cannot get an invoice for a %s order", async (status, message) => {
+        await expect(invoice.getCustomerInvoice(userClient({ ...ORDER, status }), "u1", ORDER.id))
+            .rejects.toMatchObject({ statusCode: 400, message: expect.stringMatching(message) });
+    });
+
+    test("missing order is a 404", async () => {
+        await expect(invoice.getCustomerInvoice(userClient(null), "u1", ORDER.id))
+            .rejects.toMatchObject({ statusCode: 404 });
+    });
+
+    test("seller gets the label data for a pending order, with the customer's email", async () => {
+        const data = await invoice.getSellerInvoice(userClient({ ...ORDER, status: "pending" }), ORDER.id);
+        expect(data.buyer.email).toBe("asha@example.com");
+        expect(data.paymentMethod).toBe("cod");
+    });
+});
+
+// ==========================================
+// HOME PAGE OFFER BANNERS
+// ==========================================
+
+describe("offer banners", () => {
+    const run = async (body) => {
+        const req = { body, params: {}, query: {}, headers: {} };
+        let status = 200;
+        let payload = null;
+        const res = { status: (code) => { status = code; return res; }, json: (value) => { payload = value; return res; } };
+        for (const middleware of createBannerValidator) {
+            let advanced = false;
+            await middleware(req, res, () => { advanced = true; });
+            if (!advanced) break;
+        }
+        return { status, payload, body: req.body };
+    };
+
+    test.each([
+        ["/shop", 200],
+        ["https://example.com/sale", 200],
+        ["//evil.example.com", 400],
+        ["javascript:alert(1)", 400],
+        ["http://insecure.example.com", 400]
+    ])("link %s gives %i", async (linkUrl, expected) => {
+        const { status } = await run({ linkUrl });
+        expect(status).toBe(expected);
+    });
+
+    test("turns form text into typed values", async () => {
+        const { status, body } = await run({ isActive: "false", sortOrder: "3", title: "  Sale  " });
+        expect(status).toBe(200);
+        expect(body).toMatchObject({ isActive: false, sortOrder: 3, title: "Sale" });
+        expect(toRow(body)).toMatchObject({ is_active: false, sort_order: 3, title: "Sale" });
+    });
+
+    test("end date must be after the start date", async () => {
+        const { status } = await run({ startsAt: "2026-12-20T00:00:00Z", endsAt: "2026-12-10T00:00:00Z" });
+        expect(status).toBe(400);
+    });
+
+    test("empty fields clear the column", () => {
+        expect(toRow({ couponId: "", linkUrl: "" })).toEqual({ coupon_id: null, link_url: null });
+    });
+
+    test("public list maps image URLs and coupons", async () => {
+        mockRpc.mockResolvedValue({
+            data: [{
+                id: "b1", title: "Festive sale", subtitle: null, image_path: "banners/a.webp", link_url: "/shop", button_label: null,
+                coupon_code: "FEST20", coupon_description: "20% off", coupon_discount_type: "percentage",
+                coupon_discount_value: "2000", coupon_min_order_paise: "50000", coupon_expires_at: null
+            }],
+            error: null
+        });
+
+        const [banner] = await listPublicBanners(require("../src/database/supabase").supabaseAdmin);
+        expect(banner.imageUrl).toBe("https://cdn.test/promo-banners/banners/a.webp");
+        expect(banner.coupon).toMatchObject({ code: "FEST20", discountValue: 2000, minOrderPaise: 50000 });
+    });
+
+    test("public list is empty (not an error) before migration 036", async () => {
+        mockRpc.mockResolvedValue({ data: null, error: { code: "PGRST202" } });
+        await expect(listPublicBanners(require("../src/database/supabase").supabaseAdmin)).resolves.toEqual([]);
+    });
+});
+
+// ==========================================
+// BULK ORDERS START AT 20
+// ==========================================
+
+describe("bulk order minimum", () => {
+    const validate = async (quantity) => {
+        const req = {
+            body: { service: "bulk-order", title: "Bulk enclosures", description: "Need enclosures for a batch of devices", quantity, phone: "9876543210" },
+            params: {}, query: {}, headers: {}
+        };
+        let status = 200;
+        const res = { status: (code) => { status = code; return res; }, json: () => res };
+        for (const middleware of [...createServiceRequestValidator, require("../src/middleware/validateRequest")]) {
+            let advanced = false;
+            await middleware(req, res, () => { advanced = true; });
+            if (!advanced) break;
+        }
+        return status;
+    };
+
+    test("19 pieces is refused, 20 is accepted", async () => {
+        expect(await validate("19")).toBe(400);
+        expect(await validate("20")).toBe(200);
+    });
+});

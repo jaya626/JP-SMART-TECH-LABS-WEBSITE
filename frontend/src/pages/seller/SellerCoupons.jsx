@@ -26,6 +26,7 @@ import { getCoupons, createCoupon, updateCoupon } from "../../services/sellerSer
 import { getApiErrorMessage } from "../../services/api";
 import { fromPaise, toDateInput, toPaise } from "../../utils/sellerFormat";
 import { SellerError, SellerLoading, SellerNotice } from "../../components/seller/SellerState";
+import PromoBannerManager from "../../components/seller/PromoBannerManager";
 
 const emptyForm = {
   code: "",
@@ -598,6 +599,9 @@ export default function SellerCoupons() {
           )}
         </div>
       </section>
+
+      {/* Home page offer slides (images + optional coupon code) */}
+      <PromoBannerManager coupons={coupons} />
 
       {/* Create / Edit Coupon Modal */}
       {showModal && (

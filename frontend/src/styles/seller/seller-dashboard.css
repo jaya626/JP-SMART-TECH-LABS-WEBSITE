@@ -17,8 +17,8 @@
   padding: 32px 40px;
   border-radius: 20px;
   color: white;
-  background: linear-gradient(110deg, #542177, #704092 65%, #8A54A5);
-  box-shadow: 0 12px 30px rgba(84, 33, 119, 0.16);
+  background: linear-gradient(110deg, var(--jp-ink), var(--jp-ink) 65%, var(--jp-blue));
+  box-shadow: 0 12px 30px rgba(var(--jp-shadow-rgb), 0.16);
 }
 
 .seller-welcome-content {
@@ -41,7 +41,7 @@
 }
 
 .seller-welcome-content h2 span {
-  color: #FFA239;
+  color: var(--jp-accent-text);
 }
 
 .seller-welcome-content p {
@@ -60,8 +60,8 @@
   padding: 11px 17px;
   border: none;
   border-radius: 9px;
-  background: #FFA239;
-  color: #542177;
+  background: var(--jp-primary);
+  color: var(--jp-on-primary);
   font-size: 11px;
   font-weight: 800;
   cursor: pointer;
@@ -69,7 +69,7 @@
 }
 
 .seller-welcome-btn:hover {
-  background: #FFB75F;
+  background: var(--jp-primary-hover);
   transform: translateY(-2px);
 }
 
@@ -84,7 +84,7 @@
 
 .seller-decoration-circle {
   position: absolute;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(var(--jp-surface-rgb), 0.16);
   border-radius: 50%;
 }
 
@@ -96,7 +96,7 @@
 .circle-two {
   width: 130px;
   height: 130px;
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(var(--jp-surface-rgb), 0.06);
 }
 
 .seller-decoration-content {
@@ -133,7 +133,7 @@
 .seller-section-heading h2,
 .seller-card-heading h3 {
   margin: 0;
-  color: #542177;
+  color: var(--jp-heading);
   font-weight: 800;
 }
 
@@ -144,16 +144,16 @@
 .seller-section-heading p,
 .seller-card-heading p {
   margin: 5px 0 0;
-  color: #96859F;
+  color: var(--jp-muted);
   font-size: 11px;
 }
 
 .seller-date-label {
   padding: 9px 13px;
-  border: 1px solid rgba(84, 33, 119, 0.12);
+  border: 1px solid rgba(var(--jp-tint-rgb), 0.12);
   border-radius: 9px;
-  background: rgba(255, 255, 255, 0.65);
-  color: #542177;
+  background: rgba(var(--jp-surface-rgb), 0.65);
+  color: var(--jp-heading);
   font-size: 11px;
   font-weight: 700;
 }
@@ -169,16 +169,16 @@
 .seller-stat-card {
   min-width: 0;
   padding: 20px;
-  border: 1px solid rgba(84, 33, 119, 0.08);
+  border: 1px solid rgba(var(--jp-tint-rgb), 0.08);
   border-radius: 15px;
-  background: rgba(255, 255, 255, 0.83);
-  box-shadow: 0 5px 20px rgba(84, 33, 119, 0.045);
+  background: rgba(var(--jp-surface-rgb), 0.83);
+  box-shadow: 0 5px 20px rgba(var(--jp-shadow-rgb), 0.045);
   transition: 0.25s ease;
 }
 
 .seller-stat-card:hover {
   transform: translateY(-4px);
-  box-shadow: 0 10px 25px rgba(84, 33, 119, 0.10);
+  box-shadow: 0 10px 25px rgba(var(--jp-shadow-rgb), 0.1);
 }
 
 .seller-stat-icon {
@@ -191,30 +191,30 @@
 }
 
 .seller-stat-icon.purple {
-  background: #F0E7F7;
-  color: #542177;
+  background: var(--jp-surface-muted);
+  color: var(--jp-heading);
 }
 
 .seller-stat-icon.orange {
-  background: #FFF0DE;
-  color: #E98B20;
+  background: rgba(var(--jp-primary-rgb), 0.08);
+  color: var(--jp-accent-text);
 }
 
 .seller-stat-icon.pink {
-  background: #FFE6EC;
-  color: #CA6186;
+  background: var(--jp-surface-muted);
+  color: var(--jp-danger);
 }
 
 .seller-stat-card > p {
   margin: 0;
-  color: #96859F;
+  color: var(--jp-muted);
   font-size: 11px;
   font-weight: 600;
 }
 
 .seller-stat-card h3 {
   margin: 9px 0 12px;
-  color: #542177;
+  color: var(--jp-heading);
   font-size: clamp(19px, 2vw, 25px);
   font-weight: 800;
 }
@@ -236,15 +236,15 @@
 
 .seller-stat-bottom .positive,
 .seller-revenue-highlight span {
-  color: #279C69;
+  color: var(--jp-success);
 }
 
 .seller-stat-bottom .negative {
-  color: #DF626A;
+  color: var(--jp-danger);
 }
 
 .seller-stat-bottom small {
-  color: #A899AE;
+  color: var(--jp-light-text);
   font-size: 9px;
 }
 
@@ -259,10 +259,10 @@
 .seller-dashboard-card {
   min-width: 0;
   padding: 22px;
-  border: 1px solid rgba(84, 33, 119, 0.08);
+  border: 1px solid rgba(var(--jp-tint-rgb), 0.08);
   border-radius: 16px;
-  background: rgba(255, 255, 255, 0.86);
-  box-shadow: 0 5px 20px rgba(84, 33, 119, 0.045);
+  background: rgba(var(--jp-surface-rgb), 0.86);
+  box-shadow: 0 5px 20px rgba(var(--jp-shadow-rgb), 0.045);
 }
 
 .seller-card-heading h3 {
@@ -271,10 +271,10 @@
 
 .seller-card-heading select {
   padding: 9px 12px;
-  border: 1px solid #E9DDED;
+  border: 1px solid var(--jp-border);
   border-radius: 8px;
-  background: #FFF8FA;
-  color: #542177;
+  background: var(--jp-surface-soft);
+  color: var(--jp-heading);
   font-size: 10px;
   outline: none;
   cursor: pointer;
@@ -291,7 +291,7 @@
 
 .seller-revenue-highlight h2 {
   margin: 0;
-  color: #542177;
+  color: var(--jp-heading);
   font-size: 26px;
 }
 
@@ -320,18 +320,18 @@
 }
 
 .seller-area-chart .recharts-tooltip-cursor {
-  stroke: #D7C5E2;
+  stroke: var(--jp-border);
   stroke-dasharray: 4 4;
 }
 
 .seller-area-chart .recharts-active-dot {
-  filter: drop-shadow(0 2px 4px rgba(84, 33, 119, 0.2));
+  filter: drop-shadow(0 2px 4px rgba(var(--jp-shadow-rgb), 0.2));
 }
 
 .seller-chart-note {
   display: block;
   margin-top: 9px;
-  color: #A596AC;
+  color: var(--jp-light-text);
   font-size: 9px;
 }
 
@@ -348,7 +348,7 @@
   align-items: center;
   gap: 13px;
   padding: 13px 0;
-  border-bottom: 1px solid #F3EAF3;
+  border-bottom: 1px solid var(--jp-border);
 }
 
 .seller-summary-item:last-child {
@@ -364,23 +364,23 @@
 }
 
 .summary-icon.pending {
-  background: #FFF1DF;
-  color: #DB902A;
+  background: rgba(var(--jp-primary-rgb), 0.08);
+  color: var(--jp-accent-text);
 }
 
 .summary-icon.processing {
-  background: #F0E8F7;
-  color: #8050A1;
+  background: var(--jp-surface-muted);
+  color: var(--jp-blue-text);
 }
 
 .summary-icon.shipped {
-  background: #E9F2FF;
+  background: rgba(30, 107, 255, 0.14);
   color: #5688C7;
 }
 
 .summary-icon.completed {
-  background: #E7F7EF;
-  color: #36996C;
+  background: rgba(22, 163, 74, 0.14);
+  color: var(--jp-success);
 }
 
 .seller-summary-item > div:last-child {
@@ -390,12 +390,12 @@
 }
 
 .seller-summary-item strong {
-  color: #542177;
+  color: var(--jp-heading);
   font-size: 16px;
 }
 
 .seller-summary-item span {
-  color: #9988A2;
+  color: var(--jp-muted);
   font-size: 10px;
 }
 
@@ -412,15 +412,15 @@
   padding: 9px 12px;
   border: none;
   border-radius: 8px;
-  background: #F4EAF8;
-  color: #542177;
+  background: var(--jp-surface-muted);
+  color: var(--jp-heading);
   font-size: 10px;
   font-weight: 800;
   cursor: pointer;
 }
 
 .seller-view-all:hover {
-  background: #EBDDFA;
+  background: var(--jp-surface-muted);
 }
 
 .seller-table-wrapper {
@@ -438,26 +438,26 @@
 
 .seller-orders-table th {
   padding: 13px 12px;
-  background: #FFF4F5;
-  color: #8C7696;
+  background: var(--jp-surface-soft);
+  color: var(--jp-muted);
   font-size: 10px;
   font-weight: 800;
 }
 
 .seller-orders-table td {
   padding: 15px 12px;
-  border-bottom: 1px solid #F3EAF3;
-  color: #72617B;
+  border-bottom: 1px solid var(--jp-border);
+  color: var(--jp-muted);
   font-size: 10px;
 }
 
 .seller-order-id {
-  color: #542177 !important;
+  color: var(--jp-heading) !important;
   font-weight: 800;
 }
 
 .seller-order-amount {
-  color: #542177 !important;
+  color: var(--jp-heading) !important;
   font-weight: 800;
 }
 
@@ -472,22 +472,22 @@
 }
 
 .seller-status.processing {
-  background: #F1E9FA;
-  color: #8050A1;
+  background: var(--jp-surface-muted);
+  color: var(--jp-blue-text);
 }
 
 .seller-status.completed {
-  background: #E6F7ED;
-  color: #31966B;
+  background: rgba(22, 163, 74, 0.14);
+  color: var(--jp-success);
 }
 
 .seller-status.pending {
-  background: #FFF2E1;
-  color: #D38A27;
+  background: rgba(var(--jp-primary-rgb), 0.08);
+  color: var(--jp-accent-text);
 }
 
 .seller-status.shipped {
-  background: #E9F2FF;
+  background: rgba(30, 107, 255, 0.14);
   color: #5688C7;
 }
 
@@ -579,8 +579,8 @@
 ========================================= */
 
 .seller-status.cancelled {
-  color: #c34f4f;
-  background: #ffeded;
+  color: var(--jp-danger);
+  background: var(--jp-surface-soft);
 }
 
 .seller-summary-link {
@@ -593,7 +593,7 @@
 }
 
 .seller-summary-link:hover strong {
-  color: #542177;
+  color: var(--jp-heading);
 }
 
 .seller-low-stock-list {
@@ -608,7 +608,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 11px 0;
-  border-bottom: 1px solid #f1e9f4;
+  border-bottom: 1px solid var(--jp-border);
 }
 
 .seller-low-stock-list li:last-child {
@@ -617,12 +617,12 @@
 
 .seller-low-stock-list strong {
   display: block;
-  color: #30283a;
+  color: var(--jp-text);
   font-size: 13px;
 }
 
 .seller-low-stock-list span {
-  color: #96859f;
+  color: var(--jp-muted);
   font-size: 11px;
 }
 
@@ -634,11 +634,11 @@
 }
 
 .seller-low-stock-list b.low {
-  color: #c47717;
-  background: #fff2dc;
+  color: var(--jp-accent-text);
+  background: rgba(var(--jp-primary-rgb), 0.08);
 }
 
 .seller-low-stock-list b.empty {
-  color: #c34f4f;
-  background: #ffeded;
+  color: var(--jp-danger);
+  background: var(--jp-surface-soft);
 }

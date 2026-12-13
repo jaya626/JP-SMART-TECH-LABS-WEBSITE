@@ -136,6 +136,15 @@ const sendVerificationEmail = ({ to, fullName, tokenHash, type }) => {
     });
 };
 
+const sendPasswordResetEmail = ({ to, fullName, tokenHash }) =>
+    sendEmail({
+        to,
+        ...templates.passwordReset({
+            fullName,
+            link: frontendUrl(`/reset-password?token=${encodeURIComponent(tokenHash)}`)
+        })
+    });
+
 const sendWelcomeEmail = ({ to, fullName, userId }) =>
     sendEmail({
         to,
@@ -165,6 +174,7 @@ module.exports = {
     isEmailConfigured,
     sendEmail,
     sendVerificationEmail,
+    sendPasswordResetEmail,
     sendWelcomeEmail,
     sendNotificationEmail
 };

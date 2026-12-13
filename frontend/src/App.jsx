@@ -1,59 +1,80 @@
 ﻿
+import { lazy, Suspense } from "react";
 import { Routes, Route } from "react-router-dom";
 
 // Layouts
 import Navbar from "./components/layout/Navbar";
 import SellerLayout from "./components/seller/SellerLayout";
 import ProtectedRoute from "./components/ProtectedRoute";
+import ScrollToTop from "./components/common/ScrollToTop";
+import RouteMeta from "./components/common/RouteMeta";
 
 // Customer Pages
-import HomePage from "./pages/HomePage";
-import AboutPage from "./pages/AboutPage";
-import ProductsPage from "./pages/ProductsPage";
-import ServicesPage from "./pages/ServicesPage";
-import ServiceDetailPage from "./pages/ServiceDetailPage";
-import ContactPage from "./pages/ContactPage";
-import ProductDetailsPage from "./pages/ProductDetailsPage";
-import CartPage from "./pages/CartPage";
-import WishlistPage from "./pages/WishlistPage";
-import CheckoutPage from "./pages/CheckoutPage";
-import Login from "./pages/Login";
-import ForgotPasswordPage from "./pages/ForgotPasswordPage";
-import ResetPasswordPage from "./pages/ResetPasswordPage";
-import MaterialsPage from "./pages/MaterialsPage";
-import TermsConditionsPage from "./pages/TermsConditionsPage";
+const HomePage = lazy(() => import("./pages/HomePage"));
+const AboutPage = lazy(() => import("./pages/AboutPage"));
+const ProductsPage = lazy(() => import("./pages/ProductsPage"));
+const ServicesPage = lazy(() => import("./pages/ServicesPage"));
+const ServiceDetailPage = lazy(() => import("./pages/ServiceDetailPage"));
+const ContactPage = lazy(() => import("./pages/ContactPage"));
+const ProductDetailsPage = lazy(() => import("./pages/ProductDetailsPage"));
+const CartPage = lazy(() => import("./pages/CartPage"));
+const WishlistPage = lazy(() => import("./pages/WishlistPage"));
+const CheckoutPage = lazy(() => import("./pages/CheckoutPage"));
+const Login = lazy(() => import("./pages/Login"));
+const ForgotPasswordPage = lazy(() => import("./pages/ForgotPasswordPage"));
+const ResetPasswordPage = lazy(() => import("./pages/ResetPasswordPage"));
+const MaterialsPage = lazy(() => import("./pages/MaterialsPage"));
+const TermsConditionsPage = lazy(() => import("./pages/TermsConditionsPage"));
+const QuotePage = lazy(() => import("./pages/QuotePage"));
+const CustomizationPage = lazy(() => import("./pages/CustomizationPage"));
+const GalleryPage = lazy(() => import("./pages/GalleryPage"));
+const BulkOrderPage = lazy(() => import("./pages/BulkOrderPage"));
+const PrivacyPolicyPage = lazy(() => import("./pages/PrivacyPolicyPage"));
 
 // Customer Account
-import CustomerAccountPage from "./pages/customer/CustomerAccountPage";
+const CustomerAccountPage = lazy(() => import("./pages/customer/CustomerAccountPage"));
 
 // Payment Pages
-import PaymentSuccessPage from "./pages/PaymentSuccessPage";
-import PaymentFailedPage from "./pages/PaymentFailedPage";
-import PaymentProcessingPage from "./pages/PaymentProcessingPage";
-import NotFoundPage from "./pages/NotFoundPage";
+const PaymentSuccessPage = lazy(() => import("./pages/PaymentSuccessPage"));
+const PaymentFailedPage = lazy(() => import("./pages/PaymentFailedPage"));
+const PaymentProcessingPage = lazy(() => import("./pages/PaymentProcessingPage"));
+const NotFoundPage = lazy(() => import("./pages/NotFoundPage"));
 
 // Seller Pages
-import SellerDashboard from "./pages/seller/SellerDashboard";
-import SellerProducts from "./pages/seller/SellerProducts";
-import SellerCategories from "./pages/seller/SellerCategories";
-import SellerCoupons from "./pages/seller/SellerCoupons";
-import SellerInbox from "./pages/seller/SellerInbox";
-import SellerOrders from "./pages/seller/SellerOrders";
-import SellerInventory from "./pages/seller/SellerInventory";
-import SellerAnalytics from "./pages/seller/SellerAnalytics";
-import SellerPayments from "./pages/seller/SellerPayments";
-import SellerSettings from "./pages/seller/SellerSettings";
-import SellerReviews from "./pages/seller/SellerReviews";
-import SellerStoreManagement from "./pages/seller/SellerStoreManagement";
-import SellerCustomStudio from "./pages/seller/SellerCustomStudio";
+const SellerDashboard = lazy(() => import("./pages/seller/SellerDashboard"));
+const SellerProducts = lazy(() => import("./pages/seller/SellerProducts"));
+const SellerCategories = lazy(() => import("./pages/seller/SellerCategories"));
+const SellerCoupons = lazy(() => import("./pages/seller/SellerCoupons"));
+const SellerInbox = lazy(() => import("./pages/seller/SellerInbox"));
+const SellerOrders = lazy(() => import("./pages/seller/SellerOrders"));
+const SellerInventory = lazy(() => import("./pages/seller/SellerInventory"));
+const SellerAnalytics = lazy(() => import("./pages/seller/SellerAnalytics"));
+const SellerPayments = lazy(() => import("./pages/seller/SellerPayments"));
+const SellerSettings = lazy(() => import("./pages/seller/SellerSettings"));
+const SellerReviews = lazy(() => import("./pages/seller/SellerReviews"));
+const SellerStoreManagement = lazy(() => import("./pages/seller/SellerStoreManagement"));
+const SellerCustomStudio = lazy(() => import("./pages/seller/SellerCustomStudio"));
 
 // Registration
-import CreateAccountPage from "./pages/CreateAccountPage";
-import VerifyEmailPage from "./pages/VerifyEmailPage";
-import AuthCallbackPage from "./pages/AuthCallbackPage";
+const CreateAccountPage = lazy(() => import("./pages/CreateAccountPage"));
+const VerifyEmailPage = lazy(() => import("./pages/VerifyEmailPage"));
+const AuthCallbackPage = lazy(() => import("./pages/AuthCallbackPage"));
+
+// Each page is its own chunk, so visitors only download the pages they open.
+function PageLoader() {
+  return (
+    <div className="route-loader" role="status" aria-live="polite">
+      <span className="route-loader-spinner" aria-hidden="true" />
+      <span className="route-loader-text">Loading...</span>
+    </div>
+  );
+}
 
 function App() {
   return (
+    <Suspense fallback={<PageLoader />}>
+    <ScrollToTop />
+    <RouteMeta />
     <Routes>
       {/* PUBLIC CUSTOMER WEBSITE */}
 
@@ -65,6 +86,11 @@ function App() {
         element={<ProductDetailsPage />}
       />
       <Route path="/materials" element={<MaterialsPage />} />
+      <Route path="/quote" element={<QuotePage />} />
+      <Route path="/customize" element={<CustomizationPage />} />
+      <Route path="/gallery" element={<GalleryPage />} />
+      <Route path="/bulk-order" element={<BulkOrderPage />} />
+      <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
       <Route
         path="/terms-and-conditions"
         element={<TermsConditionsPage />}
@@ -200,6 +226,7 @@ function App() {
       {/* ANY OTHER ADDRESS */}
       <Route path="*" element={<NotFoundPage />} />
     </Routes>
+    </Suspense>
   );
 }
 

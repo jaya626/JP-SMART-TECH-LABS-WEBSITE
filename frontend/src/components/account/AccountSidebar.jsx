@@ -6,6 +6,7 @@ import {
   LayoutDashboard,
   UserRound,
   Package,
+  PenTool,
   MapPin,
   Heart,
   ShieldCheck,
@@ -13,19 +14,19 @@ import {
   X,
   ChevronRight
 } from "lucide-react";
+import { whatsappLink } from "../../data/contact";
 
 const menuItems = [
   { id: "overview", label: "Account Overview", icon: LayoutDashboard },
   { id: "profile", label: "My Profile", icon: UserRound },
   { id: "orders", label: "My Orders", icon: Package },
+  { id: "requests", label: "My Requests", icon: PenTool },
   { id: "addresses", label: "My Addresses", icon: MapPin },
   { id: "wishlist", label: "My Wishlist", icon: Heart },
 ];
 
-// Support chat on WhatsApp: +91 83006 35597
-const SUPPORT_WHATSAPP_URL =
-  "https://wa.me/918300635597?text=" +
-  encodeURIComponent("Hello JP Smart Tech Labs, I need help with my account.");
+// Support chat on WhatsApp
+const SUPPORT_WHATSAPP_URL = whatsappLink("Hello JP Smart Tech Labs, I need help with my account.");
 
 const shopLinks = [
   { to: "/shop", label: "Go to Shop", icon: ShoppingBag },
@@ -60,7 +61,7 @@ const AccountSidebar = ({
       <aside className={`account-sidebar ${isOpen ? "sidebar-open" : ""}`}>
 
         <div className="account-sidebar-brand">
-          <div className="account-brand-logo">JP</div>
+          <div className="account-brand-logo"><img src="/brand/jp-mark.webp" alt="" width="32" height="23" /></div>
 
           <div className="account-brand-text">
             <h2>JP SMART</h2>

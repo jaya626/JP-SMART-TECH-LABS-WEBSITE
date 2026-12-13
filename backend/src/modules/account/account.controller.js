@@ -1,4 +1,5 @@
 const accountService = require("./account.service");
+const { getCustomerInvoice } = require("../../services/invoice.service");
 
 const respond = (res, status, message, data) =>
     res.status(status).json({ success: true, message, data });
@@ -77,7 +78,21 @@ const listOrders = handle(async (req, res) => {
     respond(res, 200, "Orders retrieved successfully", orders);
 });
 
+// POST /api/v1/account/orders/:orderId/cancel
+// GET /api/v1/account/orders/:orderId/invoice
+const getInvoice = handle(async (req, res) => {
+    const invoice = await getCustomerInvoice(req.supabase, req.user.id, req.params.orderId);
+    respond(res, 200, "Invoice ready", invoice);
+});
+
+const cancelOrder = handle(async (req, res) => {
+    const order = await accountService.cancelOrder(req.supabase, req.user.id, req.params.orderId, req.body.reason);
+    respond(res, 200, "Your order has been cancelled", order);
+});
+
 module.exports = {
+    cancelOrder,
+    getInvoice,
     getProfile,
     updateProfile,
     listAddresses,

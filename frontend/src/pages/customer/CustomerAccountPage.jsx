@@ -22,6 +22,7 @@ import OrdersSection from "../../components/account/OrdersSection";
 import AddressSection from "../../components/account/AddressSection";
 import WishlistSection from "../../components/account/WishlistSection";
 import SecuritySection from "../../components/account/SecuritySection";
+import RequestsSection from "../../components/account/RequestsSection";
 import "./CustomerAccount.css";
 
 import { logoutUser } from "../../services/authService";
@@ -34,6 +35,7 @@ const sectionTitles = {
   overview: "Account Overview",
   profile: "My Profile",
   orders: "My Orders",
+  requests: "My Requests",
   addresses: "My Addresses",
   wishlist: "My Wishlist",
   security: "Account Security",
@@ -388,6 +390,8 @@ const CustomerAccountPage = () => {
               onRetry={loadOrders}
             />
           )}
+
+          {activeSection === "requests" && <RequestsSection />}
 
           {activeSection === "addresses" && <AddressSection profile={profile} />}
 

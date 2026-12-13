@@ -127,7 +127,34 @@ const updateAddressValidator = [
     validateRequest
 ];
 
+const orderIdValidator = [
+    param("orderId")
+        .isUUID()
+        .withMessage("Invalid order ID"),
+
+    validateRequest
+];
+
+const cancelOrderValidator = [
+    param("orderId")
+        .isUUID()
+        .withMessage("Invalid order ID"),
+
+    body("reason")
+        .optional({ values: "falsy" })
+        .isString()
+        .withMessage("Reason must be text")
+        .bail()
+        .trim()
+        .isLength({ max: 500 })
+        .withMessage("Reason must be at most 500 characters"),
+
+    validateRequest
+];
+
 module.exports = {
+    cancelOrderValidator,
+    orderIdValidator,
     updateProfileValidator,
     addressIdValidator,
     createAddressValidator,

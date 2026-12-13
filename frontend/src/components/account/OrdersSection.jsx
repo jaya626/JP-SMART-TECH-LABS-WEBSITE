@@ -12,7 +12,31 @@ import {
   Loader2,
   RefreshCw,
   ShoppingBag,
+  Ban,
+  Star,
+  FileDown,
 } from "lucide-react";
+
+import { cancelOrder, getOrderInvoice } from "../../services/accountService";
+import { downloadInvoicePdf } from "../../utils/orderDocuments";
+import { getApiErrorMessage } from "../../services/api";
+import { getMyProductReview } from "../../services/productService";
+import ReviewForm from "../shop/ReviewForm";
+
+// "Own delivery" while Shadowfax pickup is on hold, else the courier's name.
+const deliveryLabel = (shipment) => {
+  const mode = shipment?.courier_metadata?.delivery_mode;
+  if (mode === "self") return "Delivered by JP SMART TECH LABS";
+  if (mode === "courier") return shipment.courier_metadata.courier_name || "Courier";
+  return shipment?.courier_provider === "shadowfax" ? "Shadowfax" : "Courier";
+};
+
+// Invoices are ready once the store confirms the order.
+const INVOICE_STATUSES = ["confirmed", "processing", "shipped", "delivered"];
+const hasInvoice = (order) => INVOICE_STATUSES.includes(order.status);
+
+const isPaid = (order) =>
+  ["paid", "partially_refunded"].includes(String(order.payment_status || "").toLowerCase());
 
 import {
   formatPaise,
@@ -49,6 +73,76 @@ const OrdersSection = ({ orders = [], isLoading, error, onRetry }) => {
   const [filter, setFilter] = useState("all");
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [trackingOrder, setTrackingOrder] = useState(null);
+  const [cancelState, setCancelState] = useState({ open: false, reason: "", busy: false, error: "" });
+
+  const [reviewItem, setReviewItem] = useState(null);
+  const [invoiceState, setInvoiceState] = useState({ busyId: null, error: "" });
+  const [reviewState, setReviewState] = useState({ loading: false, status: null, error: "", saved: false });
+
+  // Orders can be cancelled until we start making them. Paid orders are
+  // refunded to the original payment method.
+  const canCancel = (order) =>
+    ["pending", "confirmed"].includes(order.status) &&
+    String(order.payment_status || "").toLowerCase() !== "refunded";
+
+  const openOrder = (order, { cancel = false } = {}) => {
+    setCancelState({ open: cancel, reason: "", busy: false, error: "" });
+    setSelectedOrder(order);
+  };
+
+  const openReview = async (item) => {
+    setReviewItem(item);
+    setReviewState({ loading: true, status: null, error: "", saved: false });
+
+    try {
+      const status = await getMyProductReview(item.product_id);
+      setReviewState({ loading: false, status, error: "", saved: false });
+    } catch (reviewError) {
+      setReviewState({
+        loading: false,
+        status: null,
+        error: getApiErrorMessage(reviewError, "Unable to open the review form."),
+        saved: false,
+      });
+    }
+  };
+
+  const reviewOrder = (order) => {
+    const items = (order.order_items || []).filter((item) => item.product_id);
+    if (items.length === 1) openReview(items[0]);
+    else openOrder(order);
+  };
+
+  const downloadInvoice = async (order) => {
+    setInvoiceState({ busyId: order.id, error: "" });
+    try {
+      const invoice = await getOrderInvoice(order.id);
+      await downloadInvoicePdf(invoice);
+      setInvoiceState({ busyId: null, error: "" });
+    } catch (invoiceError) {
+      setInvoiceState({
+        busyId: null,
+        error: getApiErrorMessage(invoiceError, "Unable to download the invoice. Please try again."),
+      });
+    }
+  };
+
+  const handleCancelOrder = async () => {
+    setCancelState((current) => ({ ...current, busy: true, error: "" }));
+
+    try {
+      await cancelOrder(selectedOrder.id, cancelState.reason);
+      setSelectedOrder(null);
+      setCancelState({ open: false, reason: "", busy: false, error: "" });
+      onRetry?.();
+    } catch (cancelError) {
+      setCancelState((current) => ({
+        ...current,
+        busy: false,
+        error: getApiErrorMessage(cancelError, "Unable to cancel this order."),
+      }));
+    }
+  };
 
   const counts = useMemo(() => {
     const byStatus = (status) => orders.filter((order) => order.status === status).length;
@@ -124,6 +218,15 @@ const OrdersSection = ({ orders = [], isLoading, error, onRetry }) => {
       </div>
 
       {/* SEARCH AND FILTER */}
+      {invoiceState.error && (
+        <div className="orders-invoice-error" role="alert">
+          {invoiceState.error}
+          <button type="button" onClick={() => setInvoiceState({ busyId: null, error: "" })} aria-label="Dismiss">
+            <X size={15} />
+          </button>
+        </div>
+      )}
+
       <div className="orders-toolbar">
         <div className="orders-search">
           <Search size={18} />
@@ -228,7 +331,7 @@ const OrdersSection = ({ orders = [], isLoading, error, onRetry }) => {
                           <button
                             type="button"
                             className="order-view-button"
-                            onClick={() => setSelectedOrder(order)}
+                            onClick={() => openOrder(order)}
                             aria-label={`View order ${orderNumber(order)}`}
                             title="View Order"
                           >
@@ -244,6 +347,47 @@ const OrdersSection = ({ orders = [], isLoading, error, onRetry }) => {
                               aria-label={`Track order ${orderNumber(order)}`}
                             >
                               <Truck size={17} />
+                            </button>
+                          )}
+
+                          {hasInvoice(order) && (
+                            <button
+                              type="button"
+                              className="order-row-invoice-button"
+                              onClick={() => downloadInvoice(order)}
+                              disabled={invoiceState.busyId === order.id}
+                              title="Download invoice"
+                              aria-label={`Download invoice for order ${orderNumber(order)}`}
+                            >
+                              {invoiceState.busyId === order.id ? (
+                                <Loader2 size={16} className="spin" />
+                              ) : (
+                                <FileDown size={16} />
+                              )}
+                            </button>
+                          )}
+
+                          {canCancel(order) && (
+                            <button
+                              type="button"
+                              className="order-row-cancel-button"
+                              onClick={() => openOrder(order, { cancel: true })}
+                              title="Cancel Order"
+                              aria-label={`Cancel order ${orderNumber(order)}`}
+                            >
+                              <Ban size={16} />
+                            </button>
+                          )}
+
+                          {order.status === "delivered" && (
+                            <button
+                              type="button"
+                              className="order-row-review-button"
+                              onClick={() => reviewOrder(order)}
+                              title="Rate & Review"
+                              aria-label={`Review order ${orderNumber(order)}`}
+                            >
+                              <Star size={16} />
                             </button>
                           )}
                         </div>
@@ -309,8 +453,19 @@ const OrdersSection = ({ orders = [], isLoading, error, onRetry }) => {
               <div className="tracking-demo-notice">
                 <MapPin size={18} />
                 <span>
-                  {trackingShipment.courier_provider || "Courier"} · Tracking number{" "}
+                  {deliveryLabel(trackingShipment)} · Tracking number{" "}
                   <strong>{trackingShipment.tracking_number || trackingShipment.awb_number}</strong>
+                  {trackingShipment.estimated_delivery_at &&
+                    ` · Expected by ${formatOrderDate(trackingShipment.estimated_delivery_at)}`}
+                </span>
+              </div>
+            ) : trackingShipment ? (
+              <div className="tracking-demo-notice">
+                <Truck size={18} />
+                <span>
+                  {deliveryLabel(trackingShipment)}
+                  {trackingShipment.courier_metadata?.delivery_mode === "self" &&
+                    " · our team will call you before delivery"}
                   {trackingShipment.estimated_delivery_at &&
                     ` · Expected by ${formatOrderDate(trackingShipment.estimated_delivery_at)}`}
                 </span>
@@ -400,6 +555,15 @@ const OrdersSection = ({ orders = [], isLoading, error, onRetry }) => {
                     {formatPaise(item.line_total_paise)}
                   </span>
                 </div>
+                {selectedOrder.status === "delivered" && item.product_id && (
+                  <button
+                    type="button"
+                    className="order-item-review-button"
+                    onClick={() => openReview(item)}
+                  >
+                    <Star size={14} /> Rate &amp; review
+                  </button>
+                )}
               </div>
             ))}
 
@@ -483,6 +647,71 @@ const OrdersSection = ({ orders = [], isLoading, error, onRetry }) => {
               </div>
             )}
 
+            {hasInvoice(selectedOrder) && (
+              <button
+                type="button"
+                className="order-invoice-button"
+                onClick={() => downloadInvoice(selectedOrder)}
+                disabled={invoiceState.busyId === selectedOrder.id}
+              >
+                <FileDown size={16} />
+                {invoiceState.busyId === selectedOrder.id ? "Preparing invoice..." : "Download invoice (PDF)"}
+              </button>
+            )}
+
+            {canCancel(selectedOrder) && (
+              <div className="order-cancel-box">
+                {!cancelState.open ? (
+                  <button
+                    type="button"
+                    className="order-cancel-button"
+                    onClick={() => setCancelState((current) => ({ ...current, open: true }))}
+                  >
+                    <Ban size={16} /> Cancel Order
+                  </button>
+                ) : (
+                  <>
+                    {isPaid(selectedOrder) && (
+                      <p className="order-cancel-refund-note">
+                        You paid {formatPaise(selectedOrder.total_paise)} online. After cancelling, we
+                        refund it to your original payment method, usually within 5–7 working days.
+                      </p>
+                    )}
+                    <label htmlFor="order-cancel-reason">Reason for cancelling (optional)</label>
+                    <textarea
+                      id="order-cancel-reason"
+                      rows={2}
+                      maxLength={500}
+                      value={cancelState.reason}
+                      onChange={(event) =>
+                        setCancelState((current) => ({ ...current, reason: event.target.value }))
+                      }
+                    />
+                    {cancelState.error && <p className="order-cancel-error">{cancelState.error}</p>}
+                    <div className="order-cancel-actions">
+                      <button
+                        type="button"
+                        className="order-cancel-button"
+                        onClick={handleCancelOrder}
+                        disabled={cancelState.busy}
+                      >
+                        {cancelState.busy ? <Loader2 size={16} className="account-spin" /> : <Ban size={16} />}
+                        Yes, cancel this order
+                      </button>
+                      <button
+                        type="button"
+                        className="order-cancel-keep"
+                        onClick={() => setCancelState({ open: false, reason: "", busy: false, error: "" })}
+                        disabled={cancelState.busy}
+                      >
+                        Keep order
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+
             <button
               type="button"
               className="order-modal-close"
@@ -494,6 +723,57 @@ const OrdersSection = ({ orders = [], isLoading, error, onRetry }) => {
         </div>
       )}
 
+      {/* RATE & REVIEW MODAL */}
+      {reviewItem && (
+        <div className="order-modal-overlay" onClick={() => setReviewItem(null)}>
+          <div
+            className="order-details-modal order-review-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Rate and review"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="order-modal-header">
+              <div>
+                <h3>Rate &amp; Review</h3>
+                <p>{reviewItem.product_name}</p>
+              </div>
+              <button type="button" onClick={() => setReviewItem(null)} aria-label="Close review">
+                <X size={20} />
+              </button>
+            </div>
+
+            {reviewState.loading ? (
+              <div className="account-state">
+                <Loader2 size={24} className="account-spin" />
+              </div>
+            ) : reviewState.saved ? (
+              <div className="account-state">
+                <CheckCircle size={30} />
+                <p>Thank you! Your review will appear on the product page once it has been approved.</p>
+                <Link className="account-link-button" to={`/product/${reviewItem.product_id}`}>
+                  View product
+                </Link>
+              </div>
+            ) : reviewState.error ? (
+              <div className="account-state error">
+                <p>{reviewState.error}</p>
+              </div>
+            ) : reviewState.status && !reviewState.status.can_review && !reviewState.status.review ? (
+              <div className="account-state">
+                <p>You can review this product once your order has been delivered.</p>
+              </div>
+            ) : (
+              <ReviewForm
+                productId={reviewItem.product_id}
+                existing={reviewState.status?.review}
+                onSaved={() => setReviewState((current) => ({ ...current, saved: true }))}
+                onCancel={() => setReviewItem(null)}
+              />
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -1,5 +1,6 @@
 const checkoutService = require("./checkout.service");
 const { supabaseAdmin } = require("../../database/supabase");
+const { notifyOrderPlaced } = require("../../services/orderEmails");
 
 const send = (res, status, message, data) => res.status(status).json({ success: true, message, data });
 
@@ -22,7 +23,14 @@ const placeOrder = async (req, res, next) => {
             .maybeSingle();
 
         const user = { name: profile?.full_name, email: profile?.email || req.user.email, phone: profile?.phone };
-        send(res, 201, "Order placed", await checkoutService.placeOrder(req.supabase, user, req.body));
+        const order = await checkoutService.placeOrder(req.supabase, user, req.body);
+
+        // Online orders are emailed once the payment is confirmed.
+        if (req.body.paymentMethod === "cod") {
+            notifyOrderPlaced(req.user.id, { ...order, payment_method: "cod" });
+        }
+
+        send(res, 201, "Order placed", order);
     } catch (error) {
         next(error);
     }
@@ -31,7 +39,17 @@ const placeOrder = async (req, res, next) => {
 // POST /api/v1/checkout/orders/:orderId/payment/verify
 const verifyPayment = async (req, res, next) => {
     try {
-        send(res, 200, "Payment confirmed", await checkoutService.verifyPayment(req.user.id, req.params.orderId, req.body));
+        const result = await checkoutService.verifyPayment(req.user.id, req.params.orderId, req.body);
+
+        const { data: order } = await req.supabase
+            .from("orders")
+            .select("order_number, total_paise, payment_method")
+            .eq("id", req.params.orderId)
+            .maybeSingle();
+
+        if (order) notifyOrderPlaced(req.user.id, order);
+
+        send(res, 200, "Payment confirmed", result);
     } catch (error) {
         next(error);
     }

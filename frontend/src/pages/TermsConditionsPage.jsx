@@ -71,16 +71,10 @@ function TermsConditionsPage() {
           <div className="terms-hero-inner">
             <div className="terms-hero-left">
               <div className="terms-breadcrumb">
-                JP SMART TECH LABS <span>/</span> COMPANY POLICY
+                Legal <span>/</span> Terms
               </div>
 
-              <h1>
-                TERMS &amp;
-                <br />
-                <span>CONDITIONS.</span>
-              </h1>
-
-              <h2>Clear Policies. Confident Shopping.</h2>
+              <h1>Terms and conditions</h1>
 
               <p className="terms-hero-description">
                 Understand our product warranty, inspection process, returns
@@ -89,13 +83,12 @@ function TermsConditionsPage() {
               </p>
 
               <a href="#policy-content" className="terms-explore-button">
-                EXPLORE OUR POLICY
-                <span aria-hidden="true">↗</span>
+                Read the terms
               </a>
 
               <div className="terms-hero-features">
-                <span><i>✓</i> Product Warranty</span>
-                <span><i>✓</i> Safety Guidelines</span>
+                <span><i>✓</i> Product warranty</span>
+                <span><i>✓</i> Safety guidelines</span>
               </div>
             </div>
 
@@ -180,7 +173,7 @@ function TermsConditionsPage() {
         <path
           d="M50 5 L88 20 V48 C88 73 72 91 50 104 C28 91 12 73 12 48 V20 Z"
           fill="url(#shieldGradient)"
-          stroke="#8D50C1"
+          stroke="#1E6BFF"
           strokeWidth="3"
         />
         <path
@@ -192,8 +185,8 @@ function TermsConditionsPage() {
         />
         <defs>
           <linearGradient id="shieldGradient" x1="10" y1="5" x2="90" y2="105">
-            <stop stopColor="#B66CEB" />
-            <stop offset="1" stopColor="#542078" />
+            <stop stopColor="#19B5FE" />
+            <stop offset="1" stopColor="#1E6BFF" />
           </linearGradient>
         </defs>
       </svg>

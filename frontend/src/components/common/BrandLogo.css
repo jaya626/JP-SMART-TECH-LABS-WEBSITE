@@ -1,0 +1,116 @@
+.brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.brand-lockup-mark {
+  width: 58px;
+  height: auto;
+  flex-shrink: 0;
+  filter: drop-shadow(0 4px 10px rgba(var(--jp-tint-rgb), 0.18));
+}
+
+.brand-lockup-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.brand-lockup-name {
+  color: var(--jp-heading);
+  font-family: var(--jp-font-display);
+  font-size: 18px;
+  font-style: italic;
+  font-weight: 800;
+  font-stretch: 100%;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.brand-lockup-bar {
+  color: var(--jp-light-text);
+  font-weight: 600;
+}
+
+.brand-lockup-gold {
+  color: var(--jp-primary-hover);
+}
+
+.brand-lockup-tagline {
+  color: var(--jp-muted);
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+@media (max-width: 1180px) {
+  .brand-lockup-name {
+    font-size: 16px;
+  }
+
+  .brand-lockup-tagline {
+    font-size: 7.5px;
+    letter-spacing: 0.26em;
+  }
+}
+
+@media (max-width: 520px) {
+  .brand-lockup-mark {
+    width: 40px;
+  }
+
+  /* Archivo's condensed width keeps the full name on small phones */
+  .brand-lockup-name {
+    font-size: 13px;
+    font-stretch: 82%;
+  }
+
+  .brand-lockup-tagline {
+    font-size: 6.5px;
+    letter-spacing: 0.2em;
+  }
+}
+
+@media (max-width: 360px) {
+  .brand-lockup-tagline {
+    display: none;
+  }
+}
+
+@media (max-width: 330px) {
+  .brand-lockup-text {
+    display: none;
+  }
+}
+
+/* Two-line wordmark: JP SMART / TECH LABS (brand system) */
+.brand-lockup-name {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  color: var(--jp-heading);
+  font-size: 19px;
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 0.98;
+}
+
+.brand-lockup-tagline {
+  font-size: 7.5px;
+  letter-spacing: 0.18em;
+}
+
+@media (max-width: 520px) {
+  .brand-lockup-name {
+    font-size: 15px;
+    font-stretch: 100%;
+  }
+}
+

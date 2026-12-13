@@ -1,4 +1,5 @@
 ﻿import { useState } from "react";
+import { Link } from "react-router-dom";
 import {
   Mail,
   Phone,
@@ -10,6 +11,15 @@ import {
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 
+import {
+  CONTACT_CITY,
+  CONTACT_EMAIL,
+  CONTACT_PHONE,
+  CONTACT_PHONE_LINK,
+  CONTACT_WHATSAPP,
+  WHATSAPP_NUMBER,
+} from "../data/contact";
+import "../styles/pages.css";
 import "../styles/contact.css";
 
 import { getApiErrorMessage, getAuthSession } from "../services/api";
@@ -112,71 +122,90 @@ function ContactPage() {
       <Navbar />
 
       <main className="contact-page">
+        <section className="page-band jp-grid-band" aria-labelledby="contact-title">
+          <div className="contact-container">
+            <nav className="page-breadcrumb" aria-label="Breadcrumb">
+              <Link to="/">Home</Link> <span aria-hidden="true">/</span> <span>Contact us</span>
+            </nav>
+            <h1 id="contact-title">Get in touch with our workshop</h1>
+            <p className="info-lead">
+              Questions about a 3D print, custom prototyping or bulk orders? Message our
+              Coimbatore team, or WhatsApp us for the fastest reply.
+            </p>
+            <ul className="page-facts">
+              <li>Coimbatore workshop</li>
+              <li>{CONTACT_PHONE}</li>
+              <li>WhatsApp available</li>
+            </ul>
+          </div>
+        </section>
+
         <section className="contact-main-section">
           <div className="contact-container contact-main-grid">
 
             {/* LEFT CONTACT INFORMATION */}
             <div className="contact-left">
-              <span className="contact-eyebrow">GET IN TOUCH</span>
+              <section className="contact-card" aria-labelledby="contact-channels-title">
+                <h2 id="contact-channels-title">Quick contact channels</h2>
+                <ul className="contact-detail-list">
+                  <li className="contact-detail-item">
+                    <span className="contact-detail-icon contact-icon-whatsapp" aria-hidden="true">
+                      <MessageCircle size={20} />
+                    </span>
+                    <div>
+                      <span>WhatsApp</span>
+                      <h3><a href={CONTACT_WHATSAPP} target="_blank" rel="noopener noreferrer">{WHATSAPP_NUMBER}</a></h3>
+                      <small>Fastest response for STL quotes, pricing and order updates.</small>
+                    </div>
+                  </li>
+                  <li className="contact-detail-item">
+                    <span className="contact-detail-icon" aria-hidden="true"><Phone size={20} /></span>
+                    <div>
+                      <span>Call the workshop</span>
+                      <h3><a href={CONTACT_PHONE_LINK}>{CONTACT_PHONE}</a></h3>
+                    </div>
+                  </li>
+                  <li className="contact-detail-item">
+                    <span className="contact-detail-icon" aria-hidden="true"><Mail size={20} /></span>
+                    <div>
+                      <span>Email</span>
+                      <h3><a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a></h3>
+                      <small>Send CAD drawings, specifications or bulk order details.</small>
+                    </div>
+                  </li>
+                </ul>
+              </section>
 
-              <h1>
-                We're here
-                <br />
-                <span>to help.</span>
-              </h1>
+              <section className="contact-card" aria-labelledby="contact-location-title">
+                <h2 id="contact-location-title">Our workshop</h2>
+                <p className="contact-location">
+                  <MapPin size={18} aria-hidden="true" />
+                  <span>
+                    <strong>JP Smart Tech Labs</strong>
+                    {CONTACT_CITY}
+                  </span>
+                </p>
+                <p className="contact-muted">Visits by appointment. Message us first and we will share directions.</p>
+                <a
+                  className="contact-map-link"
+                  href="https://www.google.com/maps/search/?api=1&query=Coimbatore%2C%20Tamil%20Nadu"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Open Coimbatore in Google Maps <span aria-hidden="true">→</span>
+                </a>
+              </section>
 
-              <p className="contact-intro">
-                Whether you want to know more about our 3D printing
-                services, customized products, or have an engineering
-                requirement, feel free to reach out to us.
-              </p>
-
-              <div className="contact-detail-list">
-
-                <div className="contact-detail-item">
-                  <div className="contact-detail-icon">
-                    <Mail size={20} />
-                  </div>
-                  <div>
-                    <span>EMAIL</span>
-                    <h3><a href="mailto:jpsmarttechlabs@gmail.com">jpsmarttechlabs@gmail.com</a></h3>
-                  </div>
-                </div>
-
-                <div className="contact-detail-item">
-                  <div className="contact-detail-icon">
-                    <Phone size={20} />
-                  </div>
-                  <div>
-                    <span>PHONE</span>
-                    <h3><a href="tel:+918600635597">+91 8600635597</a></h3>
-                  </div>
-                </div>
-
-                <div className="contact-detail-item">
-                  <div className="contact-detail-icon">
-                    <MapPin size={20} />
-                  </div>
-                  <div>
-                    <span>LOCATION</span>
-                    <h3>Coimbatore</h3>
-                    <p>Tamil Nadu, India</p>
-                  </div>
-                </div>
-
-              </div>
-
-              <a className="contact-whatsapp-note" href="https://wa.me/918600635597" target="_blank" rel="noreferrer">
-                <div className="contact-whatsapp-icon">
-                  <MessageCircle size={21} />
-                </div>
-                <div>
-                  <strong>Let's discuss your idea.</strong>
-                  <p>
-                    Share your project requirements with JP SMART TECH LABS.
-                  </p>
-                </div>
-              </a>
+              <section className="contact-card contact-card-tip" aria-labelledby="contact-price-title">
+                <h2 id="contact-price-title">Looking to price a print?</h2>
+                <p className="contact-muted">
+                  Sending an STL model? Use our 3D customizer for an instant estimate, or{" "}
+                  <Link to="/quote">request a quote</Link> to attach files.
+                </p>
+                <Link to="/customize" className="contact-map-link">
+                  Price your print instantly <span aria-hidden="true">→</span>
+                </Link>
+              </section>
             </div>
 
             {/* RIGHT CONTACT FORM */}
@@ -184,9 +213,7 @@ function ContactPage() {
 
               <div className="contact-form-heading">
                 <h2>Send us a message</h2>
-                <p>
-                  Fill in the details below and tell us how we can help.
-                </p>
+                <p>All fields are needed except phone.</p>
               </div>
 
               <form onSubmit={handleSubmit} noValidate aria-busy={isSending}>
@@ -206,12 +233,12 @@ function ContactPage() {
                 </div>
 
                 <div className="contact-field">
-                  <label htmlFor="contact-name">Full Name *</label>
+                  <label htmlFor="contact-name">Your name</label>
                   <input
                     id="contact-name"
                     name="name"
                     type="text"
-                    placeholder="Enter your name"
+                    placeholder=""
                     value={formData.name}
                     onChange={handleChange}
                     autoComplete="name"
@@ -223,7 +250,7 @@ function ContactPage() {
 
                 <div className="contact-input-grid">
                   <div className="contact-field">
-                    <label htmlFor="contact-email">Email Address *</label>
+                    <label htmlFor="contact-email">Email</label>
                     <input
                       id="contact-email"
                       name="email"
@@ -239,12 +266,12 @@ function ContactPage() {
                   </div>
 
                   <div className="contact-field">
-                    <label htmlFor="contact-phone">Phone Number</label>
+                    <label htmlFor="contact-phone">Phone <small>(optional)</small></label>
                     <input
                       id="contact-phone"
                       name="phone"
                       type="tel"
-                      placeholder="Enter phone number"
+                      placeholder="+91"
                       value={formData.phone}
                       onChange={handleChange}
                       autoComplete="tel"
@@ -256,14 +283,14 @@ function ContactPage() {
 
 
                 <div className="contact-field">
-                  <label htmlFor="contact-subject">Subject *</label>
+                  <label htmlFor="contact-subject">Subject</label>
                   <input
                     type="text"
                     id="contact-subject"
                     name="subject"
                     value={formData.subject}
                     onChange={handleChange}
-                    placeholder="Enter your subject"
+                    placeholder="For example: price for 50 keychains"
                     maxLength={200}
                     required
                     disabled={isSending}
@@ -271,12 +298,12 @@ function ContactPage() {
                 </div>
 
                 <div className="contact-field">
-                  <label htmlFor="contact-message">Message *</label>
+                  <label htmlFor="contact-message">Message</label>
                   <textarea
                     id="contact-message"
                     name="message"
                     rows="5"
-                    placeholder="How can we help you?"
+                    placeholder="Tell us what you need, how many, and by when."
                     value={formData.message}
                     onChange={handleChange}
                     maxLength={MESSAGE_MAX_LENGTH}
@@ -294,8 +321,8 @@ function ContactPage() {
                   className="contact-submit-button"
                   disabled={isSending}
                 >
-                  <Send size={16} />
-                  {isSending ? "SENDING..." : "SEND MESSAGE"}
+                  <Send size={16} aria-hidden="true" />
+                  {isSending ? "Sending…" : "Send message"}
                 </button>
 
                 {notice && (
@@ -309,6 +336,30 @@ function ContactPage() {
               </form>
             </div>
 
+          </div>
+        </section>
+
+        <section className="contact-faq" aria-labelledby="faq-title">
+          <div className="contact-container">
+            <h2 id="faq-title">Frequently asked questions</h2>
+            <dl className="faq-grid">
+              <div>
+                <dt>What file formats do you accept?</dt>
+                <dd>STL, OBJ, 3MF or STEP. You can also send dimensioned drawings, sketches or photos with a quote request.</dd>
+              </div>
+              <div>
+                <dt>How long does custom printing take?</dt>
+                <dd>It depends on size, material and quantity. We confirm the timeline with your quote before printing starts.</dd>
+              </div>
+              <div>
+                <dt>Do you deliver outside Coimbatore?</dt>
+                <dd>Yes. We deliver ourselves nearby and send other orders by courier, with tracking in My Orders.</dd>
+              </div>
+              <div>
+                <dt>Can you help choose the right material?</dt>
+                <dd>Yes. Tell us where the part will be used (heat, outdoors, impact, flexibility) and we will recommend PLA, PETG, ABS, TPU, Nylon or Resin.</dd>
+              </div>
+            </dl>
           </div>
         </section>
       </main>

@@ -38,8 +38,8 @@
   margin-top: 23px;
   padding: 11px 19px;
   border-radius: 30px;
-  background: #fff0ef;
-  color: #bd4147;
+  background: rgba(220, 38, 38, 0.14);
+  color: var(--jp-danger);
   font-size: 13px;
   font-weight: 700;
 }
@@ -52,26 +52,26 @@
 }
 
 .failed-text {
-  color: #c84b50 !important;
+  color: var(--jp-danger) !important;
 }
 
 .failed-reason {
   margin-top: 20px;
   padding: 17px;
   text-align: left;
-  border: 1px solid #f1d8d6;
+  border: 1px solid var(--jp-border);
   border-radius: 12px;
-  background: #fff8f7;
+  background: rgba(220, 38, 38, 0.14);
 }
 
 .failed-reason strong {
-  color: #a53d43;
+  color: var(--jp-danger);
   font-size: 13px;
 }
 
 .failed-reason p {
   margin: 8px 0 0;
-  color: #796a6a;
+  color: var(--jp-muted);
   font-size: 12px;
   line-height: 1.65;
 }
@@ -91,34 +91,34 @@
 }
 
 .failed-primary-btn {
-  background: #6336a5;
-  color: #ffffff;
+  background: var(--jp-primary);
+  color: var(--jp-on-primary);
 }
 
 .failed-primary-btn:hover {
-  background: #482477;
+  background: var(--jp-primary-hover);
   transform: translateY(-2px);
 }
 
 .failed-secondary-btn {
-  border: 1px solid #e4dbea;
-  color: #6336a5;
-  background: #ffffff;
+  border: 1px solid var(--jp-border);
+  color: var(--jp-heading);
+  background: var(--jp-surface);
 }
 
 .failed-secondary-btn:hover {
-  background: #f5f0fa;
+  background: var(--jp-surface-muted);
 }
 
 .failed-home-link {
-  color: #81758c;
+  color: var(--jp-muted);
   font-size: 13px;
   font-weight: 600;
   text-decoration: none;
 }
 
 .failed-home-link:hover {
-  color: #6336a5;
+  color: var(--jp-heading);
   text-decoration: underline;
 }
 

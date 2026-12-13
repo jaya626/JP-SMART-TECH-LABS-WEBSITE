@@ -68,11 +68,30 @@ export const getCustomRequests = () => get("/seller/custom-requests");
 export const updateCustomRequest = (requestId, changes) => patch(`/seller/custom-requests/${requestId}`, changes);
 export const getCustomRequestFileUrl = (requestId) => get(`/seller/custom-requests/${requestId}/attachment`);
 
+// Home page offer banners (shown on the Coupons page)
+const bannerForm = (banner, image) => {
+  const form = new FormData();
+  Object.entries(banner || {}).forEach(([key, value]) => {
+    if (value !== undefined && value !== null) form.append(key, String(value));
+  });
+  if (image) form.append("image", image);
+  return form;
+};
+const multipart = { headers: { "Content-Type": "multipart/form-data" }, timeout: 60000 };
+export const getBanners = () => get("/seller/banners");
+export const createBanner = (banner, image) => post("/seller/banners", bannerForm(banner, image), multipart);
+export const updateBanner = async (bannerId, banner, image) =>
+  (await api.patch(`/seller/banners/${bannerId}`, bannerForm(banner, image), multipart)).data.data;
+export const deleteBanner = (bannerId) => remove(`/seller/banners/${bannerId}`);
+
 // Orders
 export const getSellerOrders = () => get("/seller/orders");
 export const getSellerOrder = (orderId) => get(`/seller/orders/${orderId}`);
+export const getSellerOrderInvoice = (orderId) => get(`/seller/orders/${orderId}/invoice`);
 export const updateOrderStatus = (orderId, body) => patch(`/seller/orders/${orderId}/status`, body);
 export const updateOrderShipment = (orderId, body) => patch(`/seller/orders/${orderId}/shipment`, body);
+// Refunds through Razorpay; leave amountPaise out to refund everything still unrefunded.
+export const refundOrder = (orderId, body) => post(`/seller/orders/${orderId}/refund`, body);
 
 // Payments
 export const getSellerPayments = () => get("/seller/payments");

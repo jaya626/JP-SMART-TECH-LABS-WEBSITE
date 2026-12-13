@@ -15,8 +15,8 @@
 
   text-align: center;
 
-  background: #FFFFFF;
-  border: 1px dashed #CBB4D9;
+  background: var(--jp-surface);
+  border: 1px dashed var(--jp-blue);
   border-radius: 11px;
 
   cursor: pointer;
@@ -25,8 +25,8 @@
 
 .stl-upload-area:hover,
 .stl-upload-area.dragging {
-  background: #F8F1FB;
-  border-color: #542177;
+  background: var(--jp-surface-muted);
+  border-color: var(--jp-blue);
 }
 
 .stl-upload-icon {
@@ -38,8 +38,8 @@
   align-items: center;
   justify-content: center;
 
-  color: #542177;
-  background: #F4EAF8;
+  color: var(--jp-heading);
+  background: var(--jp-surface-muted);
   border-radius: 9px;
 }
 
@@ -49,13 +49,13 @@
 }
 
 .stl-upload-area strong {
-  color: #542177;
+  color: var(--jp-heading);
   font-size: 11px;
 }
 
 .stl-upload-area p {
   margin-top: 4px;
-  color: #706779;
+  color: var(--jp-muted);
   font-size: 9px;
 }
 
@@ -63,8 +63,8 @@
   margin-top: 7px;
   padding: 6px 13px;
 
-  color: #FFFFFF;
-  background: #542177;
+  color: var(--jp-on-primary);
+  background: var(--jp-primary);
   border: 0;
   border-radius: 20px;
 
@@ -86,9 +86,9 @@
   align-items: flex-start;
   gap: 7px;
 
-  color: #286B43;
-  background: #ECF8F0;
-  border: 1px solid #C5E8D0;
+  color: var(--jp-success);
+  background: rgba(22, 163, 74, 0.14);
+  border: 1px solid rgba(22, 163, 74, 0.35);
   border-radius: 10px;
 
   font-size: 10px;
@@ -112,16 +112,16 @@
 }
 
 .stl-file-details span {
-  color: #587363;
+  color: var(--jp-text);
   font-size: 9px;
 }
 
 .stl-remove-button {
   padding: 5px 9px;
 
-  color: #8D2525;
-  background: #FFFFFF;
-  border: 1px solid #EBCACA;
+  color: var(--jp-danger);
+  background: var(--jp-surface);
+  border: 1px solid var(--jp-border);
   border-radius: 7px;
 
   font-size: 9px;
@@ -132,9 +132,9 @@
   margin-top: 7px;
   padding: 7px;
 
-  color: #A32121;
-  background: #FFF0F0;
-  border: 1px solid #F2CACA;
+  color: var(--jp-danger);
+  background: var(--jp-surface-soft);
+  border: 1px solid var(--jp-border);
   border-radius: 8px;
 
   font-size: 10px;

@@ -1,146 +1,62 @@
-﻿import Navbar from "../components/layout/Navbar";
+﻿import { Link } from "react-router-dom";
+import { Box, Check, Cog, Gift, Package, Settings2 } from "lucide-react";
+import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
-import {
-  Printer,
-  Box,
-  Ruler,
-  Layers3,
-  ArrowUpRight,
-  CheckCircle2,
-  FileBox,
-  Settings2,
-  Lightbulb,
-  PackageCheck,
-} from "lucide-react";
+import HowItWorks from "../components/home/HowItWorks";
+import { CONTACT_WHATSAPP, WHATSAPP_NUMBER } from "../data/contact";
 
-import "../styles/services.css";
+import "../styles/sections.css";
+import "../styles/pages.css";
 
-const services = [
+// The five services, as cards with what is included and where to go next.
+const SERVICES = [
   {
-    number: "01",
-    icon: Printer,
-    title: "3D MODEL PRINTING",
-    subtitle: "Transforming Digital Designs into Physical Components.",
-    description:
-      "We provide 3D printing solutions for customer-supplied digital models, converting CAD designs and 3D files into physical components through additive manufacturing.",
-    detail:
-      "From mechanical components and customized enclosures to architectural models and functional parts, we consider design specifications, material characteristics, and intended applications to achieve suitable printing outcomes.",
-    features: [
-      "Printing from customer-provided CAD designs and 3D files",
-      "Mechanical components and customized enclosures",
-      "Architectural and presentation models",
-      "Functional and application-oriented components",
-      "Consideration of design specifications and material characteristics",
-    ],
-    applications: [
-      "Mechanical design",
-      "Engineering projects",
-      "Enclosures",
-      "Architectural models",
-    ],
-    iconSmall: FileBox,
-  },
-  {
-    number: "02",
     icon: Box,
-    title: "3D PRINTED PRODUCTS",
-    subtitle: "Innovation Meets Customization.",
-    description:
-      "We develop and offer a range of customized 3D-printed products designed to combine functionality, creativity, and practical application.",
-    detail:
-      "Our product development approach emphasizes design versatility, customization, and usability, enabling solutions for everyday requirements as well as specialized applications.",
-    features: [
-      "Customized product concepts and designs",
-      "Design versatility for different requirements",
-      "Practical and application-oriented product ideas",
-      "Creative product development",
-      "Focus on usability and customization",
-    ],
-    applications: [
-      "Customized products",
-      "Everyday applications",
-      "Creative designs",
-      "Specialized requirements",
-    ],
-    iconSmall: PackageCheck,
+    title: "3D model printing",
+    subtitle: "CAD and STL to physical parts",
+    tag: "Most popular",
+    text: "Send us an STL, OBJ, 3MF or STEP file and we turn your digital model into an accurate physical part. Suitable for functional parts, enclosures, architectural models and custom designs.",
+    points: ["Layer resolution down to 0.12 mm", "Materials: PLA, PETG, ABS, TPU, Nylon, Resin", "Instant pricing in our 3D customizer"],
+    primary: { label: "Price your model", to: "/customize" },
+    secondary: { label: "Request custom quote", to: "/quote" },
   },
   {
-    number: "03",
-    icon: Ruler,
-    title: "ENGINEERING PROTOTYPING",
-    subtitle: "From Concept Development to Physical Validation.",
-    description:
-      "We support engineering and product development through physical prototyping, enabling concepts to be evaluated beyond the digital design stage.",
-    detail:
-      "Our prototyping solutions facilitate the assessment of dimensions, structural fit, assembly compatibility, appearance, and functional requirements. This iterative approach supports design refinement, practical evaluation, and continuous product improvement.",
-    features: [
-      "Physical representation of digital design concepts",
-      "Dimensional and structural-fit evaluation",
-      "Assembly compatibility assessment",
-      "Appearance and design review",
-      "Support for iterative design refinement",
-    ],
-    applications: [
-      "Product development",
-      "Engineering concepts",
-      "Fit and assembly",
-      "Design evaluation",
-    ],
-    iconSmall: Settings2,
-  },
-];
-
-const materials = [
-  {
-    code: "PLA",
-    name: "Polylactic Acid",
-    description:
-      "Suitable for concept models, visual prototypes, decorative products, and general-purpose components.",
-    uses: ["Concept models", "Visual prototypes", "Decorative products"],
-    character: "Concept & visual applications",
+    icon: Cog,
+    title: "Engineering prototyping",
+    subtitle: "R&D, fit and function testing",
+    tag: "For engineers and designers",
+    text: "Test form, fit and assembly before tooling or mass production. We iterate with you, helping you verify mechanisms, snap-fits and tolerances with structural materials.",
+    points: ["Functional mechanical parts and gear assemblies", "High-strength infill for structural parts", "Fast design revisions"],
+    primary: { label: "Discuss prototype", to: "/quote" },
+    secondary: { label: "View materials", to: "/materials" },
   },
   {
-    code: "PETG",
-    name: "Polyethylene Terephthalate Glycol",
-    description:
-      "Offers a practical balance of durability, flexibility, and functional performance for various applications.",
-    uses: ["Functional components", "Practical products", "General applications"],
-    character: "Durability & functionality",
+    icon: Package,
+    title: "Bulk and business orders",
+    subtitle: "Batch manufacturing",
+    tag: "20+ pieces · bulk pricing",
+    text: "Need 20, 100 or 1,000 pieces of a custom component, corporate gift or enclosure? Volume discounts, scheduled print runs and commercial GST invoicing.",
+    points: ["Tiered bulk pricing per piece", "Custom colours, branding and finishing", "Delivery timeline agreed with your quote"],
+    primary: { label: "Get bulk quotation", to: "/bulk-order" },
   },
   {
-    code: "TPU",
-    name: "Thermoplastic Polyurethane",
-    description:
-      "Ideal for flexible components and applications requiring elasticity, impact absorption, and flexibility.",
-    uses: ["Flexible components", "Elastic applications", "Impact absorption"],
-    character: "Flexibility & elasticity",
-  },
-];
-
-const projectSteps = [
-  {
-    number: "01",
-    title: "Share Your Idea",
-    description:
-      "Discuss your product concept, design file, project objective, or component requirements.",
+    icon: Gift,
+    title: "3D printed products",
+    subtitle: "Ready-made and made to order",
+    tag: "Shop",
+    text: "Our own catalogue of ready-to-order functional goods: desk organisers, lithophane lamps, custom keychains, home decor and educational items.",
+    points: ["Personalised engraving and colour options", "Zero minimum order quantity", "Tested, durable designs for everyday use"],
+    primary: { label: "Browse product shop", to: "/shop" },
   },
   {
-    number: "02",
-    title: "Review Requirements",
-    description:
-      "Consider the design specifications, intended application, dimensions, and material requirements.",
-  },
-  {
-    number: "03",
-    title: "Manufacturing",
-    description:
-      "Proceed with the suitable 3D printing or prototyping approach based on the agreed requirements.",
-  },
-  {
-    number: "04",
-    title: "Evaluate the Result",
-    description:
-      "Review the physical component against the intended design and application requirements.",
+    icon: Settings2,
+    title: "Materials consulting and design checks",
+    subtitle: "Choose the right polymer",
+    tag: "Technical support",
+    text: "Not sure which material fits your use? We help you choose between PLA, PETG, ABS, TPU, Nylon or Resin based on strength, heat resistance, UV exposure and flexibility.",
+    points: ["Design for additive manufacturing (DfAM) advice", "Strength and infill optimisation", "Application-specific material advice"],
+    primary: { label: "Consult our team", to: "/contact" },
+    secondary: { label: "Compare materials", to: "/materials" },
   },
 ];
 
@@ -149,165 +65,80 @@ function ServicesPage() {
     <>
       <Navbar />
 
-      <main className="services-page">
-        {/* HERO */}
-        <section className="services-hero">
-          <div className="services-container services-hero-layout">
-            <div className="services-hero-copy">
-              <span className="services-eyebrow">
-                JP SMART TECH LABS / ENGINEERING SOLUTIONS
-              </span>
-
-              <h1>
-                Our Services.
-                <span className="services-hero-subheading">
-                  Engineering ideas into physical possibilities.
-                </span>
-              </h1>
-
-              <p>
-                Explore our 3D printing, customized product development,
-                engineering prototyping, and material solutions. We help
-                bridge the gap between digital designs and physical products
-                through application-oriented additive manufacturing.
-              </p>
-
-              <div className="services-hero-actions">
-                <a href="#project-process" className="services-hero-link">
-                  HOW IT WORKS
-                  <ArrowUpRight size={18} />
-                </a>
-
-
-              </div>
-
-              <div className="services-hero-points">
-                <span><CheckCircle2 size={16} /> Customization</span>
-                <span><CheckCircle2 size={16} /> Prototyping</span>
-                <span><CheckCircle2 size={16} /> Material Options</span>
-              </div>
-            </div>
-
-            <div className="services-hero-visual">
-              <div className="hero-visual-orbit orbit-a" />
-              <div className="hero-visual-orbit orbit-b" />
-              <div className="hero-visual-card">
-                <div className="hero-visual-top">
-                  <span>ADDITIVE</span>
-                  <span>MANUFACTURING</span>
-                </div>
-                <div className="hero-visual-object">
-                  <Printer size={76} strokeWidth={1.1} />
-                </div>
-                <div className="hero-visual-bottom">
-                  <span>DESIGN</span>
-                  <span className="visual-divider" />
-                  <span>PRINT</span>
-                  <span className="visual-divider" />
-                  <span>CREATE</span>
-                </div>
-              </div>
-              <div className="hero-floating-label">
-                <Layers3 size={17} />
-                <span>3D PRINTING</span>
-              </div>
-            </div>
+      <main className="info-page">
+        <section className="page-band jp-grid-band" aria-labelledby="services-title">
+          <div className="home-container">
+            <nav className="page-breadcrumb" aria-label="Breadcrumb">
+              <Link to="/">Home</Link> <span aria-hidden="true">/</span> <span>Our services</span>
+            </nav>
+            <h1 id="services-title">Our 3D printing and prototyping services</h1>
+            <p className="info-lead">
+              From a single replacement part to batches of thousands. We design, print and
+              post-process high-precision components in our Coimbatore workshop.
+            </p>
+            <ul className="page-facts">
+              <li>FDM printing</li>
+              <li>Layers down to 0.12 mm</li>
+              <li>6 technical materials</li>
+              <li>GST tax invoices</li>
+            </ul>
           </div>
         </section>
 
-        {/* QUICK SERVICE NAVIGATION */}
-        <section className="service-shortcuts" id="service-shortcuts">
-          <div className="services-container">
-            <div className="shortcuts-heading">
-              <span className="services-eyebrow">EXPLORE OUR EXPERTISE</span>
-              <h2>What Can We <span>Help You Create?</span></h2>
-              <p>
-                Choose a service to explore its capabilities, applications
-                and available material options.
-              </p>
-            </div>
+        <section className="info-section" aria-labelledby="core-services-title">
+          <div className="home-container">
+            <h2 id="core-services-title" className="page-kicker-title">Our five core services</h2>
 
-            <div className="service-shortcuts-grid">
-              <a href="/services/3d-model-printing" className="service-shortcut-card">
-                <span className="shortcut-number">01</span>
-                <span className="shortcut-icon"><Printer size={27} /></span>
-                <h3>3D Model Printing</h3>
-                <p>Convert CAD designs and digital models into physical components.</p>
-                <span className="shortcut-action">EXPLORE SERVICE <ArrowUpRight size={17} /></span>
-              </a>
-
-              <a href="/services/3d-printed-products" className="service-shortcut-card">
-                <span className="shortcut-number">02</span>
-                <span className="shortcut-icon"><Box size={27} /></span>
-                <h3>3D Printed Products</h3>
-                <p>Explore customized products designed for creativity and usability.</p>
-                <span className="shortcut-action">EXPLORE SERVICE <ArrowUpRight size={17} /></span>
-              </a>
-
-              <a href="/services/engineering-prototyping" className="service-shortcut-card">
-                <span className="shortcut-number">03</span>
-                <span className="shortcut-icon"><Ruler size={27} /></span>
-                <h3>Engineering Prototyping</h3>
-                <p>Evaluate concepts through physical prototypes and design refinement.</p>
-                <span className="shortcut-action">EXPLORE SERVICE <ArrowUpRight size={17} /></span>
-              </a>
-
-              <a href="/services/materials" className="service-shortcut-card">
-                <span className="shortcut-number">04</span>
-                <span className="shortcut-icon"><Layers3 size={27} /></span>
-                <h3>3D Filament & Materials</h3>
-                <p>Discover PLA, PETG and TPU for different applications.</p>
-                <span className="shortcut-action">EXPLORE MATERIALS <ArrowUpRight size={17} /></span>
-              </a>
-            </div>
-          </div>
-        </section>
-
-
-        {/* PROJECT PROCESS */}
-        <section className="project-process-section" id="project-process">
-          <div className="services-container">
-            <div className="services-section-heading">
-              <span className="services-eyebrow">WORKING WITH US</span>
-              <h2>
-                From Idea to <span>Physical Form.</span>
-              </h2>
-              <p>
-                A clear project journey helps align design expectations,
-                manufacturing requirements, and the intended application.
-              </p>
-            </div>
-
-            <div className="project-process-grid">
-              {projectSteps.map((step) => (
-                <article className="project-step" key={step.number}>
-                  <span className="project-step-number">{step.number}</span>
-                  <h3>{step.title}</h3>
-                  <p>{step.description}</p>
+            <div className="svc-grid">
+              {SERVICES.map(({ icon: Icon, ...service }) => (
+                <article className="svc-card" key={service.title}>
+                  <header>
+                    <span className="svc-icon" aria-hidden="true"><Icon size={26} strokeWidth={1.6} /></span>
+                    <div>
+                      <h3>{service.title}</h3>
+                      <p className="svc-subtitle">{service.subtitle}</p>
+                    </div>
+                    <span className="svc-tag">{service.tag}</span>
+                  </header>
+                  <p>{service.text}</p>
+                  <ul>
+                    {service.points.map((point) => (
+                      <li key={point}><Check size={16} aria-hidden="true" /> {point}</li>
+                    ))}
+                  </ul>
+                  <div className="svc-actions">
+                    <Link to={service.primary.to} className="jp-btn jp-btn-primary">
+                      {service.primary.label} <span aria-hidden="true">→</span>
+                    </Link>
+                    {service.secondary && (
+                      <Link to={service.secondary.to} className="jp-btn jp-btn-secondary">
+                        {service.secondary.label}
+                      </Link>
+                    )}
+                  </div>
                 </article>
               ))}
             </div>
           </div>
         </section>
 
-        {/* CTA */}
-        <section className="services-cta">
-          <div className="services-container services-cta-inner">
-            <div>
-              <span className="services-eyebrow">LET'S BUILD SOMETHING</span>
-              <h2>
-                Have an idea? <span>Let's discuss it.</span>
-              </h2>
-              <p>
-                Share your design, product concept, or engineering
-                requirements with JP SMART TECH LABS.
-              </p>
-            </div>
+        <HowItWorks />
 
-            <a href="/contact" className="services-cta-button">
-              DISCUSS YOUR PROJECT
-              <ArrowUpRight size={18} />
-            </a>
+        <section className="info-section" aria-labelledby="estimate-title">
+          <div className="home-container">
+            <div className="cta-card">
+              <div>
+                <h2 id="estimate-title">Need a custom estimate or special requirements?</h2>
+                <p>Send us a drawing, sketch or broken physical part. We will help reverse-engineer and print it.</p>
+                <a className="cta-whatsapp-line" href={CONTACT_WHATSAPP} target="_blank" rel="noopener noreferrer">
+                  WhatsApp {WHATSAPP_NUMBER} (fastest response)
+                </a>
+              </div>
+              <div className="cta-card-actions">
+                <Link to="/quote" className="jp-btn jp-btn-primary">Request a quote <span aria-hidden="true">→</span></Link>
+                <a href={CONTACT_WHATSAPP} className="jp-btn jp-btn-secondary" target="_blank" rel="noopener noreferrer">WhatsApp chat</a>
+              </div>
+            </div>
           </div>
         </section>
       </main>
@@ -318,8 +149,3 @@ function ServicesPage() {
 }
 
 export default ServicesPage;
-
-
-
-
-

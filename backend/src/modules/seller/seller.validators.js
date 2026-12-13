@@ -130,6 +130,54 @@ const createCouponValidator = [...couponRules(false), validateRequest];
 const updateCouponValidator = [uuidParam("couponId", "coupon"), ...couponRules(true), validateRequest];
 
 // ==========================================
+// HOME PAGE OFFER BANNERS (multipart form: every field arrives as text)
+// ==========================================
+
+const LINK_PATTERN = /^(\/(?!\/)[\w\-./?=&%#]*|https:\/\/[^\s]+)$/;
+
+const bannerRules = () => [
+    optionalText("title", "Title", 120),
+    optionalText("subtitle", "Subtitle", 240),
+    optionalText("buttonLabel", "Button text", 40),
+    body("linkUrl")
+        .optional({ values: "null" })
+        .isString()
+        .bail()
+        .trim()
+        .custom((value) => value === "" || (value.length <= 300 && LINK_PATTERN.test(value)))
+        .withMessage("Link must be a page on this site (like /shop) or an https:// address"),
+    body("couponId")
+        .optional({ values: "null" })
+        .custom((value) => value === "" || /^[0-9a-f-]{36}$/i.test(String(value)))
+        .withMessage("Invalid coupon"),
+    body("sortOrder")
+        .optional({ values: "falsy" })
+        .isInt({ min: 0, max: 999 })
+        .withMessage("Order must be a number from 0 to 999")
+        .toInt(),
+    body("isActive")
+        .optional()
+        .isIn(["true", "false", true, false])
+        .withMessage("isActive must be true or false")
+        .customSanitizer((value) => value === true || value === "true"),
+    ...["startsAt", "endsAt"].map((field) =>
+        body(field)
+            .optional({ values: "null" })
+            .custom((value) => value === "" || !Number.isNaN(Date.parse(value)))
+            .withMessage("Invalid date")
+    ),
+    body("endsAt").custom((value, { req }) => {
+        if (!value || !req.body.startsAt) return true;
+        if (Date.parse(value) <= Date.parse(req.body.startsAt)) throw new Error("End date must be after the start date");
+        return true;
+    })
+];
+
+const createBannerValidator = [...bannerRules(), validateRequest];
+const updateBannerValidator = [uuidParam("bannerId", "banner"), ...bannerRules(), validateRequest];
+const bannerIdValidator = [uuidParam("bannerId", "banner"), validateRequest];
+
+// ==========================================
 // INBOX / REVIEWS / CUSTOM REQUESTS
 // ==========================================
 
@@ -174,7 +222,13 @@ const customRequestIdValidator = [uuidParam("requestId", "request"), validateReq
 // ==========================================
 
 const shipmentRules = (prefix) => [
-    body(`${prefix}courierProvider`).optional().isIn(["shadowfax", "other"]).withMessage("Courier must be shadowfax or other"),
+    // Shadowfax pickup is not live yet: the store delivers orders itself for now.
+    body(`${prefix}courierProvider`)
+        .optional()
+        .not().equals("shadowfax").withMessage("Shadowfax delivery is coming soon. Choose own delivery or another courier for now.")
+        .bail()
+        .isIn(["self", "other"]).withMessage("Delivery must be own delivery or another courier"),
+    optionalText(`${prefix}courierName`, "Courier name", 100),
     optionalText(`${prefix}trackingNumber`, "Tracking number", 100),
     optionalText(`${prefix}awbNumber`, "AWB number", 100),
     body(`${prefix}shipmentStatus`)
@@ -196,6 +250,25 @@ const updateOrderStatusValidator = [
 
 const updateShipmentValidator = [uuidParam("orderId", "order"), ...shipmentRules(""), validateRequest];
 const orderIdValidator = [uuidParam("orderId", "order"), validateRequest];
+
+// Amount in paise; leave it out to refund everything not yet refunded.
+const refundOrderValidator = [
+    uuidParam("orderId", "order"),
+    body("amountPaise")
+        .optional({ values: "null" })
+        .isInt({ min: 100, max: 100000000 })
+        .withMessage("Refund amount must be at least 100 paise (Rs. 1)")
+        .toInt(),
+    body("reason")
+        .optional({ values: "falsy" })
+        .isString()
+        .withMessage("Reason must be text")
+        .bail()
+        .trim()
+        .isLength({ max: 500 })
+        .withMessage("Reason must be at most 500 characters"),
+    validateRequest
+];
 
 // ==========================================
 // EXPENSES / ANALYTICS
@@ -282,6 +355,10 @@ const updateSellerProfileValidator = [
 ];
 
 module.exports = {
+    createBannerValidator,
+    updateBannerValidator,
+    bannerIdValidator,
+    refundOrderValidator,
     EXPENSE_CATEGORIES,
     reorderImagesValidator,
     productIdParamValidator,

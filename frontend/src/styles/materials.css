@@ -6,7 +6,7 @@
 .materials-page {
   width: 100%;
   overflow: hidden;
-  background: var(--jp-background);
+  background: var(--jp-bg);
   color: var(--jp-text);
 }
 
@@ -23,8 +23,8 @@
   overflow: hidden;
   padding: 100px 0;
   background:
-    radial-gradient(circle at 85% 45%, rgba(84,33,119,.09), transparent 28%),
-    linear-gradient(110deg, #fff5f5 0%, #ffe6e6 100%);
+    radial-gradient(circle at 85% 45%, rgba(var(--jp-tint-rgb), 0.09), transparent 28%),
+    linear-gradient(110deg, var(--jp-surface-soft) 0%, var(--jp-bg) 100%);
 }
 
 .materials-hero-layout {
@@ -36,7 +36,7 @@
 
 .materials-eyebrow {
   display: inline-block;
-  color: var(--jp-purple);
+  color: var(--jp-heading);
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 2px;
@@ -47,19 +47,19 @@
   display: flex;
   flex-direction: column;
   margin: 23px 0 16px;
-  color: var(--jp-purple);
+  color: var(--jp-heading);
   font-size: clamp(48px, 6.2vw, 76px);
   line-height: 1.04;
   letter-spacing: -3px;
 }
 
 .materials-hero-content h1 span {
-  color: var(--jp-orange);
+  color: var(--jp-accent-text);
 }
 
 .materials-hero-content h2 {
   margin-bottom: 18px;
-  color: var(--jp-purple);
+  color: var(--jp-heading);
   font-size: clamp(17px, 2vw, 22px);
   line-height: 1.5;
 }
@@ -78,8 +78,8 @@
   gap: 11px;
   padding: 14px 22px;
   border-radius: var(--jp-radius-sm);
-  background: var(--jp-purple);
-  color: var(--jp-white);
+  background: var(--jp-primary);
+  color: var(--jp-on-primary);
   font-size: 12px;
   font-weight: 800;
   letter-spacing: .7px;
@@ -87,7 +87,7 @@
 }
 
 .materials-primary-link:hover {
-  background: var(--jp-purple-hover);
+  background: var(--jp-primary-hover);
   transform: translateY(-3px);
   box-shadow: var(--jp-shadow-md);
 }
@@ -103,13 +103,13 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: var(--jp-purple);
+  color: var(--jp-heading);
   font-size: 12px;
   font-weight: 700;
 }
 
 .materials-hero-points svg {
-  color: var(--jp-orange);
+  color: var(--jp-accent-text);
 }
 
 /* HERO VISUAL */
@@ -123,7 +123,7 @@
 
 .materials-orbit {
   position: absolute;
-  border: 1px solid rgba(84,33,119,.13);
+  border: 1px solid rgba(var(--jp-tint-rgb), 0.13);
   border-radius: 50%;
 }
 
@@ -136,7 +136,7 @@
   width: 410px;
   height: 410px;
   border-style: dashed;
-  border-color: rgba(255,162,57,.3);
+  border-color: rgba(var(--jp-gold-rgb), 0.3);
 }
 
 .materials-visual-card {
@@ -148,11 +148,11 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  border: 1px solid rgba(255,255,255,.9);
+  border: 1px solid rgba(var(--jp-surface-rgb), 0.9);
   border-radius: 25px;
-  background: rgba(255,255,255,.78);
+  background: rgba(var(--jp-surface-rgb), 0.78);
   backdrop-filter: blur(12px);
-  box-shadow: 0 22px 55px rgba(84,33,119,.13);
+  box-shadow: 0 22px 55px rgba(var(--jp-shadow-rgb), 0.13);
   transform: rotate(-3deg);
   transition: var(--jp-transition);
 }
@@ -167,7 +167,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  color: var(--jp-purple);
+  color: var(--jp-heading);
   font-size: 9px;
   font-weight: 900;
   letter-spacing: 1.2px;
@@ -180,12 +180,12 @@
   height: 150px;
   margin: auto;
   border-radius: 38px;
-  color: var(--jp-purple);
-  background: linear-gradient(145deg, #f4ecf8, #fff3e2);
+  color: var(--jp-heading);
+  background: linear-gradient(145deg, var(--jp-surface-muted), rgba(var(--jp-primary-rgb), 0.08));
 }
 
 .materials-visual-bottom span:nth-child(2) {
-  color: var(--jp-orange);
+  color: var(--jp-accent-text);
 }
 
 .materials-floating-tag {
@@ -199,8 +199,8 @@
   padding: 14px 19px;
   border: 1px solid var(--jp-border);
   border-radius: 12px;
-  background: var(--jp-white);
-  color: var(--jp-purple);
+  background: var(--jp-surface);
+  color: var(--jp-heading);
   box-shadow: var(--jp-shadow-md);
   font-size: 10px;
   font-weight: 900;
@@ -208,14 +208,14 @@
 }
 
 .materials-floating-tag svg {
-  color: var(--jp-orange);
+  color: var(--jp-accent-text);
 }
 
 /* MATERIALS SECTION */
 
 .materials-section {
   padding: 95px 0 105px;
-  background: var(--jp-background);
+  background: var(--jp-bg);
 }
 
 .materials-section-heading,
@@ -227,7 +227,7 @@
 .materials-section-heading h2,
 .materials-spec-heading h2 {
   margin: 17px 0 15px;
-  color: var(--jp-purple);
+  color: var(--jp-heading);
   font-size: clamp(34px, 4.5vw, 52px);
   line-height: 1.2;
   letter-spacing: -1.8px;
@@ -235,7 +235,7 @@
 
 .materials-section-heading h2 span,
 .materials-spec-heading h2 span {
-  color: var(--jp-orange);
+  color: var(--jp-accent-text);
 }
 
 .materials-section-heading p,
@@ -263,14 +263,14 @@
   padding: 26px;
   border: 1px solid var(--jp-border);
   border-radius: var(--jp-radius-lg);
-  background: linear-gradient(145deg, #fff 0%, #fffafa 100%);
+  background: linear-gradient(145deg, var(--jp-surface) 0%, var(--jp-surface-soft) 100%);
   box-shadow: var(--jp-shadow-sm);
   transition: transform .35s ease, box-shadow .35s ease, border-color .35s ease;
 }
 
 .materials-card:hover {
   transform: translateY(-7px);
-  border-color: var(--jp-border-strong);
+  border-color: rgba(var(--jp-tint-rgb), 0.2);
   box-shadow: var(--jp-shadow-md);
 }
 
@@ -281,7 +281,7 @@
   width: 75px;
   height: 4px;
   border-radius: 0 0 8px 0;
-  background: linear-gradient(90deg, var(--jp-purple), var(--jp-orange));
+  background: linear-gradient(90deg, var(--jp-ink), var(--jp-primary));
   transition: width .35s ease;
 }
 
@@ -297,7 +297,7 @@
 }
 
 .materials-number {
-  color: var(--jp-orange);
+  color: var(--jp-accent-text);
   font-size: 13px;
   font-weight: 900;
   letter-spacing: 2px;
@@ -309,20 +309,20 @@
   display: grid;
   place-items: center;
   border-radius: 17px;
-  color: var(--jp-purple);
-  background: var(--jp-surface-purple);
+  color: var(--jp-heading);
+  background: var(--jp-surface-muted);
   transition: var(--jp-transition);
 }
 
 .materials-card:hover .materials-card-icon {
-  color: var(--jp-white);
-  background: var(--jp-purple);
+  color: var(--jp-on-primary);
+  background: var(--jp-primary-hover);
   transform: rotate(-5deg);
 }
 
 .materials-code {
   margin-bottom: 8px;
-  color: var(--jp-orange);
+  color: var(--jp-accent-text);
   font-size: 38px;
   font-weight: 900;
   letter-spacing: -1px;
@@ -330,14 +330,14 @@
 
 .materials-card h3 {
   margin-bottom: 12px;
-  color: var(--jp-purple);
+  color: var(--jp-heading);
   font-size: 17px;
   line-height: 1.5;
 }
 
 .materials-card h4 {
   margin-bottom: 14px;
-  color: var(--jp-purple);
+  color: var(--jp-heading);
   font-size: 14px;
   line-height: 1.6;
 }
@@ -369,7 +369,7 @@
 .materials-feature svg {
   flex-shrink: 0;
   margin-top: 2px;
-  color: var(--jp-orange);
+  color: var(--jp-accent-text);
 }
 
 .materials-card-footer {
@@ -381,7 +381,7 @@
 .materials-card-footer > span {
   display: block;
   margin-bottom: 13px;
-  color: var(--jp-purple);
+  color: var(--jp-heading);
   font-size: 10px;
   font-weight: 900;
   letter-spacing: 1.5px;
@@ -396,8 +396,8 @@
 .materials-tags span {
   padding: 8px 11px;
   border-radius: 30px;
-  background: var(--jp-surface-purple);
-  color: var(--jp-purple);
+  background: var(--jp-surface-muted);
+  color: var(--jp-heading);
   font-size: 10px;
   font-weight: 700;
   line-height: 1.4;
@@ -422,7 +422,7 @@
   padding: 24px;
   border: 1px solid var(--jp-border);
   border-radius: var(--jp-radius-md);
-  background: var(--jp-white);
+  background: var(--jp-surface);
   box-shadow: var(--jp-shadow-sm);
   transition: var(--jp-transition);
 }
@@ -440,7 +440,7 @@
 }
 
 .materials-spec-top > span {
-  color: var(--jp-orange);
+  color: var(--jp-accent-text);
   font-size: 12px;
   font-weight: 900;
   letter-spacing: 1px;
@@ -452,8 +452,8 @@
   display: grid;
   place-items: center;
   border-radius: 13px;
-  color: var(--jp-purple);
-  background: var(--jp-surface-purple);
+  color: var(--jp-heading);
+  background: var(--jp-surface-muted);
 }
 
 .materials-spec-card > p {
@@ -465,14 +465,14 @@
 
 .materials-spec-card h3 {
   margin-bottom: 11px;
-  color: var(--jp-purple);
+  color: var(--jp-heading);
   font-size: 18px;
   line-height: 1.55;
   overflow-wrap: anywhere;
 }
 
 .materials-spec-detail {
-  color: var(--jp-light-text);
+  color: var(--jp-muted);
   font-size: 10px;
   line-height: 1.6;
 }
@@ -485,7 +485,7 @@
   padding: 23px 27px;
   border: 1px solid var(--jp-border);
   border-radius: var(--jp-radius-md);
-  background: var(--jp-white);
+  background: var(--jp-surface);
   box-shadow: var(--jp-shadow-sm);
 }
 
@@ -496,13 +496,13 @@
   place-items: center;
   flex-shrink: 0;
   border-radius: 14px;
-  color: var(--jp-purple);
-  background: var(--jp-surface-purple);
+  color: var(--jp-heading);
+  background: var(--jp-surface-muted);
 }
 
 .materials-filament-note h3 {
   margin-bottom: 5px;
-  color: var(--jp-purple);
+  color: var(--jp-heading);
   font-size: 14px;
 }
 
@@ -514,7 +514,7 @@
 .materials-filament-note > strong {
   margin-left: auto;
   flex-shrink: 0;
-  color: var(--jp-orange);
+  color: var(--jp-accent-text);
   font-size: 25px;
   font-weight: 900;
 }
@@ -523,7 +523,7 @@
 
 .materials-closing {
   padding: 85px 0;
-  background: linear-gradient(110deg, #f4ecf8, #fff0e4);
+  background: linear-gradient(110deg, var(--jp-surface-muted), rgba(var(--jp-primary-rgb), 0.08));
 }
 
 .materials-closing-inner {
@@ -539,21 +539,21 @@
   place-items: center;
   margin: 23px auto;
   border-radius: 21px;
-  color: var(--jp-purple);
-  background: rgba(255,255,255,.85);
+  color: var(--jp-heading);
+  background: rgba(var(--jp-surface-rgb), 0.85);
   box-shadow: var(--jp-shadow-sm);
 }
 
 .materials-closing h2 {
   margin-bottom: 16px;
-  color: var(--jp-purple);
+  color: var(--jp-heading);
   font-size: clamp(29px, 4.5vw, 45px);
   line-height: 1.35;
   letter-spacing: -1px;
 }
 
 .materials-closing h2 span {
-  color: var(--jp-orange);
+  color: var(--jp-accent-text);
 }
 
 .materials-closing-inner > p {
@@ -568,8 +568,8 @@
   gap: 10px;
   padding: 14px 23px;
   border-radius: var(--jp-radius-sm);
-  background: var(--jp-purple);
-  color: var(--jp-white);
+  background: var(--jp-ink);
+  color: #FFFFFF;
   font-size: 11px;
   font-weight: 800;
   letter-spacing: .8px;
@@ -577,7 +577,7 @@
 }
 
 .materials-closing-link:hover {
-  background: var(--jp-purple-hover);
+  background: var(--jp-ink);
   transform: translateY(-3px);
   box-shadow: var(--jp-shadow-md);
 }
@@ -780,7 +780,6 @@
     }
 }
 
-
 /* COMPACT CLOSING SECTION */
 
 .materials-closing {
@@ -819,7 +818,6 @@
         padding: 35px 0 !important;
     }
 }
-
 
 /* EXTRA COMPACT CLOSING SECTION */
 
@@ -868,7 +866,6 @@
     }
 }
 
-
 /* CLOSING HEADING - MAXIMUM 2 LINES */
 
 .materials-closing h2 {
@@ -887,7 +884,6 @@
     }
 }
 
-
 /* ==========================================
    MATERIALS CLOSING CTA
    Services Page Inspired Layout
@@ -897,8 +893,8 @@
     padding: 65px 0 !important;
     background: linear-gradient(
         110deg,
-        #f4ecf8 0%,
-        #fff0e4 100%
+        var(--jp-surface-muted) 0%,
+        rgba(var(--jp-primary-rgb), 0.08) 100%
     ) !important;
 }
 
@@ -922,14 +918,14 @@
 .materials-closing-content h2 {
     max-width: 850px;
     margin: 0 0 10px !important;
-    color: var(--jp-purple);
+    color: var(--jp-heading);
     font-size: clamp(26px, 3.2vw, 42px) !important;
     line-height: 1.25 !important;
     letter-spacing: -1px;
 }
 
 .materials-closing-content h2 span {
-    color: var(--jp-orange);
+    color: var(--jp-accent-text);
 }
 
 .materials-closing-content p {
@@ -947,8 +943,8 @@
     gap: 10px;
     padding: 17px 25px !important;
     border-radius: 9px;
-    background: var(--jp-purple);
-    color: var(--jp-white);
+    background: var(--jp-ink);
+    color: #FFFFFF;
     font-size: 11px !important;
     font-weight: 800;
     letter-spacing: .5px;
@@ -957,7 +953,7 @@
 }
 
 .materials-closing-link:hover {
-    background: var(--jp-purple-hover);
+    background: var(--jp-ink);
     transform: translateY(-3px);
     box-shadow: var(--jp-shadow-md);
 }
@@ -1004,7 +1000,6 @@
     }
 }
 
-
 /* REDUCE GAP BETWEEN SPECIFICATIONS AND CTA */
 
 .materials-spec-section {
@@ -1014,7 +1009,6 @@
 .materials-closing {
     padding-top: 35px !important;
 }
-
 
 /* REMOVE EXCESS SPACE AFTER MATERIAL CARDS */
 
@@ -1026,7 +1020,6 @@
     padding-top: 35px !important;
 }
 
-
 /* NAVBAR TO MATERIALS HERO SPACING */
 .materials-hero {
   padding-top: 145px !important;
@@ -1035,38 +1028,28 @@
 
 
 
-
-
-
 /* REDUCE SPACE BETWEEN HERO CONTENT AND MATERIAL CARDS */
 .materials-hero{padding-bottom:20px!important}
-
 
 /* REDUCE GAP BETWEEN SECTION HEADING AND MATERIAL CARDS */
 .materials-section .materials-section-heading{margin-bottom:18px!important}
 
-
 /* MINIMAL GAP ABOVE MATERIAL CARDS */
 .materials-section .materials-section-heading{margin-bottom:5px!important}
-
 
 /* INCREASE SPACE BETWEEN HERO AND MATERIALS SECTION */
 .materials-section{padding-top:125px!important}
 
-
 /* INCREASE HERO TO MATERIALS SECTION GAP */
 .materials-section{padding-top:165px!important}
-
 
 /* MINIMIZE SPACE ABOVE MATERIAL CARDS */
 .materials-section .materials-section-heading{margin-bottom:0!important;padding-bottom:0!important}
 .materials-section .materials-section-heading p{margin-bottom:0!important}
 .materials-section .materials-grid{margin-top:0!important}
 
-
 /* REDUCE VERTICAL GAP BETWEEN MATERIAL CARD ROWS */
 .materials-page .materials-grid{row-gap:10px!important}
-
 
 /* MATERIAL NUMBER AND NAME ON SAME LINE */
 .materials-card-title {
@@ -1082,7 +1065,6 @@
 .materials-card-top .materials-code {
   margin: 0;
 }
-
 
 /* COMPACT TECHNICAL SPECIFICATION CARDS */
 .materials-spec-card {
@@ -1106,7 +1088,6 @@
 .materials-spec-detail {
   line-height: 1.4 !important;
 }
-
 
 /* EXTRA COMPACT SPECIFICATION CARDS */
 .materials-spec-card {

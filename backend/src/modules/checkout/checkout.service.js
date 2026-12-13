@@ -166,6 +166,7 @@ const cancelPayment = async (supabase, orderId) => {
 };
 
 module.exports = {
+    razorpay,
     isRazorpayConfigured,
     isValidSignature,
     getQuote,

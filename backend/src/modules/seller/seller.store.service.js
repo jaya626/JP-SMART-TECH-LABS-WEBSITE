@@ -26,6 +26,15 @@ const match = (value, pattern, label) => {
     return value;
 };
 
+// GST slab included in product prices; 0 means invoices show no tax breakup.
+const GST_RATES = [0, 5, 12, 18, 28];
+const gstRate = (value) => {
+    if (value === undefined || value === null || value === "") return 0;
+    const rate = Number(value);
+    if (!GST_RATES.includes(rate)) throw new ApiError(400, "GST rate must be 0, 5, 12, 18 or 28");
+    return rate;
+};
+
 const DEFAULT_PAYMENT_METHODS = [
     { id: "upi", name: "UPI", description: "Google Pay, PhonePe, Paytm and other UPI apps", enabled: true },
     { id: "card", name: "Credit / Debit Card", description: "Visa, Mastercard, RuPay and other supported cards", enabled: true },
@@ -77,7 +86,9 @@ const SETTINGS = {
             businessName: "JP SMART TECH LABS",
             businessType: "3D Printing & Prototyping",
             gstin: "", pan: "", website: "",
-            address: "", city: "", state: "", pincode: "", country: "India"
+            address: "", city: "", state: "", pincode: "", country: "India",
+            // Invoices: GST included in prices (0 = not shown) and the default HSN code.
+            gstRate: 0, defaultHsn: ""
         },
         sanitize: (v) => ({
             businessName: text(v.businessName, 150, "Business name", { required: true }),
@@ -89,7 +100,9 @@ const SETTINGS = {
             city: text(v.city, 100, "City"),
             state: text(v.state, 100, "State"),
             pincode: match(text(v.pincode, 6, "PIN code"), /^[1-9][0-9]{5}$/, "PIN code"),
-            country: text(v.country, 60, "Country") || "India"
+            country: text(v.country, 60, "Country") || "India",
+            gstRate: gstRate(v.gstRate),
+            defaultHsn: match(text(v.defaultHsn, 8, "HSN code"), /^[0-9]{4,8}$/, "HSN code")
         })
     },
 

@@ -16,19 +16,19 @@
 
 .wishlist-page .wishlist-info h3 {
   margin: 0 0 5px;
-  color: #542177;
+  color: var(--jp-heading);
   font-size: 17px;
   font-weight: 800;
 }
 
 .wishlist-page .wishlist-info h3 span {
-  color: #ffa239;
+  color: var(--jp-accent-text);
   font-size: 13px;
 }
 
 .wishlist-page .wishlist-info p {
   margin: 0;
-  color: #706779;
+  color: var(--jp-muted);
   font-size: 11px;
 }
 
@@ -40,8 +40,8 @@
   padding: 9px 14px;
   border: 1px solid rgba(228, 77, 117, 0.2);
   border-radius: 9px;
-  background: rgba(255,255,255,0.7);
-  color: #d94d75;
+  background: rgba(var(--jp-surface-rgb), 0.7);
+  color: var(--jp-danger);
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
@@ -60,7 +60,7 @@
 }
 
 .wishlist-page .product-wishlist.active {
-  color: #e44d75;
+  color: var(--jp-danger);
 }
 
 .wishlist-page .product-wishlist.active svg {
@@ -68,35 +68,35 @@
 }
 
 .wishlist-page .add-cart-btn.added {
-  background: #ffa239;
-  color: #30283a;
+  background: var(--jp-primary);
+  color: var(--jp-on-primary);
 }
 
 .wishlist-page .shop-empty {
   min-height: 300px;
   justify-content: center;
-  background: rgba(255,255,255,0.45);
-  border: 1px solid rgba(255,255,255,0.85);
+  background: rgba(var(--jp-surface-rgb), 0.45);
+  border: 1px solid rgba(var(--jp-surface-rgb), 0.85);
   border-radius: 16px;
-  box-shadow: 0 6px 22px rgba(84,33,119,.05);
+  box-shadow: 0 6px 22px rgba(var(--jp-shadow-rgb), 0.05);
 }
 
 .wishlist-page .shop-empty > svg {
   width: 42px;
   height: 42px;
   fill: none;
-  stroke: #542177;
+  stroke: var(--jp-blue);
   stroke-width: 1.7;
 }
 
 .wishlist-page .shop-empty h3 {
   margin: 0;
-  color: #542177;
+  color: var(--jp-heading);
   font-size: 19px;
 }
 
 .wishlist-page .shop-empty p {
-  color: #706779;
+  color: var(--jp-muted);
   font-size: 12px;
 }
 
@@ -105,7 +105,7 @@
   align-items: center;
   padding: 11px 22px;
   border-radius: 9px;
-  background: #542177;
+  background: var(--jp-ink);
   color: white;
   text-decoration: none;
   font-size: 12px;
@@ -114,8 +114,8 @@
 }
 
 .wishlist-page .wishlist-shop-link:hover {
-  background: #ffa239;
-  color: #30283a;
+  background: var(--jp-primary-hover);
+  color: var(--jp-on-primary);
 }
 
 /* RESPONSIVE */
@@ -141,7 +141,6 @@
   }
 }
 
-
 /* ==========================================
    WISHLIST ADDITIONS
 ========================================== */
@@ -151,7 +150,7 @@
   margin: 12px auto;
   padding: 12px 18px;
   border-radius: 10px;
-  background: #542177;
+  background: var(--jp-ink);
   color: #ffffff;
   font-size: 14px;
   text-align: center;

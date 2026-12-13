@@ -4,6 +4,9 @@ import useShopCountsStore from "../../store/shopCountsStore";
 import useAuthSession from "../../hooks/useAuthSession";
 import { logoutUser } from "../../services/authService";
 import { NavLink, Link, useLocation, useNavigate } from "react-router-dom";
+import ThemeToggle from "../common/ThemeToggle";
+import BrandLogo from "../common/BrandLogo";
+import TopBar from "./TopBar";
 import "./Navbar.css";
 
 // Pages that need a signed-in account; logging out there returns home.
@@ -29,8 +32,9 @@ const accountLinks = {
 const navigation = [
   { name: "Home", path: "/" },
   { name: "Shop", path: "/shop" },
-  { name: "Our Services", path: "/services" },
+  { name: "Our services", path: "/services" },
   { name: "Materials", path: "/materials" },
+  { name: "Gallery", path: "/gallery" },
   { name: "Contact", path: "/contact" },
 ];
 
@@ -138,6 +142,23 @@ function Navbar() {
     setProfileOpen(false);
   };
 
+  // The top bar scrolls away; then the navbar moves up to the very top.
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 36);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  const [searchText, setSearchText] = useState("");
+  const submitSearch = (event) => {
+    event.preventDefault();
+    const query = searchText.trim();
+    closeMenus();
+    navigate(query ? `/shop?q=${encodeURIComponent(query)}` : "/shop");
+  };
+
   const toggleProfile = () => {
     setProfileOpen((previous) => !previous);
     setMenuOpen(false);
@@ -167,22 +188,19 @@ function Navbar() {
   };
 
   return (
-    <header className="navbar">
+    <>
+    <TopBar />
+    <header className={`navbar ${scrolled ? "is-scrolled" : ""}`}>
       <div className="navbar-container">
 
-        {/* BRAND - FULL LOGO IMAGE */}
+        {/* BRAND - JP MARK + NAME */}
         <Link
           to="/"
           className="navbar-brand"
           onClick={closeMenus}
-          aria-label="JP Smart Tech Labs Home"
+          aria-label="JP Smart Tech Labs home"
         >
-          <div className="brand-logo">
-            <img
-              src="/images/jp-logo.png"
-              alt="JP Smart Tech Labs - Innovate Build Automate"
-            />
-          </div>
+          <BrandLogo />
         </Link>
 
         {/* NAVIGATION */}
@@ -203,15 +221,60 @@ function Navbar() {
               {item.name}
             </NavLink>
           ))}
+
+          {/* Shown inside the mobile menu only */}
+          <NavLink
+            to="/bulk-order"
+            className={({ isActive }) => `nav-link nav-link-bulk ${isActive ? "active" : ""}`}
+            onClick={closeMenus}
+          >
+            Bulk order
+          </NavLink>
+
+          {/* On small phones the wishlist icon moves into the menu */}
+          <NavLink
+            to="/wishlist"
+            className={({ isActive }) => `nav-link nav-link-wishlist ${isActive ? "active" : ""}`}
+            onClick={closeMenus}
+          >
+            Wishlist{wishlistCount > 0 ? ` (${wishlistCount > 99 ? "99+" : wishlistCount})` : ""}
+          </NavLink>
         </nav>
+
+        {/* PRODUCT SEARCH (wide screens; the shop has its own) */}
+        <form className="navbar-search" role="search" onSubmit={submitSearch}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" />
+          </svg>
+          <input
+            type="search"
+            value={searchText}
+            onChange={(event) => setSearchText(event.target.value)}
+            placeholder="Search products, materials..."
+            aria-label="Search products"
+          />
+        </form>
 
         {/* ACTION ICONS */}
         <div className="navbar-actions">
 
+          {/* BULK ORDER */}
+          <Link to="/bulk-order" className="navbar-bulk-btn" onClick={closeMenus}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 7.5 12 3l9 4.5-9 4.5-9-4.5Z" />
+              <path d="m3 12 9 4.5 9-4.5" />
+              <path d="m3 16.5 9 4.5 9-4.5" />
+            </svg>
+            <span>Bulk order</span>
+          </Link>
+
+          <ThemeToggle className="navbar-theme-toggle" />
+
           {/* WISHLIST */}
           <Link
             to="/wishlist"
-            className="navbar-icon"
+            className="navbar-icon navbar-wishlist"
             aria-label={`Wishlist, ${wishlistCount} items`}
             title="Wishlist"
             onClick={closeMenus}
@@ -368,6 +431,7 @@ function Navbar() {
         </div>
       </div>
     </header>
+    </>
   );
 }
 

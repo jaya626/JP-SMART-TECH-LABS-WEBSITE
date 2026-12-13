@@ -1,138 +1,200 @@
-﻿
-import { Link, useLocation } from "react-router-dom";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { ArrowUp, Mail, MapPin, Phone } from "lucide-react";
+
+import { getCategories } from "../../services/categoryService";
 import "./Footer.css";
+import {
+  CONTACT_CITY,
+  CONTACT_EMAIL,
+  CONTACT_PHONE,
+  CONTACT_PHONE_LINK,
+  CONTACT_WHATSAPP,
+  SOCIAL_LINKS,
+  WHATSAPP_NUMBER,
+} from "../../data/contact";
+import SocialIcon from "../common/SocialIcon";
+
 
 const quickLinks = [
   { label: "Home", path: "/" },
+  { label: "About us", path: "/about" },
   { label: "Shop", path: "/shop" },
-  { label: "Our Services", path: "/services" },
+  { label: "Our services", path: "/services" },
   { label: "Materials", path: "/materials" },
-  { label: "Contact Us", path: "/contact" },
+  { label: "Gallery", path: "/gallery" },
+  { label: "Contact us", path: "/contact" },
 ];
 
-const productLinks = [
-  { label: "Custom Enclosures", path: "/shop" },
-  { label: "Mounting Brackets", path: "/shop" },
-  { label: "Sensor Housings", path: "/shop" },
-  { label: "Gear Kits", path: "/shop" },
+const serviceLinks = [
+  { label: "Request a quote", path: "/quote" },
+  { label: "Bulk orders (20+)", path: "/bulk-order" },
+  { label: "Price your print", path: "/customize" },
+  { label: "3D model printing", path: "/services/3d-model-printing" },
+  { label: "Engineering prototyping", path: "/services/engineering-prototyping" },
 ];
 
 const supportLinks = [
-  { label: "My Account", path: "/customer-account" },
-  { label: "My Orders", path: "/customer-account?section=orders" },
+  { label: "My account", path: "/customer-account" },
+  { label: "My orders", path: "/customer-account?section=orders" },
+  { label: "My requests", path: "/customer-account?section=requests" },
   { label: "Wishlist", path: "/wishlist" },
-  { label: "Shopping Cart", path: "/cart" },
-  { label: "Contact Support", path: "/contact" },
+  { label: "Shopping cart", path: "/cart" },
 ];
+
+const MAX_CATEGORY_LINKS = 5;
+
+function FooterColumn({ title, links }) {
+  return (
+    <nav className="footer-column" aria-label={title}>
+      <h3>{title}</h3>
+      <ul>
+        {links.map((item) => (
+          <li key={item.path + item.label}>
+            <Link to={item.path}>{item.label}</Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
 
 function Footer() {
   const currentYear = new Date().getFullYear();
-  const location = useLocation();
+  const [categoryLinks, setCategoryLinks] = useState([]);
 
+  // Real shop categories (the API caches this list), so the links always
+  // open a filtered shop page.
   useEffect(() => {
-    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
-    document.documentElement.scrollTop = 0;
-    document.body.scrollTop = 0;
-  }, [location.pathname]);
+    let active = true;
+
+    getCategories()
+      .then((response) => {
+        if (!active) return;
+        const list = Array.isArray(response?.data) ? response.data : [];
+        setCategoryLinks(
+          list.slice(0, MAX_CATEGORY_LINKS).map((category) => ({
+            label: category.name,
+            path: `/shop?category=${encodeURIComponent(category.slug)}`,
+          }))
+        );
+      })
+      .catch(() => {
+        // The column falls back to "All Products".
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const scrollToTop = () => window.scrollTo({ top: 0, behavior: "smooth" });
 
   return (
+    <>
+    <section className="footer-join" aria-labelledby="footer-join-title">
+      <div className="footer-join-inner">
+        <div>
+          <h2 id="footer-join-title">Join the JP Smart Tech Labs family</h2>
+          <p>New products, print tips and workshop updates, on the channels you already use.</p>
+        </div>
+
+        <ul className="footer-join-social" aria-label="Follow us">
+          {SOCIAL_LINKS.filter((link) => link.id !== "whatsapp").map((link) => (
+            <li key={link.id}>
+              <a href={link.href} target="_blank" rel="noopener noreferrer" aria-label={link.label} title={link.label}>
+                <SocialIcon id={link.id} size={20} />
+              </a>
+            </li>
+          ))}
+        </ul>
+
+        <a className="footer-join-whatsapp" href={CONTACT_WHATSAPP} target="_blank" rel="noopener noreferrer">
+          <SocialIcon id="whatsapp" size={26} />
+          <span>
+            <strong>Join on WhatsApp</strong>
+            <small>For custom quotes: {WHATSAPP_NUMBER}</small>
+          </span>
+        </a>
+      </div>
+    </section>
+
     <footer className="site-footer">
       <div className="footer-container">
-
-        {/* MAIN FOOTER CONTENT */}
         <div className="footer-main">
-
-          {/* BRAND INFORMATION */}
+          {/* BRAND AND CONTACT */}
           <div className="footer-brand">
-            <Link to="/" className="footer-brand-link">
-              <img className="footer-brand-logo" src="/images/g.png" alt="JP Smart Tech Labs" />
+            <Link to="/" className="footer-brand-link" aria-label="JP SMART TECH LABS home">
+              <img className="footer-brand-logo" src="/brand/jp-logo-full.webp" alt="JP SMART TECH LABS - Innovate, Build, Automate" width="240" height="139" loading="lazy" decoding="async" />
             </Link>
 
             <p className="footer-description">
-              Turning innovative ideas into practical solutions through
-              precision engineering, smart technology and custom-built
-              products.
+              Custom 3D printing, smart products and automation,
+              designed and made to order in our Coimbatore workshop.
             </p>
 
-            <Link to="/contact" className="footer-contact-btn">
-              Let's Work Together
-              <span aria-hidden="true"></span>
-            </Link>
-            
-          </div>
-
-          {/* QUICK LINKS */}
-          <div className="footer-column">
-            <h3>Quick Links</h3>
-
-            <ul>
-              {quickLinks.map((item) => (
-                <li key={item.label}>
-                  <Link to={item.path} onClick={() => setTimeout(() => window.scrollTo({ top: 0, behavior: "smooth" }), 100)}>{item.label}</Link>
-                </li>
-              ))}
+            <ul className="footer-contact-list">
+              <li>
+                <Mail size={15} aria-hidden="true" />
+                <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+              </li>
+              <li>
+                <Phone size={15} aria-hidden="true" />
+                <a href={CONTACT_PHONE_LINK}>{CONTACT_PHONE}</a>
+              </li>
+              <li>
+                <MapPin size={15} aria-hidden="true" />
+                <span>{CONTACT_CITY}</span>
+              </li>
             </ul>
           </div>
 
-          {/* PRODUCT CATEGORIES */}
-          <div className="footer-column">
-            <h3>Our Products</h3>
+          <FooterColumn title="Explore" links={quickLinks} />
 
-            <ul>
-              {productLinks.map((item) => (
-                <li key={item.label}>
-                  <Link to={item.path} onClick={() => setTimeout(() => window.scrollTo({ top: 0, behavior: "smooth" }), 100)}>{item.label}</Link>
-                </li>
-              ))}
-            </ul>
-          </div>
+          <FooterColumn
+            title="Shop by category"
+            links={[...categoryLinks, { label: "All products", path: "/shop" }]}
+          />
 
-          {/* CUSTOMER SUPPORT */}
-          <div className="footer-column">
-            <h3>Customer Support</h3>
+          <FooterColumn title="Services" links={serviceLinks} />
 
-            <ul>
-              {supportLinks.map((item) => (
-                <li key={item.label}>
-                  <Link to={item.path} onClick={() => setTimeout(() => window.scrollTo({ top: 0, behavior: "smooth" }), 100)}>{item.label}</Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-
+          <FooterColumn title="Your account" links={supportLinks} />
         </div>
 
-        {/* BOTTOM FOOTER */}
+        {/* BOTTOM BAR */}
         <div className="footer-bottom">
-          <p>
-            {currentYear} JP Smart Tech Labs. All rights reserved.
+          <p className="footer-copyright">
+            © {currentYear} JP SMART TECH LABS. All rights reserved.
           </p>
 
-          <div className="footer-tagline-social"><p className="footer-tagline">
-            Designed with precision. Built for possibilities.
-          </p><div className="footer-social-links"><a href="https://wa.me/918600635597" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" title="WhatsApp"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12.04 2a9.94 9.94 0 0 0-8.52 15.05L2 22l5.12-1.35A10 10 0 1 0 12.04 2Zm0 18.1a8.1 8.1 0 0 1-4.13-1.13l-.3-.18-3.05.8.82-2.97-.2-.32A8.1 8.1 0 1 1 12.04 20.1Zm4.45-6.07c-.24-.12-1.44-.71-1.67-.79-.22-.08-.39-.12-.55.12-.17.25-.64.79-.78.95-.15.17-.29.19-.54.06-.24-.12-1.03-.38-1.96-1.2-.72-.64-1.21-1.43-1.35-1.68-.15-.25-.02-.38.11-.5.11-.11.24-.29.36-.43.12-.14.16-.25.24-.41.08-.16.04-.3-.02-.43-.06-.12-.55-1.33-.75-1.82-.2-.48-.4-.41-.55-.42h-.47c-.16 0-.43.06-.66.3-.22.25-.86.84-.86 2.04s.88 2.37 1 2.53c.12.17 1.72 2.62 4.17 3.68.58.25 1.04.41 1.4.52.58.19 1.11.16 1.53.1.47-.07 1.44-.59 1.65-1.16.2-.58.2-1.07.14-1.17-.06-.1-.22-.16-.47-.29Z"/></svg></a><a href="https://www.instagram.com/jp_smart_tech_/" target="_blank" rel="noopener noreferrer" aria-label="Instagram" title="Instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="18" cy="6" r="1" fill="currentColor" stroke="none"/></svg></a></div>
-          <Link to="/terms-and-conditions" className="footer-terms-link">Terms &amp; Conditions</Link></div>
+          <div className="footer-social-links">
+            {SOCIAL_LINKS.map((link) => (
+              <a
+                key={link.id}
+                href={link.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={link.label}
+                title={link.label}
+              >
+                <SocialIcon id={link.id} size={18} />
+              </a>
+            ))}
+          </div>
 
-          <Link to="/" className="footer-back-to-top">
-            Back to Home 
-          </Link>
+          <nav className="footer-legal-links" aria-label="Legal">
+            <Link to="/privacy-policy">Privacy policy</Link>
+            <Link to="/terms-and-conditions">Terms and conditions</Link>
+          </nav>
+
+          <button type="button" className="footer-back-to-top" onClick={scrollToTop}>
+            Back to top <ArrowUp size={13} aria-hidden="true" />
+          </button>
         </div>
-
       </div>
     </footer>
+    </>
   );
 }
 
 export default Footer;
-
-
-
-
-
-
-
-
-
-
-

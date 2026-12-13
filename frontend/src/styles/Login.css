@@ -23,24 +23,23 @@
   background:
     radial-gradient(
       circle at 12% 20%,
-      rgba(255, 139, 66, 0.12),
+      rgba(var(--jp-gold-rgb), 0.12),
       transparent 34%
     ),
     radial-gradient(
       circle at 88% 82%,
-      rgba(106, 42, 145, 0.12),
+      rgba(var(--jp-tint-rgb), 0.12),
       transparent 36%
     ),
     linear-gradient(
       135deg,
-      #fff8f5 0%,
-      #f8f1fc 55%,
-      #fff8f3 100%
+      rgba(var(--jp-primary-rgb), 0.08) 0%,
+      var(--jp-surface-muted) 55%,
+      rgba(var(--jp-primary-rgb), 0.08) 100%
     );
 
-  font-family: "Inter", sans-serif;
+  font-family: var(--jp-font);
 }
-
 
 /* ============================================
    LOGIN CARD
@@ -54,18 +53,17 @@
 
   padding: 23px 34px 17px;
 
-  background: rgba(255, 255, 255, 0.96);
+  background: rgba(var(--jp-surface-rgb), 0.96);
 
-  border: 1px solid rgba(255, 255, 255, 0.95);
+  border: 1px solid rgba(var(--jp-surface-rgb), 0.95);
   border-radius: 19px;
 
   box-shadow:
-    0 14px 42px rgba(78, 33, 112, 0.09),
-    0 3px 12px rgba(255, 139, 50, 0.04);
+    0 14px 42px rgba(var(--jp-shadow-rgb), 0.09),
+    0 3px 12px rgba(var(--jp-shadow-rgb), 0.04);
 
   backdrop-filter: blur(15px);
 }
-
 
 /* ============================================
    LOGIN HEADING
@@ -90,8 +88,8 @@
 
   background: linear-gradient(
     135deg,
-    #54217a,
-    #793da0
+    var(--jp-ink),
+    var(--jp-ink)
   );
 
   color: #ffffff;
@@ -101,15 +99,15 @@
   letter-spacing: -1px;
 
   box-shadow:
-    0 5px 13px rgba(84, 33, 122, 0.17);
+    0 5px 13px rgba(var(--jp-shadow-rgb), 0.17);
 }
 
 .login-heading h1 {
   margin: 0 0 6px;
 
-  color: #54217a;
+  color: var(--jp-heading);
 
-  font-family: Georgia, serif;
+  font-family: var(--jp-font-display);
   font-size: 27px;
   font-weight: 700;
 }
@@ -117,11 +115,10 @@
 .login-heading p {
   margin: 0;
 
-  color: #83738e;
+  color: var(--jp-muted);
   font-size: 12px;
   line-height: 1.5;
 }
-
 
 /* ============================================
    FORM FIELDS
@@ -136,7 +133,7 @@
 
   margin-bottom: 7px;
 
-  color: #432354;
+  color: var(--jp-heading);
   font-size: 12px;
   font-weight: 650;
 }
@@ -153,29 +150,29 @@
 
   padding: 0 12px;
 
-  border: 1px solid #e5d9ed;
+  border: 1px solid var(--jp-border);
   border-radius: 9px;
 
-  background: #ffffff;
+  background: var(--jp-surface);
 
   transition: all 0.25s ease;
 }
 
 .login-input-wrap:hover {
-  border-color: #c8b3d6;
+  border-color: var(--jp-blue);
 }
 
 .login-input-wrap:focus-within {
-  border-color: #713a94;
+  border-color: var(--jp-blue);
 
   box-shadow:
-    0 0 0 3px rgba(106, 43, 145, 0.09);
+    0 0 0 3px rgba(var(--jp-shadow-rgb), 0.09);
 }
 
 .input-icon {
   flex-shrink: 0;
 
-  color: #895ba4;
+  color: var(--jp-blue-text);
   font-size: 17px;
 }
 
@@ -191,13 +188,13 @@
 
   background: transparent;
 
-  color: #382047;
+  color: var(--jp-heading);
   font-family: inherit;
   font-size: 12px;
 }
 
 .login-input-wrap input::placeholder {
-  color: #aaa0b2;
+  color: var(--jp-light-text);
 }
 
 /* Autofill styling */
@@ -206,7 +203,7 @@
 .login-input-wrap input:-webkit-autofill:hover,
 .login-input-wrap input:-webkit-autofill:focus {
   -webkit-box-shadow: 0 0 0 1000px #ffffff inset;
-  -webkit-text-fill-color: #382047;
+  -webkit-text-fill-color: var(--jp-heading);
 }
 
 /* Password visibility */
@@ -219,7 +216,7 @@
   border: none;
   background: transparent;
 
-  color: #713a94;
+  color: var(--jp-heading);
 
   cursor: pointer;
 
@@ -231,9 +228,8 @@
 }
 
 .password-toggle:hover {
-  color: #ef8737;
+  color: var(--jp-accent-text);
 }
-
 
 /* ============================================
    REMEMBER ME / FORGOT PASSWORD
@@ -254,7 +250,7 @@
   align-items: center;
   gap: 6px;
 
-  color: #776a80;
+  color: var(--jp-muted);
   font-size: 11px;
 
   cursor: pointer;
@@ -266,13 +262,13 @@
 
   margin: 0;
 
-  accent-color: #642b87;
+  accent-color: var(--jp-blue);
   cursor: pointer;
 }
 
 .login-options a,
 .register-text a {
-  color: #6a2b91;
+  color: var(--jp-heading);
 
   text-decoration: none;
 
@@ -284,10 +280,9 @@
 
 .login-options a:hover,
 .register-text a:hover {
-  color: #f18a36;
+  color: var(--jp-accent-text);
   text-decoration: underline;
 }
-
 
 /* ============================================
    CLOUDFLARE TURNSTILE
@@ -320,12 +315,12 @@
   align-items: center;
   gap: 10px;
 
-  border: 1px solid #e7dced;
+  border: 1px solid var(--jp-border);
   border-radius: 9px;
 
-  background: #faf7fc;
+  background: var(--jp-surface-soft);
 
-  color: #70428a;
+  color: var(--jp-heading);
 }
 
 .captcha-symbol {
@@ -340,22 +335,21 @@
 }
 
 .turnstile-placeholder strong {
-  color: #54217a;
+  color: var(--jp-heading);
   font-size: 11px;
 }
 
 .turnstile-placeholder small {
-  color: #97889e;
+  color: var(--jp-muted);
   font-size: 9px;
 }
 
 .security-icon {
   margin-left: auto;
 
-  color: #6a2b91;
+  color: var(--jp-heading);
   font-size: 18px;
 }
-
 
 /* ============================================
    LOGIN MESSAGE
@@ -364,13 +358,12 @@
 .login-message {
   margin: 0 0 11px;
 
-  color: #bd692d;
+  color: var(--jp-accent-text);
 
   font-size: 11px;
   line-height: 1.5;
   text-align: center;
 }
-
 
 /* ============================================
    LOGIN BUTTON
@@ -390,11 +383,11 @@
 
   background: linear-gradient(
     110deg,
-    #54217a,
-    #713596
+    var(--jp-primary),
+    var(--jp-primary)
   );
 
-  color: #ffffff;
+  color: var(--jp-on-primary);
 
   font-family: inherit;
   font-size: 13px;
@@ -408,12 +401,12 @@
 .login-submit:hover {
   background: linear-gradient(
     110deg,
-    #713596,
-    #e98739
+    var(--jp-primary-hover),
+    var(--jp-primary-hover)
   );
 
   box-shadow:
-    0 6px 17px rgba(84, 33, 122, 0.18);
+    0 6px 17px rgba(var(--jp-shadow-rgb), 0.18);
 
   transform: translateY(-1px);
 }
@@ -425,7 +418,6 @@
 .login-submit span {
   font-size: 17px;
 }
-
 
 /* ============================================
    OR DIVIDER
@@ -443,16 +435,15 @@
   flex: 1;
   height: 1px;
 
-  background: #e9e0ed;
+  background: var(--jp-surface-muted);
 }
 
 .login-divider p {
   margin: 0;
 
-  color: #a093a9;
+  color: var(--jp-muted);
   font-size: 10px;
 }
-
 
 /* ============================================
    GOOGLE LOGIN
@@ -467,12 +458,12 @@
   justify-content: center;
   gap: 11px;
 
-  border: 1px solid #e4d9eb;
+  border: 1px solid var(--jp-border);
   border-radius: 9px;
 
-  background: #ffffff;
+  background: var(--jp-surface);
 
-  color: #48265c;
+  color: var(--jp-heading);
 
   font-family: inherit;
   font-size: 12px;
@@ -484,11 +475,11 @@
 }
 
 .google-login:hover {
-  border-color: #9d70b8;
-  background: #faf7fc;
+  border-color: var(--jp-blue);
+  background: var(--jp-surface-soft);
 
   box-shadow:
-    0 3px 10px rgba(84, 33, 122, 0.06);
+    0 3px 10px rgba(var(--jp-shadow-rgb), 0.06);
 }
 
 .google-icon {
@@ -498,7 +489,6 @@
   font-weight: 800;
 }
 
-
 /* ============================================
    REGISTRATION LINK
 ============================================ */
@@ -506,13 +496,12 @@
 .register-text {
   margin: 17px 0 0;
 
-  color: #8c8193;
+  color: var(--jp-muted);
 
   text-align: center;
   font-size: 11px;
   line-height: 1.5;
 }
-
 
 /* ============================================
    SECURITY FOOTER
@@ -521,16 +510,15 @@
 .login-security {
   margin: 12px 0 0;
 
-  color: #aaa0b0;
+  color: var(--jp-light-text);
 
   text-align: center;
   font-size: 9px;
 }
 
 .login-security span {
-  color: #e78a3b;
+  color: var(--jp-accent-text);
 }
-
 
 /* ============================================
    TABLET RESPONSIVE
@@ -546,7 +534,6 @@
     max-width: 420px;
   }
 }
-
 
 /* ============================================
    MOBILE RESPONSIVE
@@ -588,7 +575,6 @@
   }
 }
 
-
 /* ============================================
    SMALL MOBILE SCREENS
 ============================================ */
@@ -607,7 +593,6 @@
     font-size: 10px;
   }
 }
-
 
 /* ============================================
    SHORT DESKTOP SCREENS
@@ -659,7 +644,6 @@
   }
 }
 
-
 /* ============================================
    ACCESSIBILITY
 ============================================ */
@@ -668,7 +652,7 @@
 .google-login:focus-visible,
 .password-toggle:focus-visible,
 .login-options a:focus-visible {
-  outline: 3px solid rgba(255, 138, 50, 0.45);
+  outline: 3px solid rgba(var(--jp-gold-rgb), 0.45);
   outline-offset: 3px;
 }
 
@@ -698,7 +682,7 @@
   padding: 4px;
   margin-bottom: 25px;
 
-  background: #f3f1f5;
+  background: var(--jp-surface-muted);
   border-radius: 11px;
 }
 
@@ -716,7 +700,7 @@
 
   background: transparent;
 
-  color: #81748a;
+  color: var(--jp-muted);
 
   font-family: inherit;
   font-size: 13px;
@@ -734,22 +718,22 @@
 }
 
 .role-tab:hover {
-  color: #54217a;
+  color: var(--jp-heading);
 }
 
 .role-tab.active {
-  background: #ffffff;
+  background: var(--jp-surface);
 
-  color: #54217a;
+  color: var(--jp-heading);
 
-  border: 2px solid #f19a27;
+  border: 2px solid var(--jp-primary);
 
   box-shadow:
-    0 2px 8px rgba(84, 33, 122, 0.08);
+    0 2px 8px rgba(var(--jp-shadow-rgb), 0.08);
 }
 
 .role-tab:focus-visible {
-  outline: 3px solid rgba(84, 33, 122, 0.2);
+  outline: 3px solid rgba(var(--jp-tint-rgb), 0.2);
   outline-offset: 2px;
 }
 
@@ -772,14 +756,13 @@
   }
 }
 
-
 /* ============================================
    AUTH PAGE ADDITIONS
    (success notices, password recovery pages)
 ============================================ */
 
 .login-message.success {
-  color: #2f7d4f;
+  color: var(--jp-success);
 }
 
 a.login-submit {
@@ -801,7 +784,7 @@ a.login-submit {
 
   list-style: none;
 
-  color: #8c8193;
+  color: var(--jp-muted);
   font-size: 11px;
 }
 
@@ -810,7 +793,7 @@ a.login-submit {
 }
 
 .password-rules li.met {
-  color: #2f7d4f;
+  color: var(--jp-success);
 }
 
 .password-rules li.met::before {
@@ -832,4 +815,20 @@ a.login-submit {
 .login-inline-action:disabled {
   opacity: .6;
   cursor: wait;
+}
+
+
+/* JP mark inside the logo tile */
+.login-logo img {
+  width: 76%;
+  height: auto;
+}
+
+/* Workbench theme (keep last): paper with the build-plate grid */
+.login-page {
+  background-color: var(--jp-bg) !important;
+  background-image:
+    linear-gradient(var(--jp-grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--jp-grid-line) 1px, transparent 1px) !important;
+  background-size: 12px 12px !important;
 }

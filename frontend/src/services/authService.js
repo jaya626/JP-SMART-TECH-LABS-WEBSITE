@@ -111,12 +111,15 @@ export const requestPasswordReset = async (email) => {
   return response.data.message;
 };
 
-// Sets a new password using the recovery token from the emailed link.
-export const resetPassword = async ({ recoveryToken, password, confirmPassword }) => {
+// Sets a new password using the token from the emailed link
+// (tokenHash: our Resend link; recoveryToken: Supabase's own link).
+export const resetPassword = async ({ recoveryToken, tokenHash, password, confirmPassword }) => {
   const response = await api.post(
     "/auth/reset-password",
-    { password, confirmPassword },
-    { headers: { Authorization: `Bearer ${recoveryToken}` } }
+    { password, confirmPassword, ...(tokenHash ? { token: tokenHash } : {}) },
+    recoveryToken
+      ? { headers: { Authorization: `Bearer ${recoveryToken}` } }
+      : undefined
   );
 
   return response.data.message;

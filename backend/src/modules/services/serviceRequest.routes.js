@@ -1,0 +1,65 @@
+const express = require("express");
+const rateLimit = require("express-rate-limit");
+
+const authenticate = require("../../middleware/authenticate");
+const authorize = require("../../middleware/authorize");
+const validateRequest = require("../../middleware/validateRequest");
+const { supabaseAdmin } = require("../../database/supabase");
+
+const service = require("./serviceRequest.service");
+const { createServiceRequestValidator } = require("./serviceRequest.validators");
+const { uploadRequestFile } = require("./serviceRequest.upload");
+
+const router = express.Router();
+
+// Custom print requests with file uploads: a few per hour is plenty.
+const submitLimiter = rateLimit({
+    windowMs: 60 * 60 * 1000,
+    limit: 15,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { success: false, message: "Too many requests sent. Please try again later." }
+});
+
+router.use(authenticate, authorize("customer"));
+
+// GET /api/v1/service-requests: the customer's own requests
+router.get("/", async (req, res, next) => {
+    try {
+        const data = await service.listMyServiceRequests(req.supabase, req.user.id);
+        res.status(200).json({ success: true, message: "Requests loaded", data });
+    } catch (error) {
+        next(error);
+    }
+});
+
+// POST /api/v1/service-requests (multipart/form-data, optional "file")
+router.post(
+    "/",
+    submitLimiter,
+    uploadRequestFile,
+    createServiceRequestValidator,
+    validateRequest,
+    async (req, res, next) => {
+        try {
+            const { data: profile } = await supabaseAdmin
+                .from("profiles")
+                .select("full_name, email")
+                .eq("id", req.user.id)
+                .maybeSingle();
+
+            const data = await service.createServiceRequest(
+                req.supabase,
+                { id: req.user.id, email: profile?.email || req.user.email, name: profile?.full_name },
+                req.body,
+                req.file
+            );
+
+            res.status(201).json({ success: true, message: "Request sent", data });
+        } catch (error) {
+            next(error);
+        }
+    }
+);
+
+module.exports = router;

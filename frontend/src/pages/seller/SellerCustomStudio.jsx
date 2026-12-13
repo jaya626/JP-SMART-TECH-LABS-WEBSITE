@@ -147,6 +147,8 @@ const toViewRequest = (request) => {
     submittedAt: request.submitted_at || request.created_at,
     quotedAt: request.quoted_at,
     completedAt: request.completed_at,
+    isBulk: requirements.service === "bulk-order",
+    bulk: requirements.bulk || null,
   };
 };
 
@@ -576,7 +578,10 @@ export default function SellerCustomStudio() {
                   </td>
 
                   <td>
-                    <strong>{request.project}</strong>
+                    <strong>
+                      {request.isBulk && <span className="custom-bulk-badge">BULK</span>}
+                      {request.project}
+                    </strong>
                     <small>{request.quantity} item(s)</small>
                   </td>
 
@@ -768,6 +773,51 @@ export default function SellerCustomStudio() {
                 <p className="custom-description">
                   {selectedRequest.description || "No description provided."}
                 </p>
+
+                {selectedRequest.isBulk && selectedRequest.bulk && (
+                  <div className="custom-detail-grid custom-bulk-details">
+                    {selectedRequest.bulk.productName && (
+                      <div>
+                        <span>Product</span>
+                        <strong>
+                          {selectedRequest.bulk.productId ? (
+                            <a href={`/product/${selectedRequest.bulk.productId}`} target="_blank" rel="noreferrer">
+                              {selectedRequest.bulk.productName}
+                            </a>
+                          ) : (
+                            selectedRequest.bulk.productName
+                          )}
+                        </strong>
+                      </div>
+                    )}
+                    {selectedRequest.bulk.companyName && (
+                      <div>
+                        <span>Company</span>
+                        <strong>{selectedRequest.bulk.companyName}</strong>
+                      </div>
+                    )}
+                    {selectedRequest.bulk.gstin && (
+                      <div>
+                        <span>GSTIN</span>
+                        <strong>{selectedRequest.bulk.gstin}</strong>
+                      </div>
+                    )}
+                    {selectedRequest.bulk.phone && (
+                      <div>
+                        <span>Phone</span>
+                        <strong>
+                          <a href={`tel:${selectedRequest.bulk.phone}`}>{selectedRequest.bulk.phone}</a>
+                        </strong>
+                      </div>
+                    )}
+                    {selectedRequest.bulk.deliveryCity && (
+                      <div>
+                        <span>Deliver To</span>
+                        <strong>{selectedRequest.bulk.deliveryCity}</strong>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 <div className="custom-detail-grid">
                   <div>

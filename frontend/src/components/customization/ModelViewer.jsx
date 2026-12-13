@@ -58,7 +58,7 @@ function ModelViewer({ file, color = "red", onModelInfo }) {
     if (!mount) return;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color("#111827");
+    scene.background = new THREE.Color("#1b1c1f");
 
     const camera = new THREE.PerspectiveCamera(
       45,

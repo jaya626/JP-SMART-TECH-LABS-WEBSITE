@@ -111,6 +111,28 @@ const welcome = ({ fullName, shopLink, accountLink }) => ({
 });
 
 // ==========================================
+// PASSWORD RESET
+// ==========================================
+
+const passwordReset = ({ fullName, link }) => ({
+    subject: `Reset your ${BRAND} password`,
+    html: layout({
+        preheader: "Use this link to choose a new password.",
+        body: `
+            <h1 style="margin:0 0 12px;font-size:22px;">Reset your password</h1>
+            <p style="margin:0 0 12px;">Hi ${escapeHtml(firstName(fullName))},</p>
+            <p style="margin:0;">We received a request to reset your password. Choose a new one with the button below.</p>
+            ${button("Choose a new password", link)}
+            <p style="margin:0 0 8px;font-size:13px;color:#6b7280;">This link works once and expires after a short time. If you didn't ask for this, ignore this email: your password stays the same.</p>
+            <p style="margin:0;font-size:12px;word-break:break-all;color:${ACCENT};">${escapeHtml(link)}</p>`
+    }),
+    text:
+        `Hi ${firstName(fullName)},\n\n` +
+        `Reset your ${BRAND} password here:\n${link}\n\n` +
+        "This link works once and expires after a short time. If you didn't ask for this, ignore this email."
+});
+
+// ==========================================
 // GENERIC NOTIFICATION
 // ==========================================
 
@@ -135,6 +157,7 @@ const notification = ({ fullName, subject, heading, message, actionLabel, action
 module.exports = {
     escapeHtml,
     verification,
+    passwordReset,
     welcome,
     notification
 };

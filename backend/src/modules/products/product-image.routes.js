@@ -5,6 +5,7 @@ const router = express.Router();
 const authenticate = require("../../middleware/authenticate");
 const authorize = require("../../middleware/authorize");
 const { upload } = require("../../middleware/upload");
+const { verifyFileSignatures } = require("../../utils/fileSignature");
 
 const productImageController = require("./product-image.controller");
 const { productIdValidator } = require("./product.validators");
@@ -18,6 +19,7 @@ router.post(
     "/:id/images",
     productIdValidator,
     upload.array("images", 5),
+    verifyFileSignatures,
     productImageController.uploadProductImages
 );
 

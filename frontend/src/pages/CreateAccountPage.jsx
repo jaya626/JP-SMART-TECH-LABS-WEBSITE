@@ -387,13 +387,10 @@ export default function CreateAccountPage() {
 
               <span className="showcase-tag">
                 <Sparkles size={15} />
-                JP SMART TECH LABS
+                Free account
               </span>
 
-              <h1>
-                Bring your
-                <span> ideas to life.</span>
-              </h1>
+              <h1>Bring your ideas to life.</h1>
 
               <p>
                 Create your account and explore innovative 3D printing,
@@ -420,8 +417,8 @@ export default function CreateAccountPage() {
             <div className="showcase-decoration decoration-two" />
 
             <div className="showcase-footer">
-              <span>DESIGN. CREATE. INNOVATE.</span>
-              <span>© JP SMART TECH LABS</span>
+              <span>Design, print, deliver</span>
+              <span>© JP Smart Tech Labs</span>
             </div>
 
           </div>
@@ -486,7 +483,7 @@ export default function CreateAccountPage() {
                 <>
                   <div className="account-heading">
                     <span className="account-eyebrow">
-                      GET STARTED
+                      Get started
                     </span>
 
                     <h2>Create your account</h2>
@@ -527,7 +524,7 @@ export default function CreateAccountPage() {
                   </button>
 
                   <div className="google-register-divider">
-                    <span>OR REGISTER WITH EMAIL</span>
+                    <span>or register with email</span>
                   </div>
 
                   {/* REGISTRATION FORM */}
@@ -708,7 +705,8 @@ export default function CreateAccountPage() {
                           <Link to="/terms-and-conditions">
                             Terms & Conditions
                           </Link>
-                          {" "}and privacy policy.
+                          {" "}and{" "}
+                          <Link to="/privacy-policy">Privacy Policy</Link>.
                         </span>
                       </label>
 

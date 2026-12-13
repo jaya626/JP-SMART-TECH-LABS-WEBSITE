@@ -1,21 +1,14 @@
 
 :root {
   /* Brand colors */
-  --color-primary: #185ADB;
-  --color-secondary: #FF8A3D;
-  --color-background: #F5F1E8;
+  
 
   /* Supporting colors */
-  --color-white: #FFFFFF;
-  --color-dark: #172033;
-  --color-text: #343B49;
-  --color-muted: #777F8C;
-  --color-border: #E4DED2;
+  
+  
 
   /* Backgrounds */
-  --bg-primary: var(--color-background);
-  --bg-card: var(--color-white);
-  --bg-blue: var(--color-primary);
+  
 
   /* Typography */
   --font-primary: "Inter", sans-serif;

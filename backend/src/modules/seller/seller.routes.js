@@ -9,7 +9,10 @@ const catalog = require("./seller.catalog.service");
 const engagement = require("./seller.engagement.service");
 const sales = require("./seller.sales.service");
 const store = require("./seller.store.service");
+const banners = require("./seller.banners.service");
+const { getSellerInvoice } = require("../../services/invoice.service");
 const v = require("./seller.validators");
+const { verifyFileSignatures } = require("../../utils/fileSignature");
 
 // All seller routes need an active seller or admin account. The services
 // use the signed-in user's Supabase client, so database permissions (RLS)
@@ -63,6 +66,7 @@ router.post(
     "/categories/:categoryId/image",
     v.categoryIdValidator,
     upload.single("image"),
+    verifyFileSignatures,
     handle("Category image uploaded", (req) => catalog.uploadCategoryImage(req.supabase, req.params.categoryId, req.file))
 );
 
@@ -70,6 +74,24 @@ router.post(
 router.get("/coupons", handle("Coupons loaded", (req) => engagement.listCoupons(req.supabase)));
 router.post("/coupons", v.createCouponValidator, handle("Coupon created", (req) => engagement.createCoupon(req.supabase, req.body), 201));
 router.patch("/coupons/:couponId", v.updateCouponValidator, handle("Coupon updated", (req) => engagement.updateCoupon(req.supabase, req.params.couponId, req.body)));
+
+// ---------- Home page offer banners (shown on the Coupons page) ----------
+router.get("/banners", handle("Banners loaded", (req) => banners.listBanners(req.supabase)));
+router.post(
+    "/banners",
+    upload.single("image"),
+    verifyFileSignatures,
+    v.createBannerValidator,
+    handle("Banner saved", (req) => banners.createBanner(req.supabase, req.user.id, req.body, req.file), 201)
+);
+router.patch(
+    "/banners/:bannerId",
+    upload.single("image"),
+    verifyFileSignatures,
+    v.updateBannerValidator,
+    handle("Banner updated", (req) => banners.updateBanner(req.supabase, req.params.bannerId, req.body, req.file))
+);
+router.delete("/banners/:bannerId", v.bannerIdValidator, handle("Banner deleted", (req) => banners.deleteBanner(req.supabase, req.params.bannerId)));
 
 // ---------- Inbox ----------
 router.get("/inbox", handle("Messages loaded", (req) => engagement.listMessages(req.supabase)));
@@ -94,6 +116,11 @@ router.get(
 
 // ---------- Orders ----------
 router.get("/orders", handle("Orders loaded", (req) => sales.listOrders(req.supabase)));
+router.get(
+    "/orders/:orderId/invoice",
+    v.orderIdValidator,
+    handle("Invoice ready", (req) => getSellerInvoice(req.supabase, req.params.orderId))
+);
 router.get("/orders/:orderId", v.orderIdValidator, handle("Order loaded", (req) => sales.getOrder(req.supabase, req.params.orderId)));
 router.patch(
     "/orders/:orderId/status",
@@ -104,6 +131,12 @@ router.patch(
     "/orders/:orderId/shipment",
     v.updateShipmentValidator,
     handle("Shipment updated", (req) => sales.updateShipment(req.supabase, req.params.orderId, req.body))
+);
+
+router.post(
+    "/orders/:orderId/refund",
+    v.refundOrderValidator,
+    handle("Refund issued", (req) => sales.refundOrder(req.supabase, req.params.orderId, req.body))
 );
 
 // ---------- Payments ----------

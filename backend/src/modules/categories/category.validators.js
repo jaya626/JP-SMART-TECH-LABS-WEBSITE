@@ -1,5 +1,5 @@
 
-const { param, validationResult } = require("express-validator");
+const { param } = require("express-validator");
 const { isUUID } = require("validator");
 
 const ApiError = require("../../utils/ApiError");
@@ -8,24 +8,9 @@ const ApiError = require("../../utils/ApiError");
 // HANDLE VALIDATION RESULTS
 // ==========================================
 
-const validateRequest = (req, res, next) => {
-    const errors = validationResult(req);
-
-    if (!errors.isEmpty()) {
-        return next(
-            new ApiError(
-                400,
-                "Validation failed",
-                errors.array().map((error) => ({
-                    field: error.path,
-                    message: error.msg
-                }))
-            )
-        );
-    }
-
-    next();
-};
+// Shared handler: every route returns validation errors in the same
+// format ({ message, errors: [{ field, message }] }).
+const validateRequest = require("../../middleware/validateRequest");
 
 // ==========================================
 // UUID VALIDATION

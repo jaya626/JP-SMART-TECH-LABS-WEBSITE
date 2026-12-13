@@ -30,15 +30,15 @@ const SellerModulePlaceholder = () => {
       justifyContent: "center",
       textAlign: "center",
       padding: "30px",
-      background: "rgba(255,255,255,0.8)",
+      background: "var(--jp-surface)",
       borderRadius: "18px",
-      border: "1px solid rgba(84,33,119,0.1)"
+      border: "1px solid var(--jp-border)"
     }}>
-      <h2 style={{ color: "#542177", fontSize: "25px" }}>
+      <h2 style={{ color: "var(--jp-heading)", fontSize: "25px" }}>
         {title}
       </h2>
 
-      <p style={{ color: "#887A91", fontSize: "13px" }}>
+      <p style={{ color: "var(--jp-muted)", fontSize: "13px" }}>
         {description}
       </p>
 
@@ -46,8 +46,8 @@ const SellerModulePlaceholder = () => {
         marginTop: "15px",
         padding: "9px 16px",
         borderRadius: "20px",
-        background: "#FFF0DE",
-        color: "#A66A19",
+        background: "rgba(255, 176, 0, 0.14)",
+        color: "var(--jp-accent-text)",
         fontSize: "11px",
         fontWeight: "700"
       }}>

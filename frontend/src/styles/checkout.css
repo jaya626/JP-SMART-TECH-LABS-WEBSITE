@@ -6,22 +6,14 @@
 ========================================= */
 
 :root {
-  --jp-purple: #54217a;
-  --jp-dark-purple: #35164f;
-  --jp-light-purple: #f3edf8;
+  
 
-  --jp-gold: #e9ad16;
-  --jp-gold-hover: #f5c64c;
+  
+  
 
-  --jp-cream: #fcf8ef;
-  --jp-white: #ffffff;
-
-  --jp-text: #30283a;
-  --jp-muted: #8b8192;
-
-  --jp-border: #e8ddca;
-  --jp-danger: #c0392b;
-  --jp-success: #287747;
+  
+  
+  
 }
 
 /* =========================================
@@ -31,7 +23,7 @@
 .jp-checkout-page {
   min-height: 75vh;
   padding: 110px 24px 75px;
-  background: var(--jp-cream);
+  background: rgba(var(--jp-primary-rgb), 0.08);
   color: var(--jp-text);
 }
 
@@ -56,17 +48,17 @@
 .jp-checkout-eyebrow {
   display: block;
   margin-bottom: 8px;
-  color: var(--jp-purple);
+  color: var(--jp-heading);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 1.5px;
-  text-transform: uppercase;
+  text-transform: none;
 }
 
 .jp-checkout-header h1 {
   margin: 0;
-  color: var(--jp-dark-purple);
-  font-family: Georgia, serif;
+  color: var(--jp-heading);
+  font-family: var(--jp-font-display);
   font-size: clamp(28px, 3vw, 36px);
   font-weight: 600;
   line-height: 1.25;
@@ -84,7 +76,7 @@
   align-items: center;
   gap: 7px;
   margin-bottom: 5px;
-  color: var(--jp-purple);
+  color: var(--jp-heading);
   font-size: 12px;
   font-weight: 600;
   text-decoration: none;
@@ -93,7 +85,7 @@
 }
 
 .jp-checkout-back:hover {
-  color: var(--jp-gold);
+  color: var(--jp-accent-text);
 }
 
 /* =========================================
@@ -120,7 +112,7 @@
 
 .jp-checkout-card {
   padding: 24px;
-  background: var(--jp-white);
+  background: var(--jp-surface);
   border: 1px solid var(--jp-border);
   border-radius: 11px;
 }
@@ -138,15 +130,15 @@
   width: 37px;
   height: 37px;
   flex-shrink: 0;
-  color: var(--jp-purple);
-  background: var(--jp-light-purple);
+  color: var(--jp-heading);
+  background: var(--jp-surface-muted);
   border-radius: 8px;
 }
 
 .jp-checkout-section-heading h2 {
   margin: 0;
-  color: var(--jp-dark-purple);
-  font-family: Georgia, serif;
+  color: var(--jp-heading);
+  font-family: var(--jp-font-display);
   font-size: 19px;
   font-weight: 600;
 }
@@ -161,7 +153,7 @@
 .jp-checkout-card-divider {
   height: 1px;
   margin: 20px 0 22px;
-  background: var(--jp-border);
+  background: var(--jp-surface-muted);
 }
 
 /* =========================================
@@ -183,8 +175,8 @@
 
 .jp-address-form-heading h3 {
   margin: 0;
-  color: var(--jp-dark-purple);
-  font-family: Georgia, serif;
+  color: var(--jp-heading);
+  font-family: var(--jp-font-display);
   font-size: 15px;
 }
 
@@ -206,11 +198,11 @@
   min-height: 35px;
   padding: 0 12px;
 
-  border: 1px solid var(--jp-purple);
+  border: 1px solid var(--jp-blue);
   border-radius: 6px;
 
-  background: var(--jp-white);
-  color: var(--jp-purple);
+  background: var(--jp-surface);
+  color: var(--jp-heading);
 
   font-family: inherit;
   font-size: 11px;
@@ -222,8 +214,8 @@
 }
 
 .jp-live-location-btn:hover:not(:disabled) {
-  background: var(--jp-purple);
-  color: var(--jp-white);
+  background: var(--jp-primary-hover);
+  color: var(--jp-on-primary);
 }
 
 .jp-live-location-btn:disabled {
@@ -295,11 +287,11 @@
   min-height: 43px;
   padding: 0 12px;
 
-  border: 1px solid #dfd3c1;
+  border: 1px solid var(--jp-border);
   border-radius: 6px;
 
-  background: #fffefa;
-  color: #9a927f;
+  background: rgba(var(--jp-primary-rgb), 0.08);
+  color: var(--jp-muted);
 
   transition:
     border-color 0.2s,
@@ -307,8 +299,8 @@
 }
 
 .jp-input-wrapper:focus-within {
-  border-color: var(--jp-purple);
-  box-shadow: 0 0 0 3px rgba(84, 33, 122, 0.08);
+  border-color: var(--jp-blue);
+  box-shadow: 0 0 0 3px rgba(var(--jp-shadow-rgb), 0.08);
 }
 
 .jp-input-wrapper > svg {
@@ -334,7 +326,7 @@
 .jp-input-wrapper input::placeholder,
 .jp-input-wrapper textarea::placeholder,
 .jp-plain-input::placeholder {
-  color: #aaa294;
+  color: var(--jp-light-text);
 }
 
 /* =========================================
@@ -360,12 +352,12 @@
   min-height: 43px;
   padding: 0 12px;
 
-  border: 1px solid #dfd3c1;
+  border: 1px solid var(--jp-border);
   border-radius: 6px;
 
   outline: none;
 
-  background: #fffefa;
+  background: rgba(var(--jp-primary-rgb), 0.08);
   color: var(--jp-text);
 
   font-family: inherit;
@@ -377,8 +369,8 @@
 }
 
 .jp-plain-input:focus {
-  border-color: var(--jp-purple);
-  box-shadow: 0 0 0 3px rgba(84, 33, 122, 0.08);
+  border-color: var(--jp-blue);
+  box-shadow: 0 0 0 3px rgba(var(--jp-shadow-rgb), 0.08);
 }
 
 .jp-pincode-group {
@@ -391,13 +383,13 @@
 
 .jp-address-form input:invalid:not(:placeholder-shown),
 .jp-address-form textarea:invalid:not(:placeholder-shown) {
-  border-color: var(--jp-danger);
+  border-color: #c0392b;
 }
 
 .jp-address-form input:focus:invalid,
 .jp-address-form textarea:focus:invalid {
-  border-color: var(--jp-danger);
-  box-shadow: 0 0 0 3px rgba(192, 57, 43, 0.07);
+  border-color: #c0392b;
+  box-shadow: 0 0 0 3px rgba(var(--jp-shadow-rgb), 0.07);
 }
 
 /* =========================================
@@ -417,8 +409,8 @@
   border: none;
   border-radius: 6px;
 
-  background: var(--jp-purple);
-  color: var(--jp-white);
+  background: var(--jp-primary);
+  color: var(--jp-on-primary);
 
   font-family: inherit;
   font-size: 11px;
@@ -429,7 +421,7 @@
 }
 
 .jp-save-address-btn:hover {
-  background: var(--jp-dark-purple);
+  background: var(--jp-primary-hover);
 }
 
 /* =========================================
@@ -438,9 +430,9 @@
 
 .jp-saved-address {
   padding: 17px;
-  border: 1px solid #e2d5ed;
+  border: 1px solid var(--jp-border);
   border-radius: 8px;
-  background: #faf7fc;
+  background: var(--jp-surface-soft);
 }
 
 .jp-saved-address-top {
@@ -454,14 +446,14 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--jp-purple);
+  color: var(--jp-heading);
   font-size: 12px;
 }
 
 .jp-saved-address-top button {
   border: none;
   background: none;
-  color: var(--jp-purple);
+  color: var(--jp-heading);
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
@@ -469,13 +461,13 @@
 
 .jp-saved-address h3 {
   margin: 0 0 8px;
-  color: var(--jp-dark-purple);
+  color: var(--jp-heading);
   font-size: 14px;
 }
 
 .jp-saved-address p {
   margin: 5px 0;
-  color: #77716f;
+  color: var(--jp-muted);
   font-size: 12px;
   line-height: 1.5;
 }
@@ -501,18 +493,18 @@
   height: 42px;
   padding: 0 12px;
 
-  border: 1px solid #dfd3c1;
+  border: 1px solid var(--jp-border);
   border-radius: 6px;
 
   outline: none;
-  background: #fffefa;
+  background: rgba(var(--jp-primary-rgb), 0.08);
 
   font-family: inherit;
   font-size: 12px;
 }
 
 .jp-coupon-form input:focus {
-  border-color: var(--jp-purple);
+  border-color: var(--jp-blue);
 }
 
 .jp-coupon-form button {
@@ -522,8 +514,8 @@
   border: none;
   border-radius: 6px;
 
-  background: var(--jp-gold);
-  color: var(--jp-dark-purple);
+  background: var(--jp-primary);
+  color: var(--jp-on-primary);
 
   font-size: 12px;
   font-weight: 700;
@@ -533,7 +525,7 @@
 }
 
 .jp-coupon-form button:hover:not(:disabled) {
-  background: var(--jp-gold-hover);
+  background: var(--jp-primary-hover);
 }
 
 .jp-coupon-form button:disabled {
@@ -543,7 +535,7 @@
 
 .jp-coupon-message {
   margin: 10px 0 0;
-  color: var(--jp-purple);
+  color: var(--jp-heading);
   font-size: 11px;
 }
 
@@ -559,8 +551,8 @@
 
   border-radius: 12px;
 
-  background: var(--jp-dark-purple);
-  color: var(--jp-white);
+  background: var(--jp-primary);
+  color: var(--jp-on-primary);
 }
 
 .jp-checkout-summary-heading {
@@ -577,7 +569,7 @@
 
   color: #ffffff;
 
-  font-family: Georgia, serif;
+  font-family: var(--jp-font-display);
   font-size: 21px;
   font-weight: 600;
 }
@@ -586,7 +578,7 @@
   padding: 5px 9px;
   border-radius: 20px;
 
-  background: rgba(255, 255, 255, 0.13);
+  background: rgba(var(--jp-surface-rgb), 0.13);
   color: #ffffff;
 
   font-size: 10px;
@@ -623,8 +615,8 @@
   overflow: hidden;
   border-radius: 7px;
 
-  background: #f5eddd;
-  color: var(--jp-purple);
+  background: rgba(var(--jp-primary-rgb), 0.08);
+  color: var(--jp-heading);
 }
 
 .jp-checkout-product-image img {
@@ -652,7 +644,7 @@
 
 .jp-checkout-product-info p {
   margin: 6px 0 0;
-  color: #d7c5e3;
+  color: var(--jp-light-text);
   font-size: 10px;
 }
 
@@ -669,7 +661,7 @@
 .jp-checkout-summary-divider {
   height: 1px;
   margin: 20px 0;
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(var(--jp-surface-rgb), 0.2);
 }
 
 /* =========================================
@@ -684,7 +676,7 @@
 
   margin-bottom: 16px;
 
-  color: #e2d5ed;
+  color: var(--jp-light-text);
   font-size: 12px;
 }
 
@@ -695,7 +687,7 @@
 }
 
 .jp-discount-row strong {
-  color: #b8e6a8;
+  color: var(--jp-success);
 }
 
 /* =========================================
@@ -725,7 +717,7 @@
 .jp-checkout-shipping-note {
   margin: 0 0 16px;
 
-  color: #d7c5e3;
+  color: var(--jp-light-text);
   font-size: 10px;
   line-height: 1.5;
 }
@@ -746,8 +738,8 @@
   border: none;
   border-radius: 7px;
 
-  background: var(--jp-gold);
-  color: var(--jp-dark-purple);
+  background: var(--jp-primary);
+  color: var(--jp-on-primary);
 
   font-family: inherit;
   font-size: 13px;
@@ -761,7 +753,7 @@
 }
 
 .jp-place-order-btn:hover {
-  background: var(--jp-gold-hover);
+  background: var(--jp-primary-hover);
   transform: translateY(-1px);
 }
 
@@ -785,8 +777,8 @@
 }
 
 .jp-checkout-message.success {
-  background: rgba(255, 255, 255, 0.12);
-  color: #e9e0f1;
+  background: rgba(var(--jp-surface-rgb), 0.12);
+  color: var(--jp-light-text);
 }
 
 /* =========================================
@@ -801,14 +793,14 @@
 
   margin-top: 19px;
 
-  color: #eee3f4;
+  color: var(--jp-light-text);
   font-size: 10px;
   text-align: center;
 }
 
 .jp-checkout-security svg {
   flex-shrink: 0;
-  color: var(--jp-gold);
+  color: var(--jp-accent-text);
 }
 
 .jp-checkout-trust {
@@ -819,7 +811,7 @@
 
   margin-top: 12px;
 
-  color: #d7c5e3;
+  color: var(--jp-light-text);
   font-size: 10px;
 }
 
@@ -847,16 +839,16 @@
 
   border-radius: 50%;
 
-  background: var(--jp-light-purple);
-  color: var(--jp-purple);
+  background: var(--jp-surface-muted);
+  color: var(--jp-heading);
 }
 
 .jp-checkout-empty h2 {
   margin: 20px 0 8px;
 
-  color: var(--jp-dark-purple);
+  color: var(--jp-heading);
 
-  font-family: Georgia, serif;
+  font-family: var(--jp-font-display);
   font-size: 27px;
 }
 
@@ -871,8 +863,8 @@
 
   border-radius: 6px;
 
-  background: var(--jp-purple);
-  color: #ffffff;
+  background: var(--jp-primary);
+  color: var(--jp-on-primary);
 
   font-size: 12px;
   font-weight: 600;
@@ -1000,27 +992,27 @@
   padding: 14px 15px;
   border: 1px solid var(--jp-border);
   border-radius: 8px;
-  background: #fffefa;
+  background: rgba(var(--jp-primary-rgb), 0.08);
   cursor: pointer;
   transition: border-color 0.2s, background 0.2s;
 }
 
 .jp-address-option:hover,
 .jp-payment-option:hover {
-  border-color: #cdb9dc;
+  border-color: var(--jp-blue);
 }
 
 .jp-address-option.selected,
 .jp-payment-option.selected {
-  border-color: var(--jp-purple);
-  background: #faf7fc;
-  box-shadow: 0 0 0 1px var(--jp-purple) inset;
+  border-color: var(--jp-blue);
+  background: var(--jp-surface-soft);
+  box-shadow: 0 0 0 1px rgba(var(--jp-shadow-rgb), 0.2) inset;
 }
 
 .jp-address-option input,
 .jp-payment-option input {
   margin-top: 3px;
-  accent-color: var(--jp-purple);
+  accent-color: var(--jp-blue);
 }
 
 .jp-address-option strong,
@@ -1028,14 +1020,14 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--jp-dark-purple);
+  color: var(--jp-heading);
   font-size: 13px;
 }
 
 .jp-address-option p,
 .jp-payment-option p {
   margin: 4px 0 0;
-  color: #77716f;
+  color: var(--jp-muted);
   font-size: 12px;
   line-height: 1.5;
 }
@@ -1043,14 +1035,14 @@
 .jp-payment-option > svg {
   flex-shrink: 0;
   margin-top: 1px;
-  color: var(--jp-purple);
+  color: var(--jp-heading);
 }
 
 .jp-address-default {
   padding: 2px 7px;
   border-radius: 20px;
-  background: var(--jp-light-purple);
-  color: var(--jp-purple);
+  background: var(--jp-surface-muted);
+  color: var(--jp-heading);
   font-size: 10px;
   font-weight: 600;
 }
@@ -1061,10 +1053,10 @@
   gap: 7px;
   margin-top: 14px;
   padding: 9px 14px;
-  border: 1px dashed #cdb9dc;
+  border: 1px dashed var(--jp-blue);
   border-radius: 7px;
   background: none;
-  color: var(--jp-purple);
+  color: var(--jp-heading);
   font-family: inherit;
   font-size: 12px;
   font-weight: 600;
@@ -1072,7 +1064,7 @@
 }
 
 .jp-add-address-btn:hover {
-  background: var(--jp-light-purple);
+  background: var(--jp-surface-muted);
 }
 
 .jp-address-options + .jp-address-form,
@@ -1136,7 +1128,7 @@
   padding: 11px 13px;
   border: 1px solid #b9dcc6;
   border-radius: 7px;
-  background: #f1faf4;
+  background: rgba(22, 163, 74, 0.14);
   color: var(--jp-success);
   font-size: 12px;
 }
@@ -1181,7 +1173,7 @@
 ========================================= */
 
 .jp-order-success strong {
-  color: var(--jp-dark-purple);
+  color: var(--jp-heading);
 }
 
 .jp-order-success-actions {

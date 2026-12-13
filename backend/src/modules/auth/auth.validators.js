@@ -190,6 +190,15 @@ const refreshValidationRules = [
 const forgotPasswordValidationRules = [emailRule()];
 
 const resetPasswordValidationRules = [
+    // Token from the emailed link; otherwise a recovery Bearer token is used.
+    body("token")
+        .optional({ values: "falsy" })
+        .isString()
+        .withMessage("This password reset link is invalid")
+        .bail()
+        .matches(/^[A-Za-z0-9_-]{16,256}$/)
+        .withMessage("This password reset link is invalid"),
+
     newPasswordRule(),
     confirmPasswordRule()
 ];

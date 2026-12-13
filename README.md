@@ -22,6 +22,7 @@ E-commerce and services platform for **JP Smart Tech Labs**: custom 3D printing,
 - [Environment variables](#environment-variables)
 - [Database setup](#database-setup)
 - [Supabase Auth settings](#supabase-auth-settings)
+- [Deploying the frontend (Vercel)](#deploying-the-frontend-vercel)
 - [Available scripts](#available-scripts)
 - [API reference](#api-reference)
 - [Frontend routes](#frontend-routes)
@@ -159,7 +160,7 @@ Check the API is running: `GET http://localhost:5000/api/v1/health`
 | `PORT` | no | API port (default `5000`) |
 | `NODE_ENV` | **yes in production** | `development` or `production`. Production hides internal error details. |
 | `API_VERSION` | no | URL version prefix (default `v1`) |
-| `FRONTEND_URL` | yes | Allowed CORS origin, e.g. `http://localhost:5173` |
+| `FRONTEND_URL` | yes | Website address(es) allowed by CORS, comma separated, e.g. `https://example.com,https://www.example.com`. The first is used for email links. In development `localhost:5173` and `localhost:4173` (vite preview) are always allowed. |
 | `SUPABASE_URL` | yes | Supabase project URL |
 | `SUPABASE_ANON_KEY` | yes | Supabase anon (public) key |
 | `SUPABASE_SERVICE_ROLE_KEY` | yes | Supabase service-role key (**secret**) |
@@ -170,6 +171,8 @@ Check the API is running: `GET http://localhost:5000/api/v1/health`
 | `EMAIL_FROM` | for email | Sender, e.g. `JP SMART TECH LABS <no-reply@yourdomain.com>`. Must use a domain verified in Resend; `onboarding@resend.dev` only delivers to your own Resend account (in development the email is printed in the backend terminal instead). |
 | `EMAIL_REPLY_TO` | no | Reply-to address for emails |
 | `TURNSTILE_SECRET_KEY` | no | Cloudflare Turnstile secret. When set, login requires a CAPTCHA token. |
+| `TRUST_PROXY` | no | Proxy hops in front of the API, used for client IPs in rate limiting. Default `1` in production, `0` in development. |
+| `API_RATE_LIMIT_MAX` | no | Requests allowed per IP per 15 minutes on `/api/v1` (default `600`). |
 
 ### `frontend/.env`
 
@@ -184,7 +187,7 @@ Variables prefixed with `VITE_` are bundled into the browser build. Never put se
 
 ## Database setup
 
-The migrations live in `backend/src/database/migrations/` and **must be applied in numeric order** (`001` → `034`). Paste each file into the Supabase **SQL Editor**, or apply them with the Supabase CLI.
+The migrations live in `backend/src/database/migrations/` and **must be applied in numeric order** (`001` → `036`). Paste each file into the Supabase **SQL Editor**, or apply them with the Supabase CLI.
 
 | Range | Contents |
 |---|---|
@@ -198,8 +201,21 @@ The migrations live in `backend/src/database/migrations/` and **must be applied 
 | 031–032 | Backend contact-form inserts, address map coordinates |
 | 033 | Seller management: store settings, delivery zones, expenses, custom requests, review moderation |
 | 034 | Checkout: `checkout_quote`, `place_order`, Razorpay functions, stock reservation triggers, `orders.payment_method` |
+| 035 | Customer order cancellation (paid orders too, refunded by the seller), product reviews with photos and videos (`media` column, public `review-media` bucket), seller refunds |
+| 036 | Home page offer banners (`promo_banners`, public `promo-banners` bucket, `public_promo_banners()` function) and 7 missing foreign-key indexes |
 
 Every table has **RLS enabled**, with explicit policies and grants.
+
+### Demo catalogue (testing data)
+
+`backend/scripts/seed-demo-catalog.js` loads the demo shop data from `backend/scripts/demo-catalog.data.js`: 5 categories and 15 products with 3 images each, prices, specifications, warranty, materials and stock.
+
+1. From `backend/`, upload the images and generate the SQL:
+   `node scripts/seed-demo-catalog.js --images "<path>/Demo_Product_Images"`
+   (images go to `product-images/demo/`; add `--skip-upload` to only regenerate the SQL).
+2. Paste `backend/src/database/seeds/demo_catalog.sql` into the Supabase SQL Editor and run it.
+
+The SQL hides every other category and archives every other product. Archived products leave the shop but stay linked to past orders. It can be run again safely.
 
 ### Storage
 
@@ -230,6 +246,18 @@ Set these in the Supabase dashboard (**Authentication**):
 
 ---
 
+## Deploying the frontend (Vercel)
+
+`frontend/vercel.json` (set the Vercel project root to `frontend/`):
+
+- sends every path to `index.html`, so refreshing a page such as `/shop` no longer shows 404;
+- adds security headers (Content-Security-Policy, HSTS, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy);
+- caches hashed files in `/assets` for a year and images for 30 days.
+
+The CSP lets the site call any `https:` API (the Render backend, Supabase), Razorpay checkout and Cloudflare Turnstile; add a domain there if a new third-party script is introduced.
+
+---
+
 ## Available scripts
 
 ### Backend (`/backend`)
@@ -247,6 +275,7 @@ Set these in the Supabase dashboard (**Authentication**):
 | `npm run dev` | Start the Vite dev server on port 5173 |
 | `npm run build` | Production build into `dist/` |
 | `npm run preview` | Serve the production build locally |
+| `npm test` | Run the Vitest unit tests |
 
 ---
 
@@ -299,6 +328,9 @@ Authenticated requests send `Authorization: Bearer <access_token>`.
 |---|---|---|---|
 | GET | `/products` | Public | Query: `page`, `limit`, `search`, `categoryId`, `materialId`, `minPrice`, `maxPrice`, `featured`, `status` |
 | GET | `/products/:id` | Public | Full details with images and materials |
+| GET | `/products/:id/reviews` | Public | Approved reviews and rating summary (`limit`, `offset`) |
+| GET | `/products/:id/reviews/mine` | Customer | Whether you can review the product, and your review |
+| POST | `/products/:id/reviews` | Customer | `rating` 1–5, `title?`, `review` (10–2000 chars). JSON, or `multipart/form-data` with `images` (up to 4, 5 MB each, JPG/PNG/WebP), `video` (1, 25 MB, MP4/WebM/MOV) and `keepMedia` (JSON list of attached paths to keep). Needs a delivered order; waits for seller approval |
 | POST | `/products` | Seller, Admin | Create product (prices in paise) |
 | PATCH | `/products/:id` | Seller, Admin | Update product |
 | DELETE | `/products/:id` | Seller, Admin | Soft delete (status → `archived`) |
@@ -349,6 +381,17 @@ Authenticated requests send `Authorization: Bearer <access_token>`.
 | PATCH, DELETE | `/account/addresses/:addressId` | Edit or delete an address |
 | PATCH | `/account/addresses/:addressId/default` | Set the default address |
 | GET | `/account/orders` | Order history with items and tracking |
+| GET | `/account/orders/:orderId/invoice` | Invoice data for a confirmed, processing, shipped or delivered order (the PDF is drawn in the browser) |
+| POST | `/account/orders/:orderId/cancel` | Cancel a pending or confirmed order (`reason?`). Paid orders come back with `refund_due`; the customer and the store are emailed and the seller refunds from the order page |
+
+### Custom print requests: `/service-requests` (customer only)
+
+| Method | Endpoint | Notes |
+|---|---|---|
+| GET | `/service-requests` | Your requests with status and quoted price |
+| POST | `/service-requests` | `multipart/form-data`: `title`, `description`, optional `file` (STL, OBJ, 3MF, STEP, ZIP, PDF or image, up to 20 MB) and print details. Appears in the seller's Custom Studio |
+
+Bulk order enquiries use the same endpoint with `service=bulk-order`, `quantity` 20–100000, and optional `productId`, `productName`, `companyName`, `gstin`, `phone`, `deliveryCity`.
 
 ### Checkout: `/checkout` (customer only)
 
@@ -372,7 +415,8 @@ Authenticated requests send `Authorization: Bearer <access_token>`.
 | Dashboard, analytics | `GET /dashboard`, `GET /analytics` |
 | Products, inventory | `GET /products`, `PATCH /products/:productId/images/order`, `GET /inventory`, `POST /inventory/:productId/adjust`, `PATCH /inventory/:productId` |
 | Categories, coupons | `GET/POST /categories`, `PATCH /categories/:categoryId`, `POST /categories/:categoryId/image`, `GET/POST /coupons`, `PATCH /coupons/:couponId` |
-| Orders, payments | `GET /orders`, `GET /orders/:orderId`, `PATCH /orders/:orderId/status`, `PATCH /orders/:orderId/shipment`, `GET /payments` |
+| Offer banners | `GET/POST /banners`, `PATCH/DELETE /banners/:bannerId` (`multipart/form-data` with `image`: JPG, PNG or WebP up to 5 MB). Public list: `GET /promotions/banners` |
+| Orders, payments | `GET /orders`, `GET /orders/:orderId`, `GET /orders/:orderId/invoice` (invoice and shipping-label data), `PATCH /orders/:orderId/status`, `PATCH /orders/:orderId/shipment`, `POST /orders/:orderId/refund` (Razorpay; `amountPaise?`, `reason?`), `GET /payments`. Shipments take `courierProvider`: `self` (own delivery, default, no tracking number) or `other` (`courierName?`, `trackingNumber` required); `shadowfax` is refused as coming soon |
 | Customers | `GET /inbox`, `PATCH /inbox/:messageId`, `GET /reviews`, `PATCH /reviews/:reviewId`, `GET /custom-requests`, `PATCH /custom-requests/:requestId` |
 | Store | `GET /settings`, `PUT /settings/:key`, `GET/POST /delivery-zones`, `PATCH/DELETE /delivery-zones/:zoneId`, `GET/POST /expenses`, `PATCH/DELETE /expenses/:expenseId`, `GET/PATCH /profile` |
 
@@ -386,6 +430,11 @@ Authenticated requests send `Authorization: Bearer <access_token>`.
 | `/about`, `/contact`, `/materials`, `/terms-and-conditions` | Information pages | Public |
 | `/shop`, `/product/:productId` | Shop and product details | Public |
 | `/services`, `/services/:serviceSlug` | Services | Public |
+| `/quote` | Request a quote (custom print request; sending needs a customer login) | Public |
+| `/customize` | 3D model upload and instant price estimate | Public |
+| `/gallery` | Photos of printed work, from the shop's product images | Public |
+| `/bulk-order` | Bulk order enquiry (`?product=<id>` prefills a product) | Public (sending needs a customer login) |
+| `/privacy-policy` | Privacy policy | Public |
 | `/login`, `/register`, `/forgot-password`, `/reset-password` | Authentication | Public |
 | `/verify-email` | Opens from the verification email | Public |
 | `/auth/callback` | Google sign-in return page | Public |
@@ -406,7 +455,7 @@ Route protection in the browser (`ProtectedRoute`) only controls what the user s
 - **Google sign-in:** OAuth with PKCE; the one-time code is useless without the verifier kept by the browser tab that started the sign-in.
 - **Authorization:** the `authorize(...roles)` middleware loads the role and active status from `profiles` on each request.
 - **Database:** RLS is enabled on all tables. Customers can only reach their own rows. Orders, payments, refunds and notifications can't be written directly by clients. Migrations 029–030 remove unnecessary privileges.
-- **HTTP hardening:** Helmet security headers, CORS limited to `FRONTEND_URL`, 1 MB body limit, rate limiting (100 requests per 15 minutes per IP on `/api/v1`, stricter limits on login, registration, verification and Google sign-in), and request validation with express-validator.
+- **HTTP hardening:** Helmet security headers, CORS limited to `FRONTEND_URL`, 1 MB body limit, upload type checked by file signature (magic bytes) on the server, rate limiting (`API_RATE_LIMIT_MAX`, default 600 requests per 15 minutes per IP on `/api/v1`, stricter limits on login, registration, verification and Google sign-in), and request validation with express-validator.
 - **Uploads:** memory storage, file type and extension allow-lists, size and count limits.
 - **Errors:** a central error handler. In production, unexpected errors are hidden; messages written for users are kept. Server errors are always logged.
 
@@ -421,9 +470,13 @@ cd backend
 npm test
 ```
 
-There are currently **207 tests** covering authentication (registration, email verification, Google sign-in, password reset, validators, middleware), email delivery and templates, checkout, seller services, account and cart validators. Supabase, Resend and Razorpay are mocked, so no network access is needed.
+There are currently **261 backend tests** covering authentication (registration, email verification, Google sign-in, password reset by Resend, validators, middleware), email delivery and templates, order emails, checkout, refunds, order cancellation, custom print requests, bulk order rules, review photos and videos, own delivery, the public cache, seller services, account and cart validators. Supabase, Resend and Razorpay are mocked, so no network access is needed.
 
-The frontend has no automated tests yet; check it with `npm run build`.
+```bash
+cd frontend
+npm test        # Vitest unit tests (formatting helpers, API errors, upload limits)
+npm run build
+```
 
 ---
 
@@ -443,11 +496,20 @@ Full review and test report (9 December 2026): [docs/JP-Smart-Tech-Labs-Project-
 | Customer account: profile, addresses, orders | ✅ | ✅ |
 | Contact form → seller inbox | ✅ | ✅ |
 | Seller panel: dashboard, products, categories, inventory, coupons, orders, payments, analytics, store settings, inbox | ✅ | ✅ |
-| Seller custom studio and review moderation | ✅ | ✅ (customers can't submit requests or reviews yet) |
-| Order notification emails | 🟡 helper ready | ⏳ |
-| Customer custom print requests, product reviews, order cancel/return, refunds | ⏳ | ⏳ |
-| Gallery, Quote, Customization pages | n/a | ⏳ empty files |
-| Materials and Services pages from the database | ✅ API | 🟡 fixed page text |
+| Seller custom studio and review moderation | ✅ | ✅ |
+| Order emails (placed, confirmed, shipped, delivered, cancelled, refunded) | ✅ | n/a |
+| Customer custom print requests with 3D file upload | ✅ | ✅ (Quote page, customizer, My Requests) |
+| Product reviews with photos and videos, order cancellation, seller refunds | ✅ (migration 035) | ✅ (product page and My Orders) |
+| Bulk order enquiries (20 pieces minimum) | ✅ | ✅ (navbar, shop page, product page) |
+| Light and dark theme, new logo, 3D printer hero | n/a | ✅ |
+| Home page offer and coupon banners managed by the seller | ✅ (migration 036) | ✅ (Seller > Coupons) |
+| Tax invoice PDF (customer and seller), shipping label PDF (seller) | ✅ | ✅ |
+| Delivery | ✅ own delivery or another courier | ✅ (Shadowfax pickup: coming soon) |
+| Privacy policy | n/a | ✅ |
+| Order returns | ⏳ | ⏳ |
+| Gallery, Quote, Customization pages | n/a | ✅ |
+| Materials page from the database | ✅ API | ✅ (written cards as fallback) |
+| Services page from the database | ✅ API | 🟡 fixed page text |
 
 ✅ done · 🟡 partial · ⏳ not started
 
@@ -459,24 +521,23 @@ From the test review; details and fixes are in the PDF report.
 
 | Priority | Issue |
 |---|---|
-| High | Password-reset emails use Supabase's built-in mailer, which only emails your own team. Set Supabase SMTP to Resend. |
-| High | Add `http://localhost:5173/**` (and the live URL) to Supabase Redirect URLs, or reset links land on the home page. |
-| High | The Supabase project is in Sydney; each query takes 0.4–1.5 s from India. Move to Mumbai (`ap-south-1`) before launch. |
-| High | Add `app.set("trust proxy", 1)` for production hosting, or all visitors share one rate limit. |
-| Medium | Home customizer "Add to cart" does nothing; no customer custom requests, reviews, order cancel or order emails yet. |
+| High | Apply migration `036_promo_banners.sql`. Until then the home page offers slider stays hidden and Seller > Coupons cannot save banners. |
+| Medium | Fill in Seller > Settings > Business (address, pincode, GSTIN, GST rate, HSN code): invoices and shipping labels print these details. |
+| High | The Supabase project is in Sydney; each query takes 0.4–1.5 s from India. Move to Mumbai (`ap-south-1`) before launch. Public product and category lists are cached for 30 s to soften this. |
+| High | Add `http://localhost:5173/**` (and the live URL) to Supabase Redirect URLs for Google sign-in. Password-reset emails now go through Resend and link straight to the site. |
 | Medium | Razorpay keys, Turnstile CAPTCHA and leaked-password protection not configured. |
-| Low | Single 2.8 MB frontend bundle; route-level code splitting would speed up the first visit. |
+| Medium | Verify a domain in Resend; until then emails only reach the Resend account owner (printed in the terminal in development). |
 
 ---
 
 ## Roadmap
 
-1. **Before launch:** the four high-priority known issues, Razorpay keys, verified Resend domain, Google consent screen published.
-2. **Customer features:** custom print requests with 3D file upload, product reviews, order cancel and returns, invoice download.
-3. **Notifications:** order placed, shipped and delivered emails; replies to contact messages.
-4. **Payments:** Razorpay webhook and refunds.
-5. **Content:** Gallery, Quote and Customization pages; load Materials and Services from the database; privacy policy.
-6. **Quality:** route-level code splitting, frontend tests, ESLint in the repo, CI.
+1. **Before launch:** the high-priority known issues, Razorpay keys, verified Resend domain, Google consent screen published.
+2. **Customer features:** order returns, accepting a quotation online.
+3. **Notifications:** replies to contact messages.
+4. **Payments:** Razorpay webhook (refund status updates).
+5. **Content:** load Services from the database; privacy policy.
+6. **Quality:** more frontend tests (components), ESLint in the repo, CI.
 
 ---
 

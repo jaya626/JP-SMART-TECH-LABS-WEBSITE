@@ -213,7 +213,8 @@ const resetPassword = async (req, res, next) => {
     try {
         const result = await authService.resetPassword(
             getBearerToken(req),
-            req.body.password
+            req.body.password,
+            req.body.token
         );
 
         return res.status(200).json({

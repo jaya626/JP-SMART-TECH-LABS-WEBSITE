@@ -24,6 +24,15 @@ jest.mock("../../src/database/supabase", () => ({
     }))
 }));
 
+// Supabase-mailer fallback (Resend not configured). The Resend path is
+// covered in auth.password-reset-resend.test.js.
+jest.mock("../../src/services/email.service", () => ({
+    isEmailConfigured: jest.fn(() => false),
+    sendVerificationEmail: jest.fn(),
+    sendPasswordResetEmail: jest.fn(),
+    sendWelcomeEmail: jest.fn()
+}));
+
 const {
     requestPasswordReset,
     resetPassword,

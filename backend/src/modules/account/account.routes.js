@@ -9,7 +9,9 @@ const {
     updateProfileValidator,
     addressIdValidator,
     createAddressValidator,
-    updateAddressValidator
+    updateAddressValidator,
+    cancelOrderValidator,
+    orderIdValidator
 } = require("./account.validators");
 
 // All account routes require an authenticated customer.
@@ -38,7 +40,13 @@ router.delete(
     accountController.deleteAddress
 );
 
-// Orders (read-only)
+// Orders
 router.get("/orders", accountController.listOrders);
+router.get("/orders/:orderId/invoice", orderIdValidator, accountController.getInvoice);
+router.post(
+    "/orders/:orderId/cancel",
+    cancelOrderValidator,
+    accountController.cancelOrder
+);
 
 module.exports = router;

@@ -517,6 +517,28 @@ function SellerSettings() {
                   "Enter GSTIN"
                 )}
 
+                <div className="settings-field">
+                  <label htmlFor="business-gst-rate">GST included in prices (for invoices)</label>
+                  <select
+                    id="business-gst-rate"
+                    value={String(business.gstRate ?? 0)}
+                    onChange={(event) => updateField(setBusiness, "gstRate", Number(event.target.value))}
+                  >
+                    <option value="0">Not shown on invoices</option>
+                    <option value="5">5%</option>
+                    <option value="12">12%</option>
+                    <option value="18">18%</option>
+                    <option value="28">28%</option>
+                  </select>
+                </div>
+
+                {renderInput(
+                  "Default HSN code (invoices)",
+                  business.defaultHsn || "",
+                  (value) => updateField(setBusiness, "defaultHsn", value.replace(/\D/g, "").slice(0, 8)),
+                  "e.g. 3926"
+                )}
+
                 {renderInput(
                   "PAN Number",
                   business.pan,

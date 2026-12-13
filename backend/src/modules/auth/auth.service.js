@@ -11,6 +11,7 @@ const env = require("../../config/env");
 const {
     isEmailConfigured,
     sendVerificationEmail,
+    sendPasswordResetEmail,
     sendWelcomeEmail
 } = require("../../services/email.service");
 
@@ -635,7 +636,15 @@ const refreshCustomerSession = async (refreshToken) => {
 // REQUEST PASSWORD RESET EMAIL
 // ==========================================
 
-const requestPasswordReset = async (email) => {
+// One reset email per address per minute, whichever IP asks, so nobody
+// can flood someone's inbox.
+const RESET_EMAIL_COOLDOWN_MS = 60 * 1000;
+const lastResetEmailAt = new Map();
+
+const RESET_REQUEST_MESSAGE =
+    "If an account exists for this email, a password reset link has been sent.";
+
+const requestPasswordResetWithSupabase = async (email) => {
     const authClient = createSupabaseAuthClient();
 
     const { error } = await authClient.auth.resetPasswordForEmail(email, {
@@ -657,12 +666,50 @@ const requestPasswordReset = async (email) => {
             );
         }
     }
+};
 
-    // Same response whether or not the email exists (prevents account enumeration).
-    return {
-        message:
-            "If an account exists for this email, a password reset link has been sent."
-    };
+// The link in the email goes straight to /reset-password?token=..., so it
+// does not depend on Supabase's mailer or its redirect URL list.
+const requestPasswordReset = async (email) => {
+    if (!isEmailConfigured()) {
+        await requestPasswordResetWithSupabase(email);
+        return { message: RESET_REQUEST_MESSAGE };
+    }
+
+    const now = Date.now();
+    if (now - (lastResetEmailAt.get(email) || 0) < RESET_EMAIL_COOLDOWN_MS) {
+        return { message: RESET_REQUEST_MESSAGE };
+    }
+    lastResetEmailAt.set(email, now);
+
+    // Recovery links are never created for unknown emails (no account is made).
+    const { data, error } = await supabaseAdmin.auth.admin.generateLink({
+        type: "recovery",
+        email
+    });
+
+    const tokenHash = data?.properties?.hashed_token;
+
+    if (error || !tokenHash) {
+        if (error && !["user_not_found", "email_not_found"].includes(error.code) && error.status !== 404) {
+            console.error("[AUTH PASSWORD RESET LINK ERROR]:", error.code, error.message);
+        }
+
+        // Same answer whether or not the email exists (prevents account enumeration).
+        return { message: RESET_REQUEST_MESSAGE };
+    }
+
+    try {
+        await sendPasswordResetEmail({
+            to: email,
+            fullName: data.user?.user_metadata?.full_name,
+            tokenHash
+        });
+    } catch (emailError) {
+        // Logged in the email service; the answer stays the same.
+    }
+
+    return { message: RESET_REQUEST_MESSAGE };
 };
 
 // ==========================================
@@ -757,7 +804,34 @@ const changePassword = async ({ email, accessToken, currentPassword, newPassword
     };
 };
 
-const resetPassword = async (recoveryToken, newPassword) => {
+// Exchanges the token from our emailed link for a recovery session.
+const recoverySessionFromTokenHash = async (tokenHash) => {
+    const { data, error } = await createSupabaseAuthClient().auth.verifyOtp({
+        token_hash: tokenHash,
+        type: "recovery"
+    });
+
+    if (error || !data?.session?.access_token) {
+        if (error?.status === 429 || error?.code === "over_request_rate_limit") {
+            throw new ApiError(429, "Too many attempts. Please try again later.");
+        }
+
+        throw new ApiError(
+            401,
+            "This password reset link is invalid or has expired. Please request a new one."
+        );
+    }
+
+    return data.session.access_token;
+};
+
+// recoveryToken: a recovery access token (Supabase's own link), or
+// tokenHash: the token from the link we email through Resend.
+const resetPassword = async (recoveryToken, newPassword, tokenHash) => {
+    if (!recoveryToken && tokenHash) {
+        recoveryToken = await recoverySessionFromTokenHash(tokenHash);
+    }
+
     if (!recoveryToken) {
         throw new ApiError(401, "Password reset link is invalid or has expired");
     }

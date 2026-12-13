@@ -45,7 +45,24 @@ const toViewReview = (review) => ({
   reply: review.seller_response || "",
   repliedAt: review.seller_responded_at,
   verified: Boolean(review.is_verified_purchase),
+  media: Array.isArray(review.media) ? review.media : [],
 });
+
+// Customer photos and videos attached to a review.
+const ReviewMediaStrip = ({ media, large = false }) =>
+  media.length > 0 ? (
+    <div className={`seller-review-media${large ? " large" : ""}`}>
+      {media.map((item) =>
+        item.type === "video" ? (
+          <video key={item.path} src={item.url} controls={large} muted={!large} preload="metadata" />
+        ) : (
+          <a key={item.path} href={item.url} target="_blank" rel="noreferrer" aria-label="Open photo">
+            <img src={item.url} alt="Customer review" loading="lazy" />
+          </a>
+        )
+      )}
+    </div>
+  ) : null;
 
 const formatDate = (date) => formatDateTime(date);
 
@@ -56,8 +73,8 @@ function RatingStars({ rating, size = 15 }) {
         <Star
           key={star}
           size={size}
-          fill={star <= rating ? "#FFA239" : "none"}
-          color={star <= rating ? "#FFA239" : "#DCD4E0"}
+          fill={star <= rating ? "#FFB000" : "none"}
+          color={star <= rating ? "#FFB000" : "#94A3B8"}
           strokeWidth={1.8}
         />
       ))}
@@ -384,7 +401,7 @@ function SellerReviews() {
             {ratingDistribution.map((item) => (
               <div className="rating-bar-row" key={item.rating}>
                 <span className="rating-bar-label">
-                  {item.rating} <Star size={11} fill="#FFA239" color="#FFA239" />
+                  {item.rating} <Star size={11} fill="#FFB000" color="#FFB000" />
                 </span>
 
                 <div className="rating-bar-track">
@@ -620,6 +637,7 @@ function SellerReviews() {
 
                 <h5>{review.title}</h5>
                 <p className="review-comment">{review.comment}</p>
+                <ReviewMediaStrip media={review.media} />
 
                 <div className="review-item-footer">
                   <span className="review-helpful">
@@ -731,6 +749,7 @@ function SellerReviews() {
             <div className="reviews-modal-comment">
               <strong>{selectedReview.title}</strong>
               <p>{selectedReview.comment}</p>
+              <ReviewMediaStrip media={selectedReview.media} large />
             </div>
 
             <div className="reviews-reply-section">

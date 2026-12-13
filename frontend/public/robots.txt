@@ -1,0 +1,13 @@
+User-agent: *
+Allow: /
+Disallow: /seller
+Disallow: /customer-account
+Disallow: /cart
+Disallow: /checkout
+Disallow: /wishlist
+Disallow: /payment-
+Disallow: /auth/
+Disallow: /reset-password
+Disallow: /verify-email
+
+Sitemap: https://jp-smart-tech-labs-website.vercel.app/sitemap.xml

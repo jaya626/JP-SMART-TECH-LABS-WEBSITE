@@ -4,6 +4,7 @@ import { Menu, Search, Bell } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import useSellerIdentity from "../../hooks/useSellerIdentity";
+import ThemeToggle from "../common/ThemeToggle";
 import { getSellerDashboard } from "../../services/sellerService";
 
 const pageTitles = {
@@ -143,6 +144,8 @@ const SellerNavbar = ({ toggleSidebar }) => {
             ))}
           </datalist>
         </form>
+
+        <ThemeToggle />
 
         <button
           className="seller-notification-btn"

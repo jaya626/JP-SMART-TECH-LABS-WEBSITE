@@ -2,11 +2,12 @@ import { Link, Navigate, useLocation } from "react-router-dom";
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 import "../styles/payment-failed.css";
+import { CONTACT_WHATSAPP } from "../data/contact";
 
 const formatPaise = (paise) =>
   `₹${(Number(paise || 0) / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
 
-const SUPPORT_WHATSAPP = "https://wa.me/918300635597";
+const SUPPORT_WHATSAPP = CONTACT_WHATSAPP;
 
 // Shown when an online payment went through Razorpay but could not be
 // confirmed. Opened directly (no payment details), it goes back to the cart.

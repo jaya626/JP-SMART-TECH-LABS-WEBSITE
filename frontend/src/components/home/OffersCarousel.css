@@ -1,0 +1,257 @@
+/* =========================================
+   HOME: OFFERS AND COUPON CODES
+   Each offer is a white card: offer text on the left, the coupon code
+   and "Shop now" in the middle, the seller's banner image on the right.
+========================================= */
+
+.offers-section {
+  padding: clamp(16px, 3vw, 32px) clamp(16px, 4vw, 40px) clamp(32px, 5vw, 56px);
+  background: var(--jp-bg);
+}
+
+.offers-container {
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+}
+
+.offers-heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.offers-heading h2 {
+  margin: 0;
+  font-size: var(--jp-text-2xl);
+}
+
+.offers-heading p {
+  margin: 6px 0 0;
+  font-size: var(--jp-text-sm);
+}
+
+.offers-arrows {
+  display: flex;
+  gap: 8px;
+}
+
+.offers-arrows button {
+  width: 40px;
+  height: 40px;
+  color: var(--jp-heading);
+  background: var(--jp-surface);
+  border: 1px solid var(--jp-border);
+  border-radius: 999px;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.offers-arrows button:hover {
+  color: var(--jp-on-primary);
+  background: var(--jp-primary);
+  border-color: var(--jp-primary);
+}
+
+.offers-track {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.offers-track::-webkit-scrollbar {
+  display: none;
+}
+
+.offer-slide {
+  flex: 0 0 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) auto minmax(0, 0.9fr);
+  align-items: center;
+  gap: 24px;
+  min-height: 200px;
+  overflow: hidden;
+  scroll-snap-align: start;
+  padding-left: clamp(18px, 3vw, 32px);
+  background: var(--jp-surface);
+  border: 1px solid var(--jp-border);
+  border-radius: var(--jp-radius-md);
+  box-shadow: var(--jp-shadow-sm);
+}
+
+.offer-content {
+  display: grid;
+  gap: 6px;
+  padding: 20px 0;
+}
+
+.offer-kicker {
+  color: var(--jp-heading);
+  font-size: var(--jp-text-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.offer-content h3 {
+  margin: 0;
+  color: var(--jp-heading);
+  font-size: clamp(1.5rem, 1rem + 1.8vw, 2.25rem);
+  line-height: 1.1;
+}
+
+.offer-note {
+  margin: 4px 0 0;
+  color: var(--jp-text);
+  font-size: var(--jp-text-sm);
+}
+
+.offer-note a {
+  color: var(--jp-primary);
+  font-weight: 600;
+}
+
+.offer-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.offer-code {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 8px 14px;
+  color: var(--jp-heading);
+  background: var(--jp-surface-soft);
+  border: 1.5px dashed var(--jp-border-strong);
+  border-radius: var(--jp-radius-sm);
+  font: inherit;
+  cursor: pointer;
+}
+
+.offer-code-label {
+  color: var(--jp-muted);
+  font-size: 13px;
+}
+
+.offer-code strong {
+  font-size: 16px;
+  letter-spacing: 0.04em;
+}
+
+.offer-code-action {
+  padding: 4px 10px;
+  color: var(--jp-heading);
+  background: var(--jp-surface);
+  border: 1px solid var(--jp-border);
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.offer-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 20px;
+  color: var(--jp-on-primary);
+  background: var(--jp-primary);
+  border-radius: var(--jp-radius-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.offer-button:hover {
+  background: var(--jp-primary-hover);
+}
+
+.offer-media {
+  position: relative;
+  align-self: stretch;
+  min-height: 200px;
+  background: linear-gradient(120deg, rgba(var(--jp-primary-rgb), 0.06), rgba(var(--jp-primary-rgb), 0.14));
+}
+
+.offer-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 16px;
+}
+
+.offer-ribbon {
+  position: absolute;
+  top: 12px;
+  right: 0;
+  z-index: 1;
+  padding: 5px 12px;
+  color: #ffffff;
+  background: var(--jp-primary);
+  border-radius: 999px 0 0 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.offers-dots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.offers-dots button {
+  width: 9px;
+  height: 9px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: var(--jp-border-strong);
+  transition: width 0.3s ease, background 0.3s ease;
+}
+
+.offers-dots button.active {
+  width: 28px;
+  background: var(--jp-primary);
+}
+
+@media (min-width: 1920px) {
+  .offers-container {
+    max-width: 1720px;
+  }
+}
+
+@media (max-width: 980px) {
+  .offer-slide {
+    grid-template-columns: 1fr;
+    padding: 0;
+  }
+
+  .offer-content,
+  .offer-actions {
+    padding: 0 20px;
+  }
+
+  .offer-content {
+    padding-top: 20px;
+  }
+
+  .offer-actions {
+    flex-wrap: wrap;
+  }
+
+  .offer-media {
+    min-height: 180px;
+  }
+
+  .offers-arrows {
+    display: none;
+  }
+}

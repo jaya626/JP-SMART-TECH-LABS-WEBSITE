@@ -1,0 +1,81 @@
+/* ==========================================
+   PRIVACY POLICY PAGE
+   Section cards reuse terms-conditions.css.
+========================================== */
+.privacy-hero {
+  padding: 64px 20px 40px;
+  background: linear-gradient(135deg, var(--jp-surface-muted) 0%, rgba(var(--jp-primary-rgb), 0.08) 100%);
+}
+
+.privacy-hero-inner {
+  width: min(1050px, 100%);
+  margin: 0 auto;
+}
+
+.privacy-hero h1 {
+  margin: 0 0 16px;
+  color: var(--jp-heading);
+  font-size: clamp(40px, 6vw, 68px);
+  font-weight: 900;
+  line-height: 1.05;
+}
+
+.privacy-hero h1 span {
+  color: var(--jp-accent-text);
+}
+
+.privacy-hero p {
+  max-width: 640px;
+  margin: 0 0 12px;
+  color: var(--jp-text);
+  font-size: 16px;
+  line-height: 1.7;
+}
+
+.privacy-hero small {
+  color: var(--jp-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.privacy-page .terms-content {
+  padding-top: 40px;
+}
+
+.privacy-contact-card {
+  margin-top: 36px;
+  padding: 28px;
+  border-radius: 18px;
+  background: var(--jp-ink);
+  color: #fff;
+}
+
+.privacy-contact-card h2 {
+  margin: 0 0 10px;
+  font-size: 22px;
+}
+
+.privacy-contact-card p {
+  margin: 0;
+  line-height: 1.7;
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.privacy-contact-card a {
+  color: var(--jp-accent-text);
+  font-weight: 700;
+}
+
+.privacy-contact-card .privacy-address {
+  margin-top: 10px;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+/* Workbench theme: clear the fixed navbar, plain band */
+.privacy-hero {
+  padding: calc(76px + clamp(32px, 5vw, 64px)) clamp(16px, 4vw, 40px) clamp(32px, 5vw, 56px);
+  background: var(--jp-bg);
+  border-bottom: 1px solid var(--jp-border);
+}
+

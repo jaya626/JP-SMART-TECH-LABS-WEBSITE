@@ -1,0 +1,55 @@
+/* ==========================================
+   REQUEST A QUOTE PAGE
+========================================== */
+.quote-page {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: calc(76px + clamp(32px, 5vw, 64px)) clamp(16px, 4vw, 24px) 64px;
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: 40px;
+  align-items: start;
+}
+
+.quote-page-eyebrow { color: var(--jp-accent-text); font-size: 14px; font-weight: 700; }
+.quote-page-intro h1 { margin: 10px 0 12px; font-size: var(--jp-text-3xl); color: var(--jp-heading); }
+.quote-page-intro h1 span { color: var(--jp-heading); }
+.quote-page-intro > p { color: var(--jp-text); line-height: 1.6; }
+.quote-page-intro > p a { color: var(--jp-heading); font-weight: 700; }
+
+.quote-page-steps { list-style: none; margin: 28px 0 0; padding: 0; display: grid; gap: 16px; }
+.quote-page-steps li {
+  display: flex;
+  gap: 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--jp-surface-muted);
+  color: var(--jp-heading);
+}
+.quote-page-steps li div { display: grid; gap: 2px; }
+.quote-page-steps strong { color: var(--jp-heading); }
+.quote-page-steps span { color: var(--jp-text); font-size: 14px; }
+
+.quote-page-form {
+  background: var(--jp-surface);
+  border: 1px solid var(--jp-border);
+  border-radius: 20px;
+  padding: 24px;
+  box-shadow: 0 12px 30px rgba(var(--jp-shadow-rgb), 0.06);
+}
+
+@media (max-width: 900px) {
+  .quote-page { grid-template-columns: 1fr; gap: 28px; }
+}
+
+/* Bulk order page */
+.bulk-page-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 20px;
+  color: var(--jp-text);
+  font-size: 14px;
+}
+.bulk-page-note a { color: var(--jp-heading); font-weight: 700; }
+.bulk-page-loading { color: var(--jp-text); }

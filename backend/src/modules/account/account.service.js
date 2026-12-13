@@ -1,5 +1,7 @@
 const { supabaseAdmin } = require("../../database/supabase");
 const ApiError = require("../../utils/ApiError");
+const rpcError = require("../../utils/rpcError");
+const { notifyOrderStatus, notifyStoreOfCancellation } = require("../../services/orderEmails");
 
 const PROFILE_COLUMNS =
     "id, full_name, email, phone, role, avatar_url, is_active, created_at, updated_at";
@@ -321,7 +323,7 @@ const listOrders = async (supabase, userId) => {
             ),
             order_status_history ( new_status, notes, created_at ),
             shipments (
-                courier_provider, tracking_number, awb_number, shipment_status,
+                courier_provider, courier_metadata, tracking_number, awb_number, shipment_status,
                 shipped_at, estimated_delivery_at, delivered_at
             ),
             payments ( payment_method, payment_status, paid_at )
@@ -340,7 +342,31 @@ const listOrders = async (supabase, userId) => {
     return data || [];
 };
 
+// ==========================================
+// CANCEL AN UNPAID ORDER (migration 035)
+// The database checks ownership, status and payment, and releases stock.
+// ==========================================
+
+const cancelOrder = async (supabase, userId, orderId, reason) => {
+    const { data, error } = await supabase.rpc("customer_cancel_order", {
+        p_order_id: orderId,
+        p_reason: reason || null
+    });
+
+    if (error) throw rpcError(error, "Unable to cancel the order", "035");
+
+    notifyOrderStatus(userId, data, "cancelled", {
+        reason: reason || null,
+        refundDue: Boolean(data?.refund_due),
+        refundPaise: data?.total_paise
+    });
+    notifyStoreOfCancellation(data, reason || null);
+
+    return data;
+};
+
 module.exports = {
+    cancelOrder,
     getProfile,
     updateProfile,
     listAddresses,

@@ -64,7 +64,22 @@ export const deleteAddress = async (addressId) => {
 // ORDERS
 // ==========================================
 
+// Invoice data for a confirmed order (the PDF is drawn in the browser).
+export const getOrderInvoice = async (orderId) => {
+  const response = await api.get(`/account/orders/${orderId}/invoice`);
+  return response.data?.data;
+};
+
 export const getOrders = async () => {
   const response = await api.get("/account/orders");
   return response.data.data || [];
+};
+
+// Only pending/confirmed orders that have not been paid can be cancelled;
+// the server enforces this and explains why when it refuses.
+export const cancelOrder = async (orderId, reason = "") => {
+  const response = await api.post(`/account/orders/${orderId}/cancel`, {
+    reason: reason.trim() || undefined,
+  });
+  return response.data.data;
 };

@@ -33,6 +33,10 @@ const wishlistRoutes = require("./modules/wishlist/wishlist.routes");
 const accountRoutes = require("./modules/account/account.routes");
 const sellerRoutes = require("./modules/seller/seller.routes");
 const checkoutRoutes = require("./modules/checkout/checkout.routes");
+const productReviewRoutes = require("./modules/products/product-review.routes");
+const serviceRequestRoutes = require("./modules/services/serviceRequest.routes");
+const promotionRoutes = require("./modules/promotions/promotion.routes");
+const { publicCache, clearCacheOnWrite } = require("./middleware/publicCache");
 
 // ==========================================
 // ERROR MIDDLEWARE
@@ -51,11 +55,33 @@ const app = express();
 // SECURITY MIDDLEWARE
 // ==========================================
 
+// Behind a hosting proxy (Render, Railway, Nginx...) the visitor's IP is in
+// X-Forwarded-For. Without this every visitor would share one rate limit.
+// TRUST_PROXY sets the number of proxy hops (default 1 in production).
+const trustProxy = env.TRUST_PROXY ?? (env.NODE_ENV === "production" ? 1 : 0);
+if (trustProxy) {
+    app.set("trust proxy", trustProxy);
+}
+
 app.use(helmet());
+
+// FRONTEND_URL may list several sites, comma separated
+// (e.g. "https://example.com,https://www.example.com").
+// In development the Vite dev server (5173) and `vite preview` (4173)
+// are allowed too, so a local production build can be tested.
+const allowedOrigins = new Set(env.FRONTEND_ORIGINS);
+if (env.NODE_ENV !== "production") {
+    for (const port of [5173, 4173]) {
+        allowedOrigins.add(`http://localhost:${port}`);
+        allowedOrigins.add(`http://127.0.0.1:${port}`);
+    }
+}
 
 app.use(
     cors({
-        origin: env.FRONTEND_URL,
+        // Requests without an Origin header (curl, server-to-server) carry
+        // no CORS headers; browsers from other sites are refused.
+        origin: (origin, callback) => callback(null, !origin || allowedOrigins.has(origin)),
         credentials: true,
         methods: [
             "GET",
@@ -122,9 +148,12 @@ app.get(`/api/${env.API_VERSION}/health`, (req, res) => {
 // API RATE LIMITER
 // ==========================================
 
+// General limit per visitor (IP). One page view makes 5-7 API calls, so
+// 100 was reached after about 15 pages. Login, sign-up and email routes
+// keep their own much stricter limits (auth.routes.js).
 const apiLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
-    max: 100,
+    max: env.API_RATE_LIMIT_MAX,
     standardHeaders: true,
     legacyHeaders: false,
 
@@ -137,6 +166,7 @@ const apiLimiter = rateLimit({
 });
 
 app.use(`/api/${env.API_VERSION}`, apiLimiter);
+app.use(`/api/${env.API_VERSION}`, clearCacheOnWrite);
 
 // ==========================================
 // AUTHENTICATION ROUTES
@@ -211,7 +241,42 @@ app.use(
 
 app.use(
     `/api/${env.API_VERSION}/categories`,
+    publicCache(),
     categoryRoutes
+);
+
+// ==========================================
+// HOME PAGE OFFERS (public, cached)
+// ==========================================
+
+app.use(
+    `/api/${env.API_VERSION}/promotions`,
+    publicCache(),
+    promotionRoutes
+);
+
+// ==========================================
+// CUSTOMER CUSTOM PRINT REQUESTS
+// ==========================================
+
+app.use(
+    `/api/${env.API_VERSION}/service-requests`,
+    serviceRequestRoutes
+);
+
+// ==========================================
+// PUBLIC CATALOGUE CACHE (anonymous GETs only)
+// ==========================================
+
+app.use(`/api/${env.API_VERSION}/products`, publicCache());
+
+// ==========================================
+// PRODUCT REVIEWS
+// ==========================================
+
+app.use(
+    `/api/${env.API_VERSION}/products`,
+    productReviewRoutes
 );
 
 // ==========================================

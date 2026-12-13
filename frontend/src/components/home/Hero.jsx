@@ -1,136 +1,81 @@
-
-import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { Layers, MapPin, Ruler, Scissors, BadgeIndianRupee, Box, HeartHandshake, MoveVertical } from "lucide-react";
+import Printer3D from "./Printer3D";
+import { PRINT_MATERIALS } from "../../data/printMaterials";
 import "./Hero.css";
 
-const slides = [
-  {
-    image: "/images/Hero/hero-1.png",
-    title: <>Technology That<br />Moves You Forward.</>,
-    description:
-      "Discover innovative products and smarter solutions designed to make everyday life better.",
-    button: "Explore Products",
-    link: "/shop",
-  },
-  {
-    image: "/images/Hero/hero-2.png",
-    title: <>Building Ideas Into<br />Reality.</>,
-    description:
-      "We bring creativity, technology and innovation together to create meaningful solutions.",
-    button: "Discover More",
-    link: "/services",
-  },
-  {
-    image: "/images/Hero/hero-3.png",
-    title: <>Smarter Products.<br />Better Possibilities.</>,
-    description:
-      "Explore products that combine quality, performance and modern technology.",
-    button: "View Collection",
-    link: "/shop",
-  },
-  {
-    image: "/images/Hero/hero-4.png",
-    title: <>Precision Meets<br />Performance.</>,
-    description:
-      "Experience reliable products and carefully selected materials built around your needs.",
-    button: "Explore Materials",
-    link: "/materials",
-  },
-  {
-    image: "/images/Hero/hero-5.png",
-    title: <>Innovate. Build.<br />Automate.</>,
-    description:
-      "Step into a world of technology where innovation creates new opportunities.",
-    button: "Get Started",
-    link: "/services",
-  },
+const HIGHLIGHTS = [
+  { icon: Scissors, label: "100% custom fit" },
+  { icon: BadgeIndianRupee, label: "Zero minimum order" },
+  { icon: Layers, label: `${PRINT_MATERIALS.length} tested materials` },
+  { icon: HeartHandshake, label: "Supports local makers" },
 ];
 
+const FEATURES = [
+  { icon: MapPin, title: "From our Coimbatore workshop", text: "Printed directly by our own team" },
+  { icon: MoveVertical, title: "0.12 mm ultra detail", text: "High-precision layer resolution" },
+  { icon: Box, title: "Tested materials", text: PRINT_MATERIALS.map((m) => m.name).join(", ") },
+  { icon: Ruler, title: "Live 3D preview", text: "See and price your model before you order" },
+];
+
+// Home page hero: headline, highlights and the two ways to start, beside
+// an animated 3D printer working on a part.
 function Hero() {
-  const [currentSlide, setCurrentSlide] = useState(0);
-
-  // Automatically change slides every 5 seconds
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setCurrentSlide((previousSlide) =>
-        (previousSlide + 1) % slides.length
-      );
-    }, 5000);
-
-    return () => clearInterval(interval);
-  }, []);
-
-  const activeSlide = slides[currentSlide];
-
   return (
-    <section className="hero">
+    <>
+      <section className="hero jp-grid-band" aria-labelledby="hero-title">
+        <div className="hero-container">
+          <div className="hero-content">
+            <h1 className="hero-title" id="hero-title">
+              Precision by Tech.
+              <span className="hero-title-accent">Made by Us.</span>
+            </h1>
 
-      {/* BACKGROUND SLIDESHOW */}
-      <div className="hero-background">
-        {slides.map((slide, index) => (
-          <div
-            key={slide.image}
-            className={`hero-slide ${
-              currentSlide === index ? "active" : ""
-            }`}
-            style={{
-              backgroundImage: `url("${slide.image}")`,
-            }}
-          />
-        ))}
-      </div>
+            <p className="hero-description">
+              Custom 3D printing and smart products, directly from our Coimbatore
+              workshop to your doorstep.
+            </p>
 
-      {/* DARK OVERLAY */}
-      <div className="hero-overlay"></div>
+            <ul className="hero-highlights">
+              {HIGHLIGHTS.map(({ icon: Icon, label }) => (
+                <li key={label}>
+                  <Icon size={24} strokeWidth={1.6} aria-hidden="true" />
+                  <span>{label}</span>
+                </li>
+              ))}
+            </ul>
 
-      {/* HERO CONTENT */}
-      <div className="hero-container">
-        <div className="hero-content" key={currentSlide}>
-
-
-          <h1 className="hero-title">
-            {activeSlide.title}
-          </h1>
-
-          <p className="hero-description">
-            {activeSlide.description}
-          </p>
-
-          <div className="hero-buttons">
-            <a
-              href={activeSlide.link}
-              className="hero-primary-btn"
-            >
-              {activeSlide.button}
-              <span>→</span>
-            </a>
-
-            <a
-              href="/contact"
-              className="hero-secondary-btn"
-            >
-              Contact Us
-            </a>
+            <div className="hero-buttons">
+              <Link to="/customize" className="hero-primary-btn">
+                Upload STL / price print <span aria-hidden="true">→</span>
+              </Link>
+              <Link to="/about" className="hero-secondary-btn">
+                Meet our makers
+              </Link>
+            </div>
           </div>
 
+          <div className="hero-visual">
+            <Printer3D />
+            <span className="hero-note" aria-hidden="true">Crafted from digital to real</span>
+          </div>
         </div>
-      </div>
+      </section>
 
-      {/* SLIDE INDICATORS - NO COUNTER OR ARROWS */}
-      <div className="hero-indicators">
-        {slides.map((slide, index) => (
-          <button
-            key={slide.image}
-            className={`hero-dot ${
-              currentSlide === index ? "active" : ""
-            }`}
-            onClick={() => setCurrentSlide(index)}
-            aria-label={`Go to slide ${index + 1}`}
-            aria-current={currentSlide === index ? "true" : undefined}
-          />
-        ))}
-      </div>
-
-    </section>
+      <section className="hero-features" aria-label="Why print with us">
+        <ul className="hero-features-list">
+          {FEATURES.map(({ icon: Icon, title, text }) => (
+            <li key={title}>
+              <Icon size={26} strokeWidth={1.6} aria-hidden="true" />
+              <span>
+                <strong>{title}</strong>
+                <small>{text}</small>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </>
   );
 }
 

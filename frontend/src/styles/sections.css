@@ -1,0 +1,315 @@
+/* =========================================
+   SHARED CONTENT SECTIONS
+   Section heading, "how a custom print works", materials and prices,
+   and the contact close. Used on the home page and the info pages;
+   each component imports this file itself.
+========================================= */
+
+.home-container {
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+}
+
+.home-section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin-bottom: clamp(24px, 3vw, 40px);
+}
+
+.home-section-head h2 {
+  margin: 0;
+  font-size: var(--jp-text-2xl);
+}
+
+.home-section-head p {
+  max-width: 40rem;
+  margin: 10px 0 0;
+}
+
+.home-text-link {
+  color: var(--jp-blue-text);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* ---------- how a custom print works (a real sequence) ---------- */
+
+.home-steps {
+  padding: clamp(48px, 7vw, 96px) clamp(16px, 4vw, 40px);
+  background: var(--jp-surface-soft);
+  border-block: 1px solid var(--jp-border);
+}
+
+.home-steps-list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.home-steps-list li {
+  position: relative;
+  padding: 56px 28px 0 0;
+  counter-increment: step;
+}
+
+/* step number on a line that joins the steps */
+.home-steps-list li::before {
+  content: counter(step);
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  color: var(--jp-on-primary);
+  background: var(--jp-primary);
+  border-radius: var(--jp-radius-sm);
+  font-weight: 800;
+}
+
+.home-steps-list li::after {
+  content: "";
+  position: absolute;
+  top: 18px;
+  left: 48px;
+  right: 12px;
+  height: 0;
+  border-top: 2px dotted var(--jp-border-strong);
+}
+
+.home-steps-list li:last-child::after {
+  content: none;
+}
+
+.home-steps-list h3 {
+  margin: 0;
+  font-size: var(--jp-text-lg);
+}
+
+.home-steps-list p {
+  margin: 8px 0 0;
+  font-size: var(--jp-text-sm);
+}
+
+/* ---------- materials ---------- */
+
+.home-materials {
+  padding: clamp(48px, 7vw, 96px) clamp(16px, 4vw, 40px);
+  background: var(--jp-bg);
+}
+
+.home-materials-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: clamp(24px, 4vw, 64px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--jp-border);
+}
+
+.home-materials-list li {
+  display: grid;
+  grid-template-columns: 40px 5.5rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--jp-border);
+}
+
+/* a filament spool seen from the side */
+.home-swatch {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, var(--jp-surface) 0 22%, transparent 23%),
+    repeating-radial-gradient(circle, var(--swatch) 0 2px, color-mix(in srgb, var(--swatch) 78%, #000) 2px 3px);
+  box-shadow: inset 0 0 0 3px rgba(var(--jp-shadow-rgb), 0.25);
+}
+
+.home-material-name {
+  color: var(--jp-heading);
+  font-size: var(--jp-text-lg);
+  font-weight: 800;
+  font-stretch: 110%;
+}
+
+.home-material-use {
+  color: var(--jp-muted);
+  font-size: var(--jp-text-sm);
+}
+
+.home-material-price {
+  color: var(--jp-muted);
+  font-size: var(--jp-text-sm);
+  white-space: nowrap;
+}
+
+.home-material-price strong {
+  color: var(--jp-heading);
+  font-size: var(--jp-text-md);
+}
+
+/* ---------- contact close ---------- */
+
+.home-contact {
+  padding: clamp(48px, 7vw, 88px) clamp(16px, 4vw, 40px);
+  color: var(--jp-on-ink);
+  background: var(--jp-ink);
+}
+
+:root[data-theme="dark"] .home-contact {
+  background: var(--jp-surface);
+  border-top: 1px solid var(--jp-border);
+}
+
+.home-contact-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  align-items: center;
+  gap: clamp(24px, 5vw, 80px);
+}
+
+.home-contact h2 {
+  margin: 0;
+  color: #ffffff;
+  font-size: var(--jp-text-3xl);
+}
+
+.home-contact p {
+  max-width: 32rem;
+  margin: 14px 0 0;
+  color: #cbc6bd;
+}
+
+.home-contact-ways {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-contact-ways a {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 76px;
+  padding: 16px 18px;
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--jp-radius-sm);
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.home-contact-ways a:hover {
+  border-color: var(--jp-primary);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.home-contact-ways svg {
+  flex: none;
+  color: var(--jp-primary);
+}
+
+.home-contact-ways span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.home-contact-ways strong {
+  font-size: var(--jp-text-md);
+}
+
+.home-contact-ways small {
+  overflow: hidden;
+  color: #a8a39a;
+  font-size: var(--jp-text-xs);
+  text-overflow: ellipsis;
+}
+
+.home-contact-ways li:last-child a {
+  color: var(--jp-on-primary);
+  background: var(--jp-primary);
+  border-color: var(--jp-primary);
+}
+
+.home-contact-ways li:last-child a:hover {
+  background: var(--jp-primary-hover);
+}
+
+.home-contact-ways li:last-child small {
+  color: rgba(255, 255, 255, 0.82);
+}
+
+/* ---------- responsive ---------- */
+
+@media (min-width: 1920px) {
+  .home-container {
+    max-width: 1720px;
+  }
+}
+
+@media (max-width: 1024px) {
+  .home-steps-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 36px;
+  }
+
+  .home-steps-list li:nth-child(2)::after {
+    content: none;
+  }
+
+  .home-materials-list {
+    grid-template-columns: 1fr;
+  }
+
+  .home-contact-inner {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .home-steps-list {
+    grid-template-columns: 1fr;
+  }
+
+  .home-steps-list li {
+    padding: 0 0 0 52px;
+  }
+
+  .home-steps-list li::after {
+    content: none;
+  }
+
+  .home-materials-list li {
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    grid-template-areas:
+      "swatch name price"
+      "swatch use use";
+    row-gap: 2px;
+  }
+
+  .home-swatch { grid-area: swatch; width: 36px; height: 36px; }
+  .home-material-name { grid-area: name; }
+  .home-material-use { grid-area: use; }
+  .home-material-price { grid-area: price; }
+
+  .home-contact-ways {
+    grid-template-columns: 1fr;
+  }
+}

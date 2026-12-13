@@ -11,9 +11,9 @@ html {
 
 body {
   min-width: 320px;
-  font-family: var(--font-primary);
-  background: var(--color-background);
-  color: var(--color-dark);
+  font-family: var(--jp-font);
+  background: var(--jp-bg);
+  color: var(--jp-blue-text);
   overflow-x: hidden;
 }
 

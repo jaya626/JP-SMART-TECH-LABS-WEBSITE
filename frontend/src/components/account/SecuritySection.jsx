@@ -210,7 +210,7 @@ const SecuritySection = () => {
               <div key={index}>
                 <CheckCircle
                   size={15}
-                  color={check.valid ? "#24965A" : "#B9AABA"}
+                  color={check.valid ? "#24965A" : "#94A3B8"}
                 />
                 <span className={check.valid ? "valid" : ""}>
                   {check.label}
