@@ -939,3 +939,39 @@
   opacity: 0.6;
   cursor: default;
 }
+
+
+/* Where an enquiry came from */
+.inbox-source {
+  display: inline-block;
+  margin-bottom: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--jp-surface-muted);
+  color: var(--jp-muted);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.inbox-source.quote {
+  background: rgba(0, 194, 255, 0.14);
+  color: var(--jp-blue-text);
+}
+
+.inbox-source.bulk {
+  background: rgba(var(--jp-primary-rgb), 0.12);
+  color: var(--jp-accent-text);
+}
+
+.inbox-table .inbox-source + .inbox-subject {
+  display: block;
+}
+
+.inbox-studio-link {
+  display: inline-block;
+  margin-top: 12px;
+  color: var(--jp-accent-text);
+  font-size: 13px;
+  font-weight: 700;
+}

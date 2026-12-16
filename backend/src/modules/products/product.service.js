@@ -344,7 +344,9 @@ const getProducts = async (filters = {}, isAdmin = false) => {
 
     if (filters.search) {
         // Remove characters that have special meaning in PostgREST filters.
-        const search = filters.search.trim().replace(/[,%()*"\\]/g, "");
+        // ";" is dropped too: it never appears in a product name and makes
+        // search text look like SQL to the database firewall.
+        const search = filters.search.trim().replace(/[,%()*"\\;]/g, "");
 
         if (search) {
             query = query.or(
@@ -415,7 +417,17 @@ const getProducts = async (filters = {}, isAdmin = false) => {
         query = query.order(column, { ascending });
     }
 
-    const { data, error, count } = await query.range(from, to);
+    const { data, error, count, status } = await query.range(from, to);
+
+    // Supabase's firewall answers some search text (anything that looks
+    // like SQL) with a 403 page before the database is reached. Nothing
+    // can match such text, so the shopper gets "no results", not an error.
+    if (error && filters.search && (status === 403 || !error.code)) {
+        return {
+            products: [],
+            pagination: { page, limit, total: 0, totalPages: 0 }
+        };
+    }
 
     if (error) {
         if (process.env.NODE_ENV !== "production") {

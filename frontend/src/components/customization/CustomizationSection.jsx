@@ -39,7 +39,11 @@ import {
 import "./Customization.css";
 import "./PrintSettings.css";
 
-function CustomizationSection() {
+// headingLevel 1 when the section is the whole page (/customize),
+// 2 when it sits inside the home page. fitScreen makes the studio fill the
+// window below the header, with the settings column scrolling on its own.
+function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
+  const Heading = headingLevel === 1 ? "h1" : "h2";
   const [uploadedFile, setUploadedFile] = useState(null);
   const [modelInfo, setModelInfo] = useState(null);
   const [selectedColor, setSelectedColor] = useState("red");
@@ -73,12 +77,15 @@ function CustomizationSection() {
   const modelName = uploadedFile?.name?.replace(/\.stl$/i, "") || "";
 
   return (
-    <section className="customization-section" id="customization">
+    <section
+      className={`customization-section${fitScreen ? " customization-section--fit" : ""}`}
+      id="customization"
+    >
       <div className="customization-container">
 
         {/* PAGE TITLE */}
         <header className="customization-title-panel">
-          <h2>Price your print</h2>
+          <Heading>Price your print</Heading>
 
           <p>
             Drop in an STL file, turn it around in 3D, choose material and settings,

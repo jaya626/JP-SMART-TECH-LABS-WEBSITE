@@ -37,10 +37,12 @@ import {
   X,
 } from "lucide-react";
 
-import html2canvas from "html2canvas";
-import jsPDF from "jspdf";
-import * as XLSX from "xlsx";
-import JSZip from "jszip";
+// Export libraries are large and only needed when a report is exported, so
+// they are downloaded on first use instead of with the page.
+const loadXlsx = () => import("xlsx");
+const loadJsZip = () => import("jszip").then((m) => m.default);
+const loadHtml2Canvas = () => import("html2canvas").then((m) => m.default);
+const loadJsPdf = () => import("jspdf").then((m) => m.default);
 
 import "../../styles/seller/seller-analytics.css";
 import {
@@ -641,8 +643,9 @@ export default function SellerAnalytics() {
   |--------------------------------------------------------------------------
   */
 
-  const exportExcel = () => {
+  const exportExcel = async () => {
     try {
+      const XLSX = await loadXlsx();
       const workbook = XLSX.utils.book_new();
 
       Object.entries(reportTables).forEach(([sheetName, rows]) => {
@@ -677,6 +680,7 @@ export default function SellerAnalytics() {
 
   const exportCSV = async () => {
     try {
+      const JSZip = await loadJsZip();
       const zip = new JSZip();
 
       Object.entries(reportTables).forEach(([name, rows]) => {
@@ -761,6 +765,7 @@ export default function SellerAnalytics() {
 
     await document.fonts.ready;
 
+    const html2canvas = await loadHtml2Canvas();
     const canvas = await html2canvas(reportRef.current, {
       scale: 1.5,
       useCORS: true,
@@ -840,6 +845,7 @@ export default function SellerAnalytics() {
     try {
       const canvas = await captureReport();
 
+      const jsPDF = await loadJsPdf();
       const pdf = new jsPDF({
         orientation: "landscape",
         unit: "mm",

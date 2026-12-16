@@ -14,6 +14,7 @@ import {
   ToggleLeft,
   ToggleRight,
   Truck,
+  Package,
 } from "lucide-react";
 
 import "../../styles/seller/seller-store-management.css";
@@ -55,7 +56,7 @@ const emptyLocation = {
   charge: 50,
   freeAbove: "",
   days: 3,
-  cod: false,
+  cod: true,
   enabled: true,
 };
 
@@ -102,6 +103,8 @@ export default function SellerStoreManagement() {
   const [payments, setPayments] = useState([]);
   const [filaments, setFilaments] = useState([]);
   const [locations, setLocations] = useState([]);
+  // Shipping charge in rupees, as typed (saved in paise).
+  const [shipping, setShipping] = useState({ charge: "0", freeAbove: "" });
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -121,6 +124,10 @@ export default function SellerStoreManagement() {
     try {
       const [settings, zones] = await Promise.all([getStoreSettings(), getDeliveryZones()]);
       setPayments(settings.payment_methods?.methods || []);
+      setShipping({
+        charge: String(Number(settings.shipping?.chargePaise || 0) / 100),
+        freeAbove: settings.shipping?.freeAbovePaise ? String(Number(settings.shipping.freeAbovePaise) / 100) : "",
+      });
       setFilaments((settings.filaments?.items || []).map(toViewFilament));
       setLocations((zones || []).map(toViewLocation));
     } catch (error) {
@@ -176,6 +183,40 @@ export default function SellerStoreManagement() {
       showNotice("Payment method setting updated.");
     } catch (error) {
       showError(error, "Unable to update the payment methods.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // ---------- shipping charge
+
+  const saveShipping = async (event) => {
+    event.preventDefault();
+    const charge = Number(shipping.charge || 0);
+    const freeAbove = Number(shipping.freeAbove || 0);
+
+    if (!Number.isFinite(charge) || charge < 0 || charge > 100000) {
+      showNotice("Shipping charge must be between ₹0 and ₹1,00,000.", "error");
+      return;
+    }
+    if (!Number.isFinite(freeAbove) || freeAbove < 0 || freeAbove > 100000) {
+      showNotice("Free shipping amount must be between ₹0 and ₹1,00,000.", "error");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const saved = await saveStoreSetting("shipping", {
+        chargePaise: Math.round(charge * 100),
+        freeAbovePaise: Math.round(freeAbove * 100),
+      });
+      setShipping({
+        charge: String(Number(saved.chargePaise || 0) / 100),
+        freeAbove: saved.freeAbovePaise ? String(Number(saved.freeAbovePaise) / 100) : "",
+      });
+      showNotice("Shipping charge saved. Checkout uses it from now on.");
+    } catch (error) {
+      showError(error, "Unable to save the shipping charge.");
     } finally {
       setSaving(false);
     }
@@ -341,6 +382,7 @@ export default function SellerStoreManagement() {
 
   const tabs = [
     { id: "payments", label: "Payment Methods", icon: CreditCard },
+    { id: "shipping", label: "Shipping Charge", icon: Package },
     { id: "filaments", label: "Filament Settings", icon: Layers },
     { id: "delivery", label: "Delivery Locations", icon: MapPin },
   ];
@@ -371,7 +413,7 @@ export default function SellerStoreManagement() {
         <div>
           <span className="store-eyebrow">SELLER CONTROL PANEL</span>
           <h1>Store Management</h1>
-          <p>Manage your store's payment options, filament pricing and delivery coverage.</p>
+          <p>Manage your store's payment options, shipping charge, filament pricing and delivery coverage.</p>
         </div>
         <div className="store-heading-icon">
           <Layers size={27} />
@@ -458,6 +500,54 @@ export default function SellerStoreManagement() {
               </div>
             ))}
           </div>
+        </section>
+      )}
+
+      {activeTab === "shipping" && (
+        <section className="store-panel">
+          <div className="store-panel-heading">
+            <div>
+              <h2>Shipping Charge</h2>
+              <p>The delivery charge added to every order at checkout. Enter 0 for free shipping.</p>
+            </div>
+          </div>
+
+          <div className="store-info-banner">
+            <AlertCircle size={18} />
+            <span>A delivery location with its own charge (Delivery Locations tab) replaces this charge for that area.</span>
+          </div>
+
+          <form className="store-shipping-form" onSubmit={saveShipping}>
+            <div className="store-form-grid">
+              <label>Shipping charge per order (₹)
+                <input
+                  required
+                  type="number"
+                  min="0"
+                  max="100000"
+                  step="1"
+                  value={shipping.charge}
+                  onChange={(e) => setShipping({ ...shipping, charge: e.target.value })}
+                />
+              </label>
+              <label>Free shipping on orders above (₹)
+                <input
+                  type="number"
+                  min="0"
+                  max="100000"
+                  step="1"
+                  value={shipping.freeAbove}
+                  onChange={(e) => setShipping({ ...shipping, freeAbove: e.target.value })}
+                  placeholder="Optional, leave empty for none"
+                />
+              </label>
+            </div>
+            <div className="store-modal-actions">
+              <button type="submit" className="store-primary-button" disabled={saving}>
+                <Save size={16} /> {saving ? "Saving..." : "Save Shipping Charge"}
+              </button>
+            </div>
+          </form>
         </section>
       )}
 

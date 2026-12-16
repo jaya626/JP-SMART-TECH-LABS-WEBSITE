@@ -113,7 +113,7 @@ const sections = [
 
 function PrivacyPolicyPage() {
   useEffect(() => {
-    document.title = "Privacy Policy | JP SMART TECH LABS";
+    document.title = "Privacy Policy | JP Smart Tech Labs";
   }, []);
 
   return (
@@ -167,7 +167,7 @@ function PrivacyPolicyPage() {
             <p>
               Contact our grievance officer at{" "}
               <a href={`mailto:${CONTACT_EMAIL}?subject=Privacy%20request`}>{CONTACT_EMAIL}</a> or
-              call <a href="tel:+918600635597">+91 8600635597</a>. You can also read our{" "}
+              call <a href="tel:+918300635597">+91 8300635597</a>. You can also read our{" "}
               <Link to="/terms-and-conditions">Terms &amp; Conditions</Link>.
             </p>
             <p className="privacy-address">JP SMART TECH LABS · Coimbatore, Tamil Nadu, India</p>

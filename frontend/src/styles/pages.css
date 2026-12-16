@@ -408,7 +408,7 @@
 }
 
 .page-breadcrumb a:hover {
-  color: var(--jp-primary);
+  color: var(--jp-accent-text);
 }
 
 .page-facts {
@@ -750,7 +750,7 @@
 }
 
 .guide-grid span {
-  color: var(--jp-primary);
+  color: var(--jp-accent-text);
   font-weight: 600;
 }
 

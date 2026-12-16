@@ -2,8 +2,8 @@
 export const CONTACT_EMAIL = "jpsmarttechlabs@gmail.com";
 
 // Calls
-export const CONTACT_PHONE = "+91 8600635597";
-export const CONTACT_PHONE_LINK = "tel:+918600635597";
+export const CONTACT_PHONE = "+91 8300635597";
+export const CONTACT_PHONE_LINK = "tel:+918300635597";
 
 // WhatsApp (support, quotes)
 export const WHATSAPP_NUMBER = "+91 8300635597";

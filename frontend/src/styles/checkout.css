@@ -1184,3 +1184,22 @@
   flex-wrap: wrap;
   margin-top: 8px;
 }
+
+
+/* Payment modes the store has switched off stay visible but can't be chosen. */
+.jp-payment-option.is-disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+  background: var(--jp-surface-soft);
+}
+
+.jp-payment-option.is-disabled:hover {
+  border-color: var(--jp-border);
+}
+
+.jp-payment-option .jp-payment-off {
+  margin-top: 4px;
+  color: var(--jp-accent-text);
+  font-size: 12px;
+  font-weight: 600;
+}

@@ -1,0 +1,21 @@
+<!DOCTYPE html><html><head><meta charset="utf-8">
+<script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/jsm/"}}</script>
+</head><body><pre id="out">running</pre>
+<script type="module">
+import * as THREE from "three";
+import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
+import { buildPrinter, optimise } from "./printer-model.js";
+const out = document.getElementById("out");
+try {
+  const model = optimise(buildPrinter());
+  let tris = 0, meshes = 0;
+  model.traverse((o) => { if (o.isMesh) { meshes++; tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; } });
+  const box = new THREE.Box3().setFromObject(model);
+  const glb = await new GLTFExporter().parseAsync(model, { binary: true, maxTextureSize: 1024 });
+  const bytes = new Uint8Array(glb);
+  const info = { meshes, tris: Math.round(tris), bytes: bytes.length, size: box.getSize(new THREE.Vector3()).toArray().map((v) => +v.toFixed(4)), min: box.min.toArray().map((v) => +v.toFixed(4)), parts: model.children.map((c) => c.name) };
+  await fetch("/save?name=model.glb", { method: "POST", body: glb });
+  await fetch("/save?name=info.json", { method: "POST", body: JSON.stringify(info) });
+  out.textContent = "done";
+} catch (e) { await fetch("/save?name=error.txt", { method: "POST", body: String(e.stack) }); }
+</script></body></html>

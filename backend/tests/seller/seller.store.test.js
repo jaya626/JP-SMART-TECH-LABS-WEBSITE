@@ -90,6 +90,55 @@ describe("Payment method settings", () => {
 
         expect(() => SETTINGS.payment_methods.sanitize({ methods }, SETTINGS.payment_methods.defaults)).toThrow(/at least one/);
     });
+
+    test("offers two modes, online and Cash on Delivery, both on by default", () => {
+        expect(SETTINGS.payment_methods.defaults.methods.map(({ id, enabled }) => [id, enabled])).toEqual([
+            ["online", true],
+            ["cod", true]
+        ]);
+    });
+
+    test("saves the two switches as sent", () => {
+        const saved = SETTINGS.payment_methods.sanitize({ methods: [{ id: "online", enabled: false }, { id: "cod", enabled: true }] });
+
+        expect(saved.methods.map(({ id, enabled }) => [id, enabled])).toEqual([["online", false], ["cod", true]]);
+    });
+
+    test("reads old per-method settings as the two modes", () => {
+        const old = {
+            methods: [
+                { id: "upi", enabled: false },
+                { id: "card", enabled: true },
+                { id: "netbanking", enabled: false },
+                { id: "wallet", enabled: false },
+                { id: "cod", enabled: false }
+            ]
+        };
+
+        expect(SETTINGS.payment_methods.normalize(old).methods.map(({ id, enabled }) => [id, enabled])).toEqual([
+            ["online", true],
+            ["cod", false]
+        ]);
+    });
+});
+
+describe("Shipping charge settings", () => {
+    const sanitizeShipping = (value) => SETTINGS.shipping.sanitize(value, SETTINGS.shipping.defaults, null);
+
+    test("defaults to free shipping", () => {
+        expect(SETTINGS.shipping.defaults).toEqual({ chargePaise: 0, freeAbovePaise: 0 });
+    });
+
+    test("keeps a charge and a free-shipping amount in paise", () => {
+        expect(sanitizeShipping({ chargePaise: 4900, freeAbovePaise: 99900 })).toEqual({ chargePaise: 4900, freeAbovePaise: 99900 });
+        expect(sanitizeShipping({ chargePaise: "", freeAbovePaise: null })).toEqual({ chargePaise: 0, freeAbovePaise: 0 });
+    });
+
+    test("rejects negative, fractional or huge amounts", () => {
+        expect(() => sanitizeShipping({ chargePaise: -100 })).toThrow(/Shipping charge/);
+        expect(() => sanitizeShipping({ chargePaise: 49.5 })).toThrow(/Shipping charge/);
+        expect(() => sanitizeShipping({ freeAbovePaise: 10000001 })).toThrow(/Free shipping/);
+    });
 });
 
 describe("Settings before migration 033", () => {

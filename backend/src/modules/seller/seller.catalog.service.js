@@ -77,15 +77,19 @@ const reorderProductImages = async (productId, imageIds) => {
         throw new ApiError(400, "The image list does not match this product's images");
     }
 
-    for (const [index, id] of imageIds.entries()) {
-        const { error: updateError } = await supabaseAdmin
-            .from("product_images")
-            .update({ sort_order: index })
-            .eq("id", id)
-            .eq("product_id", productId);
+    // One small update per image, sent together rather than one after another.
+    const results = await Promise.all(
+        imageIds.map((id, index) =>
+            supabaseAdmin
+                .from("product_images")
+                .update({ sort_order: index })
+                .eq("id", id)
+                .eq("product_id", productId)
+        )
+    );
 
-        if (updateError) fail(updateError, "Unable to reorder product images");
-    }
+    const updateError = results.find((result) => result.error)?.error;
+    if (updateError) fail(updateError, "Unable to reorder product images");
 
     return { productId, imageIds };
 };

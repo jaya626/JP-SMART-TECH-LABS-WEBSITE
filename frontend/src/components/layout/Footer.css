@@ -74,7 +74,7 @@
 
 .footer-contact-list svg {
   flex-shrink: 0;
-  color: #fb7185;
+  color: #ff8a4c;
 }
 
 .footer-contact-list a {
@@ -85,7 +85,7 @@
 }
 
 .footer-contact-list a:hover {
-  color: #fb7185;
+  color: #ff8a4c;
 }
 
 .footer-contact-btn {
@@ -156,7 +156,7 @@
 }
 
 .footer-column a:hover {
-  color: #fb7185;
+  color: #ff8a4c;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -202,7 +202,7 @@
 }
 
 .footer-social-links a:hover {
-  color: #fb7185;
+  color: #ff8a4c;
   transform: translateY(-3px);
 }
 
@@ -222,7 +222,7 @@
 }
 
 .footer-legal-links a:hover {
-  color: #fb7185;
+  color: #ff8a4c;
 }
 
 .footer-back-to-top {
@@ -232,7 +232,7 @@
   padding: 0;
   border: none;
   background: none;
-  color: #fb7185;
+  color: #ff8a4c;
   font: inherit;
   font-size: 13px;
   font-weight: 700;
@@ -434,8 +434,8 @@
 }
 
 .footer-social-links a:hover {
-  color: #fb7185;
-  border-color: #fb7185;
+  color: #ff8a4c;
+  border-color: #ff8a4c;
 }
 
 @media (max-width: 720px) {

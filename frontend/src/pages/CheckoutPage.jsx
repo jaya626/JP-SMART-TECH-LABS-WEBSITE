@@ -358,7 +358,14 @@ export default function CheckoutPage() {
   };
 
   const payOnline = async (order) => {
-    const Razorpay = await loadRazorpay();
+    let Razorpay;
+    try {
+      Razorpay = await loadRazorpay();
+    } catch {
+      // Release the reserved stock straight away instead of at the next checkout.
+      await cancelOnlinePayment(order.order_id).catch(() => {});
+      return { paid: false, error: "The payment window could not load. Check your connection and try again." };
+    }
     const payment = order.payment;
 
     return new Promise((resolve) => {
@@ -378,7 +385,7 @@ export default function CheckoutPage() {
         name: payment.name,
         description: payment.description,
         prefill: payment.prefill,
-        theme: { color: "#1E6BFF" },
+        theme: { color: "#FF5500" },
         handler: async (response) => {
           try {
             await verifyOnlinePayment(order.order_id, {
@@ -534,6 +541,18 @@ export default function CheckoutPage() {
   const totalItems = items.reduce((total, item) => total + Number(item.quantity), 0);
   const undeliverable = Boolean(selectedAddress) && quote.deliverable === false;
   const noPaymentMethod = !quote.online_available && !quote.cod_available;
+  // Both modes are always listed; a mode that cannot be used is shown
+  // greyed out with the reason.
+  const onlineOffReason = quote.online_available
+    ? ""
+    : quote.online_enabled === false
+      ? "Switched off by the store right now."
+      : "Online payment is being set up. Please use Cash on Delivery for now.";
+  const codOffReason = quote.cod_available
+    ? ""
+    : quote.cod_enabled === false
+      ? "Switched off by the store right now."
+      : "Not available for this delivery address.";
   const blockedReason = !quote.accept_orders
     ? "The store is not taking orders right now. Please try again later."
     : problems.length > 0
@@ -543,7 +562,7 @@ export default function CheckoutPage() {
         : undeliverable
           ? `Sorry, we do not deliver to PIN code ${selectedAddress.postal_code} yet.`
           : noPaymentMethod
-            ? "No payment method is available for this address right now."
+            ? "Neither payment method can be used right now."
             : "";
   const canPlaceOrder = !blockedReason && !placing && !quoting && Boolean(paymentMethod);
 
@@ -852,44 +871,52 @@ export default function CheckoutPage() {
             <div className="jp-checkout-card-divider" />
 
             <div className="jp-payment-options" role="radiogroup" aria-label="Payment method">
-              {quote.online_available && (
-                <label className={`jp-payment-option ${paymentMethod === "online" ? "selected" : ""}`}>
-                  <input
-                    type="radio"
-                    name="paymentMethod"
-                    value="online"
-                    checked={paymentMethod === "online"}
-                    onChange={() => setPaymentMethod("online")}
-                  />
-                  <CreditCard size={18} />
-                  <div>
-                    <strong>Pay Online</strong>
-                    <p>UPI, cards, net banking and wallets, secured by Razorpay.</p>
-                  </div>
-                </label>
-              )}
+              <label
+                className={`jp-payment-option ${paymentMethod === "online" ? "selected" : ""} ${
+                  onlineOffReason ? "is-disabled" : ""
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="paymentMethod"
+                  value="online"
+                  checked={paymentMethod === "online"}
+                  disabled={Boolean(onlineOffReason)}
+                  onChange={() => setPaymentMethod("online")}
+                />
+                <CreditCard size={18} />
+                <div>
+                  <strong>Pay Online</strong>
+                  <p>UPI, cards, net banking and wallets, secured by Razorpay.</p>
+                  {onlineOffReason && <p className="jp-payment-off">{onlineOffReason}</p>}
+                </div>
+              </label>
 
-              {quote.cod_available && (
-                <label className={`jp-payment-option ${paymentMethod === "cod" ? "selected" : ""}`}>
-                  <input
-                    type="radio"
-                    name="paymentMethod"
-                    value="cod"
-                    checked={paymentMethod === "cod"}
-                    onChange={() => setPaymentMethod("cod")}
-                  />
-                  <Banknote size={18} />
-                  <div>
-                    <strong>Cash on Delivery</strong>
-                    <p>Pay in cash or UPI when your order arrives.</p>
-                  </div>
-                </label>
-              )}
+              <label
+                className={`jp-payment-option ${paymentMethod === "cod" ? "selected" : ""} ${
+                  codOffReason ? "is-disabled" : ""
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="paymentMethod"
+                  value="cod"
+                  checked={paymentMethod === "cod"}
+                  disabled={Boolean(codOffReason)}
+                  onChange={() => setPaymentMethod("cod")}
+                />
+                <Banknote size={18} />
+                <div>
+                  <strong>Cash on Delivery</strong>
+                  <p>Your order is placed straight away. Pay in cash or UPI when it arrives.</p>
+                  {codOffReason && <p className="jp-payment-off">{codOffReason}</p>}
+                </div>
+              </label>
 
               {noPaymentMethod && (
                 <p className="jp-location-error">
                   <AlertCircle size={14} />
-                  No payment method is available{selectedAddress ? " for this address" : ""} right now.
+                  Neither payment method can be used right now. Please contact us to complete your order.
                 </p>
               )}
             </div>
@@ -1022,13 +1049,11 @@ export default function CheckoutPage() {
           <div className="jp-checkout-price-row">
             <span>Shipping</span>
             <strong>
-              {!selectedAddress
-                ? "Add address"
-                : undeliverable
-                  ? "Not available"
-                  : quote.shipping_paise > 0
-                    ? formatPaise(quote.shipping_paise)
-                    : "Free"}
+              {undeliverable
+                ? "Not available"
+                : quote.shipping_paise > 0
+                  ? formatPaise(quote.shipping_paise)
+                  : "Free"}
             </strong>
           </div>
 
@@ -1047,6 +1072,8 @@ export default function CheckoutPage() {
                   ? ` · Free delivery on orders above ${formatPaise(quote.zone.free_above_paise)}`
                   : ""}
               </>
+            ) : quote.free_shipping_above_paise && quote.shipping_paise > 0 ? (
+              `Free shipping on orders above ${formatPaise(quote.free_shipping_above_paise)}. Prices include all taxes.`
             ) : (
               "Prices include all taxes."
             )}

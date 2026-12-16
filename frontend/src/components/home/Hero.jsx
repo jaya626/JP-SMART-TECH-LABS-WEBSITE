@@ -19,11 +19,11 @@ const FEATURES = [
 ];
 
 // Home page hero: headline, highlights and the two ways to start, beside
-// an animated 3D printer working on a part.
+// a live 3D printer working on a part, lit like a studio product shot.
 function Hero() {
   return (
     <>
-      <section className="hero jp-grid-band" aria-labelledby="hero-title">
+      <section className="hero" aria-labelledby="hero-title">
         <div className="hero-container">
           <div className="hero-content">
             <h1 className="hero-title" id="hero-title">

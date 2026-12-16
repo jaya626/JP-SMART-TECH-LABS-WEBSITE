@@ -3885,3 +3885,18 @@ a.account-nav-item {
 .order-row-invoice-button .spin {
   animation: route-loader-spin 0.8s linear infinite;
 }
+
+
+/* The sidebar is fixed to the window height: let it scroll on its own when
+   its links and help card are taller than the screen (laptops, phones). */
+.account-sidebar {
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.account-sidebar > * {
+  flex-shrink: 0;
+}

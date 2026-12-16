@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   Search,
   Mail,
@@ -35,6 +36,18 @@ const STATUS_VALUES = Object.fromEntries(
   Object.entries(STATUS_LABELS).map(([value, label]) => [label, value])
 );
 
+// Where the enquiry came from. Quote and bulk requests are filed here by
+// the backend; before migration 038 only their subject says so.
+const SOURCE_LABELS = { contact: "Contact form", quote: "Quote request", bulk: "Bulk order" };
+
+const sourceOf = (message) => {
+  if (SOURCE_LABELS[message.source]) return message.source;
+  const subject = String(message.subject || "");
+  if (subject.startsWith("Bulk order:")) return "bulk";
+  if (subject.startsWith("Quote request:")) return "quote";
+  return "contact";
+};
+
 const toViewEnquiry = (message) => ({
   id: message.id,
   ref: `ENQ-${message.id.slice(0, 8).toUpperCase()}`,
@@ -47,6 +60,7 @@ const toViewEnquiry = (message) => ({
   status: STATUS_LABELS[message.status] || "New",
   notes: message.admin_notes || "",
   respondedAt: message.responded_at,
+  source: sourceOf(message),
 });
 
 // WhatsApp link for an Indian mobile number, if the customer left one.
@@ -64,6 +78,7 @@ function SellerInbox() {
   const [notice, setNotice] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
+  const [sourceFilter, setSourceFilter] = useState("all");
   const [selectedEnquiry, setSelectedEnquiry] = useState(null);
   const [showSpamConfirm, setShowSpamConfirm] = useState(null);
   const [notesDraft, setNotesDraft] = useState("");
@@ -114,9 +129,11 @@ function SellerInbox() {
           ? item.status !== "Spam"
           : item.status === statusFilter;
 
-      return matchesSearch && matchesStatus;
+      const matchesSource = sourceFilter === "all" || item.source === sourceFilter;
+
+      return matchesSearch && matchesStatus && matchesSource;
     });
-  }, [enquiries, searchTerm, statusFilter]);
+  }, [enquiries, searchTerm, statusFilter, sourceFilter]);
 
   const applySaved = (saved) => {
     const view = toViewEnquiry(saved);
@@ -196,8 +213,8 @@ function SellerInbox() {
           <span className="seller-inbox-eyebrow">COMMUNICATION CENTRE</span>
           <h1>Customer Enquiries</h1>
           <p>
-            Manage and respond to messages submitted through your Contact Us
-            form.
+            Messages from the Contact Us form, plus every custom print quote
+            and bulk order request.
           </p>
         </div>
       </div>
@@ -271,8 +288,23 @@ function SellerInbox() {
           </div>
 
           <div className="inbox-filter">
+            <Inbox size={17} />
+            <select
+              value={sourceFilter}
+              onChange={(e) => setSourceFilter(e.target.value)}
+              aria-label="Filter by type"
+            >
+              <option value="all">All types</option>
+              {Object.entries(SOURCE_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="inbox-filter">
             <Filter size={17} />
             <select
+              aria-label="Filter by status"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
             >
@@ -314,6 +346,7 @@ function SellerInbox() {
                   </td>
 
                   <td>
+                    <span className={`inbox-source ${item.source}`}>{SOURCE_LABELS[item.source]}</span>
                     <span className="inbox-subject">{item.subject}</span>
                   </td>
 
@@ -372,7 +405,7 @@ function SellerInbox() {
                       <p>
                         {enquiries.length
                           ? "Try changing your search or status filter."
-                          : "Messages sent through the Contact Us form will appear here."}
+                          : "Contact form messages, quote requests and bulk order enquiries will appear here."}
                       </p>
                     </div>
                   </td>
@@ -436,6 +469,11 @@ function SellerInbox() {
               <div className="inbox-message-box">
                 <span>CUSTOMER MESSAGE</span>
                 <p>{selectedEnquiry.message}</p>
+                {selectedEnquiry.source !== "contact" && (
+                  <Link to="/seller/custom-studio" className="inbox-studio-link">
+                    Open in Custom Studio to send the quotation
+                  </Link>
+                )}
               </div>
 
               <div className="inbox-status-control">

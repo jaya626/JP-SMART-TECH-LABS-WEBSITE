@@ -26,7 +26,7 @@ export default function BulkOrderPage() {
   const [loadingProduct, setLoadingProduct] = useState(UUID_PATTERN.test(productId || ""));
 
   useEffect(() => {
-    document.title = "Bulk Orders | JP SMART TECH LABS";
+    document.title = "Bulk Orders | JP Smart Tech Labs";
   }, []);
 
   // Opened from a product page: prefill that product.

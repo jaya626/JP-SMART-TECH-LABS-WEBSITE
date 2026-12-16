@@ -25,7 +25,11 @@ import useShopCountsStore from "../store/shopCountsStore";
 import {
   getCart,
   addCartItem,
+  updateCartItem,
+  removeCartItem,
 } from "../services/cartService";
+
+import LoginPrompt from "../components/common/LoginPrompt";
 
 import {
   getWishlist,
@@ -42,7 +46,6 @@ import "../styles/products.css";
 const API_PAGE_SIZE = 12;
 const SEARCH_DEBOUNCE_MS = 350;
 const NOTICE_DURATION_MS = 3500;
-const LOGIN_REDIRECT_DELAY_MS = 900;
 
 // Values must match PRODUCT_SORT_OPTIONS in the backend validators.
 const SORT_OPTIONS = [
@@ -223,10 +226,18 @@ export default function ProductsPage() {
 
   const searchQuery = (searchParams.get("q") || "").trim();
 
+  // ?category= takes a category id or its slug (the home page links by slug).
   const categoryParam = searchParams.get("category") || "";
-  const categoryId = UUID_PATTERN.test(categoryParam)
+  const [categories, setCategories] = useState([]);
+  const [categoriesLoaded, setCategoriesLoaded] = useState(false);
+  const categoryIsId = UUID_PATTERN.test(categoryParam);
+  const categoryId = categoryIsId
     ? categoryParam
-    : "";
+    : categories.find(
+        (item) => item.slug && item.slug.toLowerCase() === categoryParam.toLowerCase()
+      )?.id || "";
+  // A slug can only be resolved once the categories have loaded.
+  const waitingForCategory = Boolean(categoryParam && !categoryIsId && !categoriesLoaded);
 
   const sortParam = searchParams.get("sort") || "";
   const sort = SORT_OPTIONS.some(
@@ -290,7 +301,6 @@ export default function ProductsPage() {
   /* PRODUCTS */
 
   const [products, setProducts] = useState([]);
-  const [categories, setCategories] = useState([]);
   const [pagination, setPagination] = useState({
     page: 0,
     total: 0,
@@ -321,8 +331,7 @@ export default function ProductsPage() {
     () => new Set()
   );
   const [actionNotice, setActionNotice] = useState("");
-
-  const redirectTimerRef = useRef(null);
+  const [loginPrompt, setLoginPrompt] = useState("");
 
   const session = getAuthSession();
   const isLoggedIn = Boolean(session?.access_token);
@@ -363,11 +372,15 @@ export default function ProductsPage() {
             .map((item) => ({
               id: item.id,
               name: item.name,
+              slug: item.slug || "",
             }))
         );
       })
       .catch((err) => {
         console.error("Category loading error:", err);
+      })
+      .finally(() => {
+        if (isMounted) setCategoriesLoaded(true);
       });
 
     return () => {
@@ -498,14 +511,14 @@ export default function ProductsPage() {
   }, [queryParams]);
 
   useEffect(() => {
+    if (waitingForCategory) return;
     loadFirstPage();
-  }, [loadFirstPage]);
+  }, [loadFirstPage, waitingForCategory]);
 
   // Ignore any responses that arrive after the page is closed.
   useEffect(
     () => () => {
       requestIdRef.current += 1;
-      window.clearTimeout(redirectTimerRef.current);
     },
     []
   );
@@ -644,18 +657,8 @@ export default function ProductsPage() {
       return false;
     }
 
-    setActionNotice(
-      `Please log in with a customer account to ${action}.`
-    );
-
-    window.clearTimeout(redirectTimerRef.current);
-
-    redirectTimerRef.current = window.setTimeout(() => {
-      navigate("/login", {
-        state: { from: location },
-      });
-    }, LOGIN_REDIRECT_DELAY_MS);
-
+    // Signed out: ask first, and only go to the login page if they choose to.
+    setLoginPrompt(action);
     return false;
   };
 
@@ -711,6 +714,47 @@ export default function ProductsPage() {
       setActionNotice(
         getErrorMessage(err, "Unable to add product to cart.")
       );
+    } finally {
+      setPending(actionKey, false);
+    }
+  };
+
+  /* =========================================
+     CART QUANTITY STEPPER (on the product card)
+  ========================================= */
+
+  // The shop adds products without a material, so the stepper works on
+  // that line; if there is none, it uses the product's first cart line.
+  const cartLineFor = (productId) => {
+    const lines = cart.filter((item) => item.product_id === productId);
+    return lines.find((item) => !item.material_id) || lines[0] || null;
+  };
+
+  const handleChangeQuantity = async (product, change) => {
+    const actionKey = `cart:${product.id}`;
+    const line = cartLineFor(product.id);
+
+    if (!line || isPending(actionKey)) return;
+
+    const next = Number(line.quantity || 0) + change;
+    if (next > 99) {
+      setActionNotice("You can add up to 99 of one product.");
+      return;
+    }
+
+    setPending(actionKey, true);
+
+    try {
+      if (next < 1) {
+        await removeCartItem(line.id);
+        setActionNotice(`${product.name} removed from your cart.`);
+      } else {
+        await updateCartItem(line.id, next);
+      }
+      await refreshCart();
+    } catch (err) {
+      console.error("Cart quantity error:", err);
+      setActionNotice(getErrorMessage(err, "Unable to update the quantity."));
     } finally {
       setPending(actionKey, false);
     }
@@ -817,7 +861,7 @@ export default function ProductsPage() {
      RENDER
   ========================================= */
 
-  const showInitialLoader = loading && products.length === 0;
+  const showInitialLoader = (loading || waitingForCategory) && products.length === 0;
   const showResults = !error && !showInitialLoader;
 
   const resultsSummary =
@@ -832,6 +876,12 @@ export default function ProductsPage() {
       <Navbar />
 
       <main className="shop-page">
+        <LoginPrompt
+          open={Boolean(loginPrompt)}
+          action={loginPrompt}
+          onClose={() => setLoginPrompt("")}
+          onLogin={() => navigate("/login", { state: { from: location } })}
+        />
         {actionNotice && (
           <div
             className="shop-action-notice"
@@ -1119,37 +1169,62 @@ export default function ProductsPage() {
                                 ₹{formatPrice(product.price)}
                               </span>
 
+                              {cartQuantity > 0 && (
+                                <div
+                                  className="product-qty"
+                                  role="group"
+                                  aria-label={`Quantity of ${product.name} in cart`}
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() => handleChangeQuantity(product, -1)}
+                                    disabled={isAddingToCart}
+                                    aria-label={
+                                      cartLineFor(product.id)?.quantity > 1
+                                        ? `Remove one ${product.name}`
+                                        : `Remove ${product.name} from cart`
+                                    }
+                                  >
+                                    −
+                                  </button>
+                                  <span aria-live="polite">{cartQuantity}</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleChangeQuantity(product, 1)}
+                                    disabled={isAddingToCart}
+                                    aria-label={`Add one more ${product.name}`}
+                                  >
+                                    +
+                                  </button>
+                                </div>
+                              )}
+
                             </div>
 
-                            {cartQuantity > 0 && (
-                              <span className="cart-quantity">
-                                In cart: {cartQuantity}
-                              </span>
+                            {/* ADD TO CART / GO TO CART */}
+
+                            {cartQuantity > 0 ? (
+                              <Link to="/cart" className="add-cart-btn added">
+                                <CartIcon />
+                                <span>Go to cart</span>
+                              </Link>
+                            ) : (
+                              <button
+                                type="button"
+                                className="add-cart-btn"
+                                onClick={() =>
+                                  handleAddToCart(product)
+                                }
+                                disabled={isAddingToCart}
+                                aria-label={`Add ${product.name} to cart`}
+                              >
+                                <CartIcon />
+
+                                <span>
+                                  {isAddingToCart ? "Adding…" : "Add to cart"}
+                                </span>
+                              </button>
                             )}
-
-                            {/* ADD TO CART */}
-
-                            <button
-                              type="button"
-                              className={`add-cart-btn ${
-                                cartQuantity > 0 ? "added" : ""
-                              }`}
-                              onClick={() =>
-                                handleAddToCart(product)
-                              }
-                              disabled={isAddingToCart}
-                              aria-label={`Add ${product.name} to cart`}
-                            >
-                              <CartIcon />
-
-                              <span>
-                                {isAddingToCart
-                                  ? "Adding…"
-                                  : cartQuantity > 0
-                                    ? "Add another"
-                                    : "Add to cart"}
-                              </span>
-                            </button>
 
                           </div>
                         </article>

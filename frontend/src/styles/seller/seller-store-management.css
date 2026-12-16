@@ -844,3 +844,16 @@
   opacity: 0.6;
   cursor: default;
 }
+
+
+/* Shipping charge tab */
+.store-shipping-form {
+  max-width: 720px;
+  margin-top: 20px;
+}
+
+@media (max-width: 640px) {
+  .store-shipping-form .store-form-grid {
+    grid-template-columns: 1fr;
+  }
+}

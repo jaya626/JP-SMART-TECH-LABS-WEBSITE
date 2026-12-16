@@ -66,7 +66,7 @@ JP/
 │
 └── frontend/
     ├── index.html
-    ├── public/images/              # Static images (hero, categories, logo)
+    ├── public/brand/               # Logo and app icons
     └── src/
         ├── main.jsx / App.jsx      # Entry point and route definitions
         ├── components/             # layout, home, account, seller, customization, gallery, common
@@ -187,7 +187,7 @@ Variables prefixed with `VITE_` are bundled into the browser build. Never put se
 
 ## Database setup
 
-The migrations live in `backend/src/database/migrations/` and **must be applied in numeric order** (`001` → `036`). Paste each file into the Supabase **SQL Editor**, or apply them with the Supabase CLI.
+The migrations live in `backend/src/database/migrations/` and **must be applied in numeric order** (`001` → `038`). Paste each file into the Supabase **SQL Editor**, or apply them with the Supabase CLI.
 
 | Range | Contents |
 |---|---|
@@ -203,6 +203,8 @@ The migrations live in `backend/src/database/migrations/` and **must be applied 
 | 034 | Checkout: `checkout_quote`, `place_order`, Razorpay functions, stock reservation triggers, `orders.payment_method` |
 | 035 | Customer order cancellation (paid orders too, refunded by the seller), product reviews with photos and videos (`media` column, public `review-media` bucket), seller refunds |
 | 036 | Home page offer banners (`promo_banners`, public `promo-banners` bucket, `public_promo_banners()` function) and 7 missing foreign-key indexes |
+| 037 | Seller shipping charge (flat charge, free above an amount) and the two payment modes (online, Cash on Delivery) |
+| 038 | Inbox message types: contact, quote request, bulk order (`contact_messages.source`, `service_request_id`) |
 
 Every table has **RLS enabled**, with explicit policies and grants.
 
@@ -402,6 +404,8 @@ Bulk order enquiries use the same endpoint with `service=bulk-order`, `quantity`
 | POST | `/checkout/orders/:orderId/payment/verify` | Checks the Razorpay signature and confirms payment |
 | POST | `/checkout/orders/:orderId/payment/cancel` | Cancels an unpaid online order and releases stock |
 
+**Razorpay webhook:** `POST /payments/razorpay/webhook` (no login; checked with `RAZORPAY_WEBHOOK_SECRET`). Marks an order paid even if the customer closes the browser before the checkout page confirms the payment. In the Razorpay dashboard, go to **Settings > Webhooks**, add `https://<backend>/api/v1/payments/razorpay/webhook`, use the same secret as `RAZORPAY_WEBHOOK_SECRET`, and tick the events `payment.captured` and `order.paid`.
+
 ### Contact: `/contact`
 
 | Method | Endpoint | Access |
@@ -535,7 +539,7 @@ From the test review; details and fixes are in the PDF report.
 1. **Before launch:** the high-priority known issues, Razorpay keys, verified Resend domain, Google consent screen published.
 2. **Customer features:** order returns, accepting a quotation online.
 3. **Notifications:** replies to contact messages.
-4. **Payments:** Razorpay webhook (refund status updates).
+4. **Payments:** refund status updates from Razorpay (`refund.processed` webhook).
 5. **Content:** load Services from the database; privacy policy.
 6. **Quality:** more frontend tests (components), ESLint in the repo, CI.
 

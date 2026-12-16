@@ -678,7 +678,7 @@ button.profile-menu-item {
 }
 
 .topbar-item svg {
-  color: #fb7185;
+  color: #ff8a4c;
 }
 
 .topbar-contact {
@@ -712,7 +712,7 @@ button.profile-menu-item {
 }
 
 .navbar-links a.active {
-  color: var(--jp-primary);
+  color: var(--jp-accent-text);
 }
 
 .navbar-search {

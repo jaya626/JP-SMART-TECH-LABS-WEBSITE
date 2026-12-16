@@ -4,6 +4,7 @@ const path = require("path");
 const { supabaseAdmin } = require("../../database/supabase");
 const ApiError = require("../../utils/ApiError");
 const { isEmailConfigured, sendNotificationEmail } = require("../../services/email.service");
+const { fileRequestInInbox } = require("../contact/contact.service");
 
 const BUCKET = "service-attachments";
 
@@ -110,6 +111,9 @@ const createServiceRequest = async (supabase, user, input, file) => {
 
         dbFail(error, "Unable to send your request");
     }
+
+    // Also show it in Seller > Inbox.
+    await fileRequestInInbox({ request: data, user, input });
 
     if (isEmailConfigured() && user.email) {
         sendNotificationEmail({

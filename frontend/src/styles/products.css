@@ -1133,7 +1133,7 @@ body:has(.shop-page) .navbar-container {
   animation: shop-cube-float 5s ease-in-out infinite;
 }
 
-.shop-custom-visual .cube-top { fill: #fb7185; }
+.shop-custom-visual .cube-top { fill: #ff8a4c; }
 .shop-custom-visual .cube-left { fill: var(--jp-primary-hover); }
 .shop-custom-visual .cube-right { fill: #b45309; }
 
@@ -1436,7 +1436,7 @@ body:has(.shop-page) .navbar-container {
 }
 
 .shop-breadcrumb a:hover {
-  color: var(--jp-primary);
+  color: var(--jp-accent-text);
 }
 
 .shop-header h1 {
@@ -1478,6 +1478,9 @@ body:has(.shop-page) .navbar-container {
 
 .shop-filters {
   display: grid;
+  /* minmax(0, 1fr) stops the one-line category chip row from widening the
+     grid past the screen and clipping the search box and sort menu. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 
@@ -1551,7 +1554,7 @@ body:has(.shop-page) .navbar-container {
 }
 
 .shop-bulk-strip a {
-  color: var(--jp-primary);
+  color: var(--jp-accent-text);
   font-weight: 600;
 }
 
@@ -1722,4 +1725,61 @@ body:has(.shop-page) .navbar-container {
     max-width: 100%;
     flex: none;
   }
+}
+
+
+/* =====================================================
+   CART STEPPER ON PRODUCT CARDS + "GO TO CART"
+===================================================== */
+
+.shop-page a.add-cart-btn {
+  text-decoration: none;
+}
+
+.shop-page .product-qty {
+  display: inline-flex;
+  align-items: center;
+  margin-left: auto;
+  border: 1px solid var(--jp-border-strong);
+  border-radius: 999px;
+  background: var(--jp-surface);
+  overflow: hidden;
+}
+
+.shop-page .product-qty button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--jp-heading);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.shop-page .product-qty button:hover:not(:disabled) {
+  background: rgba(var(--jp-primary-rgb), 0.1);
+  color: var(--jp-accent-text);
+}
+
+.shop-page .product-qty button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+.shop-page .product-qty button:focus-visible {
+  outline: 2px solid var(--jp-primary);
+  outline-offset: -2px;
+}
+
+.shop-page .product-qty span {
+  min-width: 26px;
+  color: var(--jp-heading);
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
 }

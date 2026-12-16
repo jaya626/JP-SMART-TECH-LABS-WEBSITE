@@ -1,11 +1,12 @@
 /* =========================================
    HOME HERO
    Headline, highlights and actions beside an animated 3D printer in a
-   rounded card, on the drafting grid. Feature cards underneath.
+   rounded card, on a plain page background. Feature cards underneath.
 ========================================= */
 
 .hero {
   position: relative;
+  background-color: var(--jp-bg);
   padding: calc(76px + clamp(28px, 4vw, 56px)) clamp(16px, 4vw, 40px) clamp(32px, 4vw, 56px);
 }
 
@@ -278,5 +279,33 @@
 
   .hero-features-list {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- hero product photo ---------- */
+
+.hero-photo {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+.hero-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+
+.hero-photo.is-loaded img {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-photo img {
+    transition: none;
   }
 }

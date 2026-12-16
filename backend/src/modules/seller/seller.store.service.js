@@ -35,13 +35,40 @@ const gstRate = (value) => {
     return rate;
 };
 
+// Two checkout modes. "online" is handled by Razorpay (UPI, cards, net
+// banking and wallets); "cod" places the order straight away.
 const DEFAULT_PAYMENT_METHODS = [
-    { id: "upi", name: "UPI", description: "Google Pay, PhonePe, Paytm and other UPI apps", enabled: true },
-    { id: "card", name: "Credit / Debit Card", description: "Visa, Mastercard, RuPay and other supported cards", enabled: true },
-    { id: "netbanking", name: "Net Banking", description: "Online bank payments", enabled: true },
-    { id: "wallet", name: "Wallets", description: "Supported mobile wallets", enabled: false },
-    { id: "cod", name: "Cash on Delivery", description: "Pay when the order is delivered", enabled: false }
+    { id: "online", name: "Online payment", description: "UPI, cards, net banking and wallets through Razorpay", enabled: true },
+    { id: "cod", name: "Cash on Delivery", description: "The order is placed now and paid when it is delivered", enabled: true }
 ];
+
+// Before the two-mode switch, online payment was split into four methods.
+const LEGACY_ONLINE_IDS = ["upi", "card", "netbanking", "wallet"];
+
+// Turns any stored list (old or new) into the two current modes.
+const normalizePaymentMethods = (stored) => {
+    const list = Array.isArray(stored) ? stored : [];
+    const byId = new Map(list.map((method) => [method?.id, method?.enabled]));
+    const legacyOnline = list.filter((method) => LEGACY_ONLINE_IDS.includes(method?.id));
+
+    return DEFAULT_PAYMENT_METHODS.map((method) => {
+        let enabled = byId.get(method.id);
+        if (method.id === "online" && typeof enabled !== "boolean" && legacyOnline.length > 0) {
+            enabled = legacyOnline.some((item) => item.enabled === true);
+        }
+        return { ...method, enabled: typeof enabled === "boolean" ? enabled : method.enabled };
+    });
+};
+
+// Amounts in paise: whole rupees up to Rs. 1,00,000.
+const paise = (value, label) => {
+    if (value === undefined || value === null || value === "") return 0;
+    const amount = Number(value);
+    if (!Number.isInteger(amount) || amount < 0 || amount > 10000000) {
+        throw new ApiError(400, `${label} must be between 0 and 100000 rupees`);
+    }
+    return amount;
+};
 
 const SETTINGS = {
     store_profile: {
@@ -148,15 +175,9 @@ const SETTINGS = {
 
     payment_methods: {
         defaults: { methods: DEFAULT_PAYMENT_METHODS },
-        sanitize: (v, d) => {
-            const enabled = new Map(
-                (Array.isArray(v.methods) ? v.methods : []).map((method) => [method?.id, method?.enabled])
-            );
-
-            const methods = d.methods.map((method) => ({
-                ...method,
-                enabled: bool(enabled.get(method.id), method.enabled)
-            }));
+        normalize: (value) => ({ ...value, methods: normalizePaymentMethods(value.methods) }),
+        sanitize: (v) => {
+            const methods = normalizePaymentMethods(v.methods);
 
             if (!methods.some((method) => method.enabled)) {
                 throw new ApiError(400, "Keep at least one payment method switched on");
@@ -164,6 +185,16 @@ const SETTINGS = {
 
             return { methods };
         }
+    },
+
+    // Shipping charge added to every order. A delivery location can set its
+    // own charge, which then replaces this one for that area.
+    shipping: {
+        defaults: { chargePaise: 0, freeAbovePaise: 0 },
+        sanitize: (v) => ({
+            chargePaise: paise(v.chargePaise, "Shipping charge"),
+            freeAbovePaise: paise(v.freeAbovePaise, "Free shipping amount")
+        })
     },
 
     filaments: {
@@ -231,7 +262,8 @@ const getSettings = async (supabase) => {
 
     return Object.fromEntries(
         SETTING_KEYS.map((key) => {
-            const value = { ...SETTINGS[key].defaults, ...(stored[key]?.value || {}) };
+            const merged = { ...SETTINGS[key].defaults, ...(stored[key]?.value || {}) };
+            const value = SETTINGS[key].normalize ? SETTINGS[key].normalize(merged) : merged;
             return [key, { ...publicValue(key, value), updatedAt: stored[key]?.updated_at || null }];
         })
     );

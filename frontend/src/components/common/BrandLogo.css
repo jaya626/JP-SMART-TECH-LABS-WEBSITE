@@ -114,3 +114,9 @@
   }
 }
 
+/* The tagline does not fit beside the name on phones; hide it rather than cut it off. */
+@media (max-width: 420px) {
+  .brand-lockup-tagline {
+    display: none;
+  }
+}

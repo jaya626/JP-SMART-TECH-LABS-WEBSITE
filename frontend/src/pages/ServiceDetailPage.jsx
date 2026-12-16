@@ -11,6 +11,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 
+import useDocumentTitle from "../hooks/useDocumentTitle";
 import "../styles/services.css";
 import "../styles/service-detail.css";
 
@@ -161,6 +162,7 @@ const serviceDetails = {
 function ServiceDetailPage() {
   const { serviceSlug } = useParams();
   const service = serviceDetails[serviceSlug];
+  useDocumentTitle(service ? service.title : "Service Not Found");
 
   if (!service) {
     return (

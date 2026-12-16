@@ -1082,7 +1082,7 @@
 }
 
 .details-bulk-link:hover {
-  color: var(--jp-primary) !important;
+  color: var(--jp-accent-text) !important;
 }
 
 .details-thumbnails button.active {

@@ -4,7 +4,6 @@ import { Routes, Route } from "react-router-dom";
 
 // Layouts
 import Navbar from "./components/layout/Navbar";
-import SellerLayout from "./components/seller/SellerLayout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import ScrollToTop from "./components/common/ScrollToTop";
 import RouteMeta from "./components/common/RouteMeta";
@@ -41,6 +40,8 @@ const PaymentProcessingPage = lazy(() => import("./pages/PaymentProcessingPage")
 const NotFoundPage = lazy(() => import("./pages/NotFoundPage"));
 
 // Seller Pages
+// Seller panel: none of it is downloaded by shoppers.
+const SellerLayout = lazy(() => import("./components/seller/SellerLayout"));
 const SellerDashboard = lazy(() => import("./pages/seller/SellerDashboard"));
 const SellerProducts = lazy(() => import("./pages/seller/SellerProducts"));
 const SellerCategories = lazy(() => import("./pages/seller/SellerCategories"));

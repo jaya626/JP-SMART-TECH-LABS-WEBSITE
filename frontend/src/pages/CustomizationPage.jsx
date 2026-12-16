@@ -10,14 +10,14 @@ import "../styles/home.css";
 // appears on the home page, so it can be linked to directly.
 export default function CustomizationPage() {
   useEffect(() => {
-    document.title = "Customize & Estimate | JP SMART TECH LABS";
+    document.title = "Customize & Estimate | JP Smart Tech Labs";
   }, []);
 
   return (
     <>
       <Navbar />
       <main>
-        <CustomizationSection />
+        <CustomizationSection headingLevel={1} fitScreen />
       </main>
       <Footer />
     </>

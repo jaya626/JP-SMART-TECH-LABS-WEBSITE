@@ -1,9 +1,11 @@
 import { Link } from "react-router-dom";
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
+import useDocumentTitle from "../hooks/useDocumentTitle";
 import "../styles/payment-failed.css";
 
 function NotFoundPage() {
+  useDocumentTitle("Page Not Found");
   return (
     <>
       <Navbar />

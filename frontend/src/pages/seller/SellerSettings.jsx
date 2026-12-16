@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from "react";
 import {
   UserRound,
   Building2,
-  Landmark,
   ShieldCheck,
   Bell,
   Store,
@@ -26,21 +25,9 @@ import { changePassword } from "../../services/authService";
 import { getApiErrorMessage } from "../../services/api";
 import { SellerError, SellerLoading } from "../../components/seller/SellerState";
 
-const emptyBank = {
-  accountHolder: "",
-  bankName: "",
-  accountNumber: "",
-  confirmAccountNumber: "",
-  ifsc: "",
-  accountType: "Current Account",
-  accountNumberMasked: "",
-  hasAccountNumber: false,
-};
-
 const settingTabs = [
   { id: "profile", label: "Profile Information", icon: UserRound },
   { id: "business", label: "Business Information", icon: Building2 },
-  { id: "bank", label: "Bank & Payout Details", icon: Landmark },
   { id: "security", label: "Security Settings", icon: ShieldCheck },
   { id: "notifications", label: "Notifications", icon: Bell },
   { id: "store", label: "Store Preferences", icon: Store },
@@ -69,11 +56,9 @@ function SellerSettings() {
 
   const [profile, setProfile] = useState({ fullName: "", email: "", phone: "", designation: "", bio: "" });
   const [business, setBusiness] = useState({});
-  const [bank, setBank] = useState(emptyBank);
   const [notifications, setNotifications] = useState({});
   const [store, setStore] = useState({});
 
-  const [showAccountNumber, setShowAccountNumber] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -97,7 +82,6 @@ function SellerSettings() {
         bio: owner.bio || "",
       });
       setBusiness(withoutMeta(settings.business));
-      setBank({ ...emptyBank, ...withoutMeta(settings.bank), accountNumber: "", confirmAccountNumber: "" });
       setNotifications(withoutMeta(settings.notifications));
       setStore(withoutMeta(settings.store_profile));
     } catch (error) {
@@ -143,37 +127,12 @@ function SellerSettings() {
     window.dispatchEvent(new CustomEvent("jp-seller-profile-updated", { detail: saved }));
   };
 
-  const saveBank = async () => {
-    const accountNumber = bank.accountNumber.replace(/\s/g, "");
-    const confirmNumber = bank.confirmAccountNumber.replace(/\s/g, "");
-
-    if (accountNumber && accountNumber !== confirmNumber) {
-      throw new Error("Bank account numbers do not match.");
-    }
-
-    if (accountNumber && !/^[0-9]{9,18}$/.test(accountNumber)) {
-      throw new Error("Please enter a valid account number (9 to 18 digits).");
-    }
-
-    const saved = await saveStoreSetting("bank", {
-      accountHolder: bank.accountHolder,
-      bankName: bank.bankName,
-      accountNumber,
-      confirmAccountNumber: confirmNumber,
-      ifsc: bank.ifsc,
-      accountType: bank.accountType,
-    });
-
-    setBank({ ...emptyBank, ...withoutMeta(saved), accountNumber: "", confirmAccountNumber: "" });
-  };
-
   const handleSave = async () => {
     setSaving(true);
 
     try {
       if (activeTab === "profile") await saveProfile();
       if (activeTab === "business") setBusiness(withoutMeta(await saveStoreSetting("business", business)));
-      if (activeTab === "bank") await saveBank();
       if (activeTab === "notifications") {
         setNotifications(withoutMeta(await saveStoreSetting("notifications", notifications)));
       }
@@ -585,107 +544,6 @@ function SellerSettings() {
                   (value) => updateField(setBusiness, "address", value),
                   "Enter complete business address"
                 )}
-              </div>
-            </div>
-          )}
-
-          {activeTab === "bank" && (
-            <div className="settings-section">
-              <div className="settings-section-heading">
-                <h3>Bank Account Details</h3>
-                <p>
-                  Configure the bank account intended for seller settlements.
-                </p>
-              </div>
-
-              <div className="settings-security-info">
-                <LockKeyhole size={17} />
-                <span>
-                  {bank.hasAccountNumber
-                    ? `Saved account: ${bank.accountNumberMasked}. Leave the account number blank to keep it.`
-                    : "Only staff accounts can see these details. The full account number is never shown again after saving."}
-                </span>
-              </div>
-
-              <div className="settings-form-grid">
-                {renderInput(
-                  "Account Holder Name",
-                  bank.accountHolder,
-                  (value) => updateField(setBank, "accountHolder", value),
-                  "Account holder name"
-                )}
-
-                {renderInput(
-                  "Bank Name",
-                  bank.bankName,
-                  (value) => updateField(setBank, "bankName", value),
-                  "Enter bank name"
-                )}
-
-                <div className="settings-field">
-                  <label>Account Number</label>
-                  <div className="settings-password-input">
-                    <input
-                      type={showAccountNumber ? "text" : "password"}
-                      value={bank.accountNumber}
-                      placeholder={bank.hasAccountNumber ? `Saved: ${bank.accountNumberMasked}` : "Enter account number"}
-                      onChange={(event) =>
-                        updateField(
-                          setBank,
-                          "accountNumber",
-                          event.target.value
-                        )
-                      }
-                    />
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setShowAccountNumber((previous) => !previous)
-                      }
-                    >
-                      {showAccountNumber ? (
-                        <EyeOff size={17} />
-                      ) : (
-                        <Eye size={17} />
-                      )}
-                    </button>
-                  </div>
-                </div>
-
-                {renderInput(
-                  "Confirm Account Number",
-                  bank.confirmAccountNumber,
-                  (value) =>
-                    updateField(setBank, "confirmAccountNumber", value),
-                  "Re-enter account number",
-                  "password"
-                )}
-
-                {renderInput(
-                  "IFSC Code",
-                  bank.ifsc,
-                  (value) => updateField(setBank, "ifsc", value),
-                  "Enter IFSC code"
-                )}
-
-                {renderSelect(
-                  "Account Type",
-                  bank.accountType,
-                  (value) => updateField(setBank, "accountType", value),
-                  ["Current Account", "Savings Account"]
-                )}
-              </div>
-
-              <div className="settings-note-card">
-                <Landmark size={19} />
-                <div>
-                  <strong>Razorpay Settlement Configuration</strong>
-                  <p>
-                    These details are for your records and invoices. Razorpay
-                    pays out to the bank account verified in your Razorpay
-                    dashboard, so keep both the same.
-                  </p>
-                </div>
               </div>
             </div>
           )}

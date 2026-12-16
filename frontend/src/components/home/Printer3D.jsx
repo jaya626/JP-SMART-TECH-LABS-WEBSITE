@@ -11,26 +11,26 @@ function PrinterSketch() {
           <stop offset="1" stopColor="#232428" />
         </linearGradient>
         <linearGradient id="ps-print" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor="#ffc23d" />
-          <stop offset="1" stopColor="#f08c00" />
+          <stop offset="0" stopColor="#ff7a33" />
+          <stop offset="1" stopColor="#e84a00" />
         </linearGradient>
       </defs>
-      <ellipse cx="200" cy="392" rx="170" ry="18" fill="rgba(23, 24, 28,0.18)" />
-      <rect x="40" y="340" width="320" height="44" rx="8" fill="#1b1c1f" />
-      <rect x="40" y="338" width="320" height="4" fill="#1e6bff" />
-      <rect x="236" y="352" width="78" height="20" rx="3" fill="#06101f" />
-      <rect x="244" y="364" width="44" height="4" fill="#ffb000" />
-      <rect x="52" y="40" width="14" height="300" fill="url(#ps-frame)" />
-      <rect x="334" y="40" width="14" height="300" fill="url(#ps-frame)" />
-      <rect x="52" y="34" width="296" height="14" fill="url(#ps-frame)" />
-      <rect x="80" y="62" width="240" height="6" rx="3" fill="#c7d0de" />
-      <rect x="170" y="54" width="60" height="50" rx="6" fill="#eef2f8" />
-      <rect x="170" y="98" width="60" height="5" fill="#1e6bff" />
-      <path d="M192 104h16l-8 14z" fill="#d4a243" />
-      <path d="M150 262c6-36 2-74 16-116h68c14 42 10 80 16 116z" fill="url(#ps-print)" />
-      <rect x="92" y="262" width="216" height="10" rx="2" fill="#b8892c" />
-      <rect x="86" y="272" width="228" height="8" rx="2" fill="#2a3446" />
-      <circle cx="362" cy="150" r="30" fill="none" stroke="#1e6bff" strokeWidth="16" />
+      <ellipse cx="200" cy="392" rx="170" ry="16" fill="rgba(23, 24, 28, 0.18)" />
+      <rect x="40" y="334" width="320" height="52" rx="12" fill="#2a2c31" />
+      <rect x="120" y="364" width="150" height="3" rx="1.5" fill="#ff5500" />
+      <rect x="282" y="318" width="62" height="40" rx="6" fill="#16181c" />
+      <rect x="290" y="326" width="46" height="24" rx="3" fill="#ff5500" opacity="0.5" />
+      <rect x="60" y="40" width="18" height="294" rx="5" fill="url(#ps-frame)" />
+      <rect x="322" y="40" width="18" height="294" rx="5" fill="url(#ps-frame)" />
+      <rect x="60" y="30" width="280" height="18" rx="5" fill="url(#ps-frame)" />
+      <rect x="78" y="190" width="244" height="16" rx="4" fill="#4a4e55" />
+      <rect x="170" y="168" width="60" height="64" rx="8" fill="#232529" />
+      <rect x="174" y="172" width="52" height="56" rx="6" fill="#ff5a1a" />
+      <circle cx="200" cy="200" r="15" fill="#17181b" />
+      <path d="M196 232h8l-4 8z" fill="#d0a24c" />
+      <path d="M160 316c6-24 2-46 14-70h52c12 24 8 46 14 70z" fill="url(#ps-print)" />
+      <rect x="84" y="316" width="232" height="8" rx="2" fill="#1c1d20" />
+      <circle cx="372" cy="150" r="30" fill="none" stroke="#ff5500" strokeWidth="18" />
     </svg>
   );
 }

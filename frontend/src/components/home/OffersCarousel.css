@@ -111,7 +111,7 @@
 }
 
 .offer-note a {
-  color: var(--jp-primary);
+  color: var(--jp-accent-text);
   font-weight: 600;
 }
 

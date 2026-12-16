@@ -7,6 +7,7 @@ import {
   Plus,
   ArrowLeft,
   ShieldCheck,
+  FileDown,
 } from "lucide-react";
 
 import Navbar from "../components/layout/Navbar";
@@ -20,6 +21,7 @@ import {
   clearCart,
 } from "../services/cartService";
 import useShopCountsStore from "../store/shopCountsStore";
+import { downloadCartCatalogue } from "../utils/cartCatalogue";
 
 import "../styles/cart.css";
 
@@ -66,6 +68,7 @@ export default function CartPage() {
   const [error, setError] = useState("");
   const [pendingIds, setPendingIds] = useState(() => new Set());
   const [clearing, setClearing] = useState(false);
+  const [downloading, setDownloading] = useState(false);
 
   /* ---------------------------------------
      FETCH CUSTOMER CART
@@ -172,6 +175,24 @@ export default function CartPage() {
     }
   };
 
+  const handleDownloadCatalogue = async () => {
+    if (downloading || cartProducts.length === 0) return;
+
+    setDownloading(true);
+    setError("");
+
+    try {
+      await downloadCartCatalogue(cartProducts, {
+        subtotalPaise: summary?.subtotal_paise ?? 0,
+      });
+    } catch (downloadError) {
+      console.error("Catalogue download error:", downloadError);
+      setError("Unable to create the catalogue PDF. Please try again.");
+    } finally {
+      setDownloading(false);
+    }
+  };
+
   /* ---------------------------------------
      CART CALCULATIONS (from the server summary)
   --------------------------------------- */
@@ -262,10 +283,22 @@ export default function CartPage() {
                   <p>Review your selected products before checkout.</p>
                 </div>
 
-                <Link to="/shop" className="jp-continue-top">
-                  <ArrowLeft size={15} />
-                  Continue Shopping
-                </Link>
+                <div className="jp-cart-header-actions">
+                  <button
+                    type="button"
+                    className="jp-catalogue-btn"
+                    onClick={handleDownloadCatalogue}
+                    disabled={downloading}
+                  >
+                    <FileDown size={16} />
+                    {downloading ? "Preparing PDF..." : "Download catalogue (PDF)"}
+                  </button>
+
+                  <Link to="/shop" className="jp-continue-top">
+                    <ArrowLeft size={15} />
+                    Continue Shopping
+                  </Link>
+                </div>
               </header>
 
               {error && (
@@ -442,29 +475,6 @@ export default function CartPage() {
                     <strong className="jp-shipping-text">
                       Calculated at checkout
                     </strong>
-                  </div>
-
-                  <div className="jp-summary-divider" />
-
-                  {/* COUPON */}
-
-                  <div className="jp-coupon">
-                    <label htmlFor="jp-coupon">Coupon Code</label>
-
-                    <div className="jp-coupon-input">
-                      <input
-                        id="jp-coupon"
-                        type="text"
-                        placeholder="Enter coupon code"
-                        disabled
-                      />
-
-                      <button type="button" disabled>
-                        Apply
-                      </button>
-                    </div>
-
-                    <small>Coupon support will be enabled during checkout.</small>
                   </div>
 
                   <div className="jp-summary-divider" />

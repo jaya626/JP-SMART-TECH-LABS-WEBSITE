@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 
 import Navbar from "../components/layout/Navbar";
@@ -22,6 +22,7 @@ import ProductReviews from "../components/shop/ProductReviews";
 
 import "../styles/product-details.css";
 import RelatedProducts from "../components/product/RelatedProducts";
+import LoginPrompt from "../components/common/LoginPrompt";
 
 const tabs = [
   "Description",
@@ -31,7 +32,6 @@ const tabs = [
 ];
 
 const NOTICE_DURATION_MS = 3500;
-const LOGIN_REDIRECT_DELAY_MS = 900;
 const MAX_CART_QUANTITY = 99;
 
 /* =========================================
@@ -147,7 +147,8 @@ export default function ProductDetailsPage() {
   const [pendingAction, setPendingAction] = useState("");
   const [notice, setNotice] = useState("");
 
-  const redirectTimerRef = useRef(null);
+  // Action name shown in the "Log in to ..." pop-up for signed-out visitors.
+  const [loginPrompt, setLoginPrompt] = useState("");
 
   /* ---------------------------------------
      FETCH PRODUCT DETAILS
@@ -257,10 +258,6 @@ export default function ProductDetailsPage() {
     return () => window.clearTimeout(timer);
   }, [notice]);
 
-  useEffect(
-    () => () => window.clearTimeout(redirectTimerRef.current),
-    []
-  );
 
   const requireCustomerLogin = (action) => {
     if (isCustomer) return true;
@@ -270,13 +267,8 @@ export default function ProductDetailsPage() {
       return false;
     }
 
-    setNotice(`Please log in to ${action}. Redirecting to login...`);
-
-    window.clearTimeout(redirectTimerRef.current);
-    redirectTimerRef.current = window.setTimeout(() => {
-      navigate("/login", { state: { from: location } });
-    }, LOGIN_REDIRECT_DELAY_MS);
-
+    // Signed out: ask first, and only go to the login page if they choose to.
+    setLoginPrompt(action);
     return false;
   };
 
@@ -945,6 +937,13 @@ export default function ProductDetailsPage() {
 
         </div>
       </main>
+
+      <LoginPrompt
+        open={Boolean(loginPrompt)}
+        action={loginPrompt}
+        onClose={() => setLoginPrompt("")}
+        onLogin={() => navigate("/login", { state: { from: location } })}
+      />
 
       <Footer />
     </>

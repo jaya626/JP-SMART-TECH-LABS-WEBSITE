@@ -36,6 +36,7 @@ const checkoutRoutes = require("./modules/checkout/checkout.routes");
 const productReviewRoutes = require("./modules/products/product-review.routes");
 const serviceRequestRoutes = require("./modules/services/serviceRequest.routes");
 const promotionRoutes = require("./modules/promotions/promotion.routes");
+const { router: razorpayWebhook } = require("./modules/checkout/razorpay.webhook");
 const { publicCache, clearCacheOnWrite } = require("./middleware/publicCache");
 
 // ==========================================
@@ -109,6 +110,10 @@ if (env.NODE_ENV === "development") {
 // ==========================================
 // BODY PARSING
 // ==========================================
+
+// Razorpay's webhook is signed over the raw body, so it is mounted before
+// the JSON parser (and outside the rate limit: Razorpay retries in bursts).
+app.use(`/api/${env.API_VERSION}/payments/razorpay/webhook`, razorpayWebhook);
 
 app.use(express.json({ limit: "1mb" }));
 

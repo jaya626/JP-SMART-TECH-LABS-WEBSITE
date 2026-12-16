@@ -873,3 +873,59 @@
   white-space: nowrap;
   border: 0;
 }
+
+
+/* ==========================================
+   CATALOGUE DOWNLOAD
+========================================== */
+
+.jp-cart-header-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 18px;
+}
+
+.jp-catalogue-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--jp-heading);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--jp-heading);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: var(--jp-transition);
+}
+
+.jp-catalogue-btn:hover:not(:disabled) {
+  background: var(--jp-heading);
+  color: var(--jp-bg);
+}
+
+.jp-catalogue-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.jp-catalogue-btn:focus-visible {
+  outline: 2px solid var(--jp-primary);
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .jp-cart-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .jp-cart-header-actions {
+    justify-content: flex-start;
+  }
+}

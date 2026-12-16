@@ -22,7 +22,7 @@ export default function QuotePage() {
   const service = KNOWN_SERVICES.includes(requested) ? requested : undefined;
 
   useEffect(() => {
-    document.title = "Request a Quote | JP SMART TECH LABS";
+    document.title = "Request a Quote | JP Smart Tech Labs";
   }, []);
 
   return (

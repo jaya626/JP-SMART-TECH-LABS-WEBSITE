@@ -51,6 +51,10 @@ const getQuote = async (supabase, { postalCode, city, state, couponCode } = {}) 
     return {
         ...data,
         online_available: Boolean(data.online_enabled) && isRazorpayConfigured(),
+        // Lets checkout explain a disabled option: switched off by the store,
+        // or the payment gateway is not set up on the server yet.
+        online_configured: isRazorpayConfigured(),
+        cod_enabled: data.cod_enabled ?? Boolean(data.cod_available),
         payment_labels: PAYMENT_LABELS
     };
 };

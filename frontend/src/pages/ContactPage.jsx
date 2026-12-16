@@ -37,7 +37,7 @@ const getInitialForm = () => {
     phone: "",
     subject: "",
     message: "",
-    website: "", // honeypot (hidden from people)
+    hpCheck: "", // honeypot (hidden from people)
   };
 };
 
@@ -95,7 +95,7 @@ function ContactPage() {
         phone: formData.phone.trim(),
         subject: formData.subject.trim(),
         message: formData.message.trim(),
-        website: formData.website,
+        website: formData.hpCheck,
       });
 
       setFormData(getInitialForm());
@@ -218,16 +218,20 @@ function ContactPage() {
 
               <form onSubmit={handleSubmit} noValidate aria-busy={isSending}>
 
-                {/* Honeypot: hidden from people, catches spam bots */}
+                {/* Honeypot: hidden from people, catches spam bots. Its name must
+                    not look like a real field (e.g. "website"), or browser
+                    autofill fills it and real messages are thrown away. */}
                 <div className="contact-honeypot" aria-hidden="true">
-                  <label htmlFor="contact-website">Website</label>
+                  <label htmlFor="contact-hp-check">Leave this empty</label>
                   <input
-                    id="contact-website"
-                    name="website"
+                    id="contact-hp-check"
+                    name="hpCheck"
                     type="text"
                     tabIndex={-1}
-                    autoComplete="off"
-                    value={formData.website}
+                    autoComplete="new-password"
+                    data-lpignore="true"
+                    data-1p-ignore="true"
+                    value={formData.hpCheck}
                     onChange={handleChange}
                   />
                 </div>

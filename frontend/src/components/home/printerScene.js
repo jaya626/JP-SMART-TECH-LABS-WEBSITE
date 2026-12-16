@@ -1,31 +1,82 @@
-// Realistic desktop 3D printer animation for the home page hero (three.js).
+// Studio product shot of an open-frame desktop 3D printer for the home page
+// hero (three.js), printing a twisted vase in spiral "vase mode".
 //
-// An open-frame "bed-slinger" printer stands on a wooden workshop desk.
-// The bed moves front-to-back (Y), the print head moves left-to-right (X)
-// and the whole gantry climbs one layer at a time (Z) on two lead screws,
-// exactly like a real machine. It prints a lattice cube: magenta outer
-// walls, then cyan cross-hatched infill that changes direction every layer.
-// Spare spools and a finished vase sit on the desk. Nothing is downloaded:
-// every part is generated here.
+// The machine is an original design: a graphite base with an angled touch
+// screen, a smooth anodised-aluminium portal frame, an X beam with a steel
+// linear rail, an enclosed print head with an orange cover and a warm LED
+// ring around the nozzle, and a side-mounted spool feeding a translucent
+// PTFE tube. It is lit like a product photograph: softbox reflections from a
+// studio environment, a soft key-light shadow and a contact shadow under
+// the base. The canvas is transparent, so the hero card's own light or dark
+// background shows through; the scene follows the site theme.
 //
 // Loaded on demand by Printer3D.jsx, so three.js never delays the first
 // paint. Rendering pauses when the hero is off-screen or the tab is hidden.
 
 import * as THREE from "three";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-// Units: 1 = 100 mm.
-const LAYERS = 24;
-const LAYER_H = 0.042;
-const PART = 1.05; // lattice cube size
-const INFILL = 5; // infill lines per layer
-const LAYER_TIME = 0.95; // seconds per layer
-const HOLD_TIME = 2.6;
-const RESET_TIME = 1.6;
-const BED_TOP = 0.62; // world height of the print surface
-const MAGENTA = "#e11d48";
-const CYAN = "#06b6d4";
+// Units: 1 = 100 mm. Y is up, +Z faces the camera.
+const LAYERS = 40;
+const LAYER_H = 0.034;
+const SEGS = 120; // path segments per layer
+const RADIAL = 6; // sides of the extruded bead
+const BEAD = LAYER_H * 0.56; // bead radius
+const LAYER_TIME = 0.62; // seconds per layer
+const HOLD_TIME = 2.8;
+const RESET_TIME = 1.8;
+const ORANGE = "#ff5500"; // brand orange
+
+// Machine layout
+const BASE_Y0 = 0.05; // underside of the base (on its feet)
+const BASE_TOP = 0.6;
+const BED_TOP = 0.86; // print surface
+const FRAME_X = 1.78; // upright centres
+const FRAME_Z = -0.95;
+const FRAME_TOP = 4.75;
+const NOZZLE_Z = 0.12; // the nozzle's fixed Z; the bed moves under it
+const BEAM_DY = 0.92; // X beam centre above the nozzle tip
+const SPOOL = new THREE.Vector3(2.62, 3.15, FRAME_Z);
+
+const clamp01 = (x) => Math.min(1, Math.max(0, x));
+const smoothstep = (x) => {
+  const c = clamp01(x);
+  return c * c * (3 - 2 * c);
+};
+const ease = (x) => {
+  const c = clamp01(x);
+  return c < 0.5 ? 4 * c * c * c : 1 - (-2 * c + 2) ** 3 / 2;
+};
+
+// Nozzle path of the vase: a spiral that climbs one layer per turn. The
+// wall bulges, narrows to a neck and flares at the lip; six soft lobes
+// twist round as it rises. Coordinates are relative to the bed centre.
+function vasePoint(layer, s, target) {
+  const v = (layer + s) / LAYERS;
+  const theta = Math.PI * 2 * s;
+  const body = 0.34 + 0.17 * Math.sin(Math.PI * (0.1 + 0.75 * v));
+  const lip = 0.07 * smoothstep((v - 0.8) / 0.2);
+  const r = (body + lip) * (1 + 0.09 * Math.cos(6 * theta - 4.2 * v));
+  return target.set(r * Math.cos(theta), BED_TOP + LAYER_H * (layer + s + 0.5), r * Math.sin(theta));
+}
+
+// One turn of the spiral, sampled evenly by turn (not by arc length) so a
+// geometry segment always matches the nozzle's position on the path.
+class VaseTurn extends THREE.Curve {
+  constructor(layer) {
+    super();
+    this.layer = layer;
+  }
+
+  getPoint(t, target = new THREE.Vector3()) {
+    return vasePoint(this.layer, t, target);
+  }
+
+  getUtoTmapping(u) {
+    return u;
+  }
+}
 
 // ---------- canvas textures ----------
 const canvasTexture = (width, height, draw, srgb = true) => {
@@ -35,66 +86,55 @@ const canvasTexture = (width, height, draw, srgb = true) => {
   draw(canvas.getContext("2d"), width, height);
   const texture = new THREE.CanvasTexture(canvas);
   if (srgb) texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
+  texture.anisotropy = 8;
   return texture;
 };
 
-// Oak desk top with long grain.
-const woodTexture = () =>
-  canvasTexture(1024, 512, (ctx, w, h) => {
-    const base = ctx.createLinearGradient(0, 0, 0, h);
-    base.addColorStop(0, "#b88b5c");
-    base.addColorStop(1, "#a97c4f");
-    ctx.fillStyle = base;
-    ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 260; i += 1) {
-      const y = Math.random() * h;
-      const tone = Math.random() > 0.5 ? "rgba(90, 55, 25, 0.16)" : "rgba(240, 205, 160, 0.14)";
-      ctx.strokeStyle = tone;
-      ctx.lineWidth = 0.6 + Math.random() * 2.2;
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      for (let x = 0; x <= w; x += 32) {
-        ctx.lineTo(x, y + Math.sin(x / 140 + i) * 3 + Math.sin(x / 37) * 0.8);
-      }
-      ctx.stroke();
-    }
-    // planks
-    ctx.fillStyle = "rgba(60, 35, 15, 0.22)";
-    ctx.fillRect(0, h * 0.33, w, 2);
-    ctx.fillRect(0, h * 0.67, w, 2);
-  });
+// Seeded random numbers, so the textures are identical on every visit.
+const random = (seed) => () => {
+  seed = (seed * 1664525 + 1013904223) >>> 0;
+  return seed / 4294967296;
+};
 
-// Textured black PEI build sheet with a faint grid.
+// Textured PEI sheet: dark powder coat with a faint warm speckle.
 const peiTexture = () =>
   canvasTexture(512, 512, (ctx, w, h) => {
-    ctx.fillStyle = "#1c1d22";
+    const rnd = random(11);
+    ctx.fillStyle = "#1c1d20";
     ctx.fillRect(0, 0, w, h);
-    for (let i = 0; i < 18000; i += 1) {
-      const v = 30 + Math.floor(Math.random() * 40);
-      ctx.fillStyle = `rgba(${v}, ${v}, ${v + 4}, 0.6)`;
-      ctx.fillRect(Math.random() * w, Math.random() * h, 1.3, 1.3);
-    }
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.07)";
-    ctx.lineWidth = 1;
-    for (let i = 32; i < w; i += 32) {
-      ctx.beginPath();
-      ctx.moveTo(i, 0);
-      ctx.lineTo(i, h);
-      ctx.moveTo(0, i);
-      ctx.lineTo(w, i);
-      ctx.stroke();
+    for (let i = 0; i < 26000; i += 1) {
+      const v = 30 + Math.floor(rnd() * 34);
+      ctx.fillStyle = `rgba(${v + 4}, ${v + 2}, ${v}, 0.6)`;
+      ctx.fillRect(rnd() * w, rnd() * h, 1.4, 1.4);
     }
   });
 
-// Filament windings on a spool (bump map).
+// Matching roughness map (green channel = roughness in three.js).
+const peiRoughness = () =>
+  canvasTexture(
+    256,
+    256,
+    (ctx, w, h) => {
+      const rnd = random(5);
+      ctx.fillStyle = "rgb(0, 205, 0)";
+      ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 9000; i += 1) {
+        const v = 150 + Math.floor(rnd() * 105);
+        ctx.fillStyle = `rgb(0, ${v}, 0)`;
+        ctx.fillRect(rnd() * w, rnd() * h, 1, 1);
+      }
+    },
+    false,
+  );
+
+// Filament windings on the spool (bump map).
 const windingTexture = () =>
   canvasTexture(
     16,
     256,
     (ctx, w, h) => {
       for (let y = 0; y < h; y += 1) {
-        const v = Math.round(128 + 127 * Math.sin((y / h) * Math.PI * 2 * 48));
+        const v = Math.round(128 + 127 * Math.sin((y / h) * Math.PI * 2 * 56));
         ctx.fillStyle = `rgb(${v},${v},${v})`;
         ctx.fillRect(0, y, w, 1);
       }
@@ -102,131 +142,168 @@ const windingTexture = () =>
     false,
   );
 
-const softShadowTexture = () =>
-  canvasTexture(128, 128, (ctx, w) => {
+// Soft rounded-rectangle shadow for directly under the base.
+const contactShadowTexture = () =>
+  canvasTexture(256, 256, (ctx, w, h) => {
+    ctx.filter = "blur(18px)";
+    ctx.fillStyle = "rgba(0, 0, 0, 0.9)";
+    ctx.beginPath();
+    ctx.roundRect(w * 0.16, h * 0.16, w * 0.68, h * 0.68, 26);
+    ctx.fill();
+    ctx.filter = "none";
+  });
+
+// Wide, faint ambient shadow around the whole machine.
+const ambientShadowTexture = () =>
+  canvasTexture(256, 256, (ctx, w) => {
     const g = ctx.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
-    g.addColorStop(0, "rgba(40,25,10,0.45)");
-    g.addColorStop(0.6, "rgba(40,25,10,0.15)");
-    g.addColorStop(1, "rgba(40,25,10,0)");
+    g.addColorStop(0, "rgba(0,0,0,0.55)");
+    g.addColorStop(0.55, "rgba(0,0,0,0.18)");
+    g.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, w, w);
   });
 
+// Touch screen: print status drawn with shapes (progress ring, part icon,
+// temperature bars), redrawn as the print advances.
 function makeScreen() {
   const canvas = document.createElement("canvas");
-  canvas.width = 320;
-  canvas.height = 200;
+  canvas.width = 512;
+  canvas.height = 320;
   const ctx = canvas.getContext("2d");
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  let last = "";
-  const draw = (progress, layer, state) => {
-    const pct = Math.round(progress * 100);
-    const key = `${state}|${pct}|${layer}`;
+  texture.anisotropy = 8;
+  let last = -1;
+  const draw = (progress, done) => {
+    const key = done ? 1001 : Math.round(progress * 100);
     if (key === last) return;
     last = key;
-    ctx.fillStyle = "#0d1020";
-    ctx.fillRect(0, 0, 320, 200);
-    ctx.fillStyle = "#1e1b4b";
-    ctx.fillRect(0, 0, 320, 34);
-    ctx.fillStyle = "#cbd5e1";
-    ctx.font = "600 16px Arial, sans-serif";
-    ctx.fillText("lattice_cube.gcode", 12, 23);
-    ctx.fillStyle = state === "COMPLETE" ? "#84cc16" : "#f43f5e";
-    ctx.font = "700 18px Arial, sans-serif";
-    ctx.fillText(state, 14, 68);
-    ctx.fillStyle = "#f8fafc";
-    ctx.font = "800 54px Arial, sans-serif";
-    ctx.fillText(`${pct}%`, 14, 128);
-    ctx.fillStyle = "#94a3b8";
-    ctx.font = "600 15px Arial, sans-serif";
-    ctx.fillText(`Layer ${layer}/${LAYERS}   215°C / 60°C`, 14, 160);
-    ctx.fillStyle = "#26304a";
-    ctx.fillRect(14, 174, 292, 10);
-    ctx.fillStyle = "#06b6d4";
-    ctx.fillRect(14, 174, 292 * progress, 10);
+    const bg = ctx.createLinearGradient(0, 0, 0, 320);
+    bg.addColorStop(0, "#15181d");
+    bg.addColorStop(1, "#0b0d10");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 512, 320);
+    ctx.fillStyle = "#1d2229";
+    ctx.fillRect(0, 0, 512, 30);
+    ctx.fillStyle = ORANGE;
+    ctx.beginPath();
+    ctx.arc(20, 15, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#545b66";
+    ctx.fillRect(36, 11, 70, 8);
+    // progress ring with the part inside
+    const cx = 120;
+    const cy = 172;
+    ctx.lineCap = "round";
+    ctx.lineWidth = 15;
+    ctx.strokeStyle = "#262c35";
+    ctx.beginPath();
+    ctx.arc(cx, cy, 78, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = done ? "#7fd37a" : ORANGE;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 78, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.01, progress));
+    ctx.stroke();
+    ctx.fillStyle = "rgba(255, 85, 0, 0.22)";
+    ctx.beginPath();
+    ctx.moveTo(cx - 22, cy + 38);
+    ctx.quadraticCurveTo(cx - 40, cy, cx - 18, cy - 38);
+    ctx.lineTo(cx + 18, cy - 38);
+    ctx.quadraticCurveTo(cx + 40, cy, cx + 22, cy + 38);
+    ctx.closePath();
+    ctx.fill();
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = ORANGE;
+    ctx.fillRect(cx - 50, cy + 38 - 76 * progress, 100, 76 * progress);
+    ctx.restore();
+    // status tiles: nozzle, bed, fan
+    [[0.86, ORANGE], [0.62, "#ffb37a"], [0.74, "#9aa3af"]].forEach(([f, c], i) => {
+      const y = 58 + i * 66;
+      ctx.fillStyle = "#1b2027";
+      ctx.beginPath();
+      ctx.roundRect(232, y, 256, 52, 10);
+      ctx.fill();
+      ctx.fillStyle = c;
+      ctx.beginPath();
+      ctx.arc(258, y + 26, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#2b323c";
+      ctx.beginPath();
+      ctx.roundRect(282, y + 20, 186, 12, 6);
+      ctx.fill();
+      ctx.fillStyle = c;
+      ctx.beginPath();
+      ctx.roundRect(282, y + 20, 186 * f, 12, 6);
+      ctx.fill();
+    });
+    ctx.fillStyle = "#2b323c";
+    ctx.beginPath();
+    ctx.roundRect(232, 262, 256, 42, 10);
+    ctx.fill();
+    ctx.fillStyle = done ? "#7fd37a" : ORANGE;
+    ctx.beginPath();
+    ctx.roundRect(232, 262, 256 * Math.max(0.03, progress), 42, 10);
+    ctx.fill();
     texture.needsUpdate = true;
   };
   return { texture, draw };
 }
 
-// 2020 aluminium extrusion profile with four T-slots.
-function extrusionShape(size = 0.2) {
-  const s = size / 2;
-  const w = size * 0.15;
-  const d = size * 0.22;
-  const pts = [
-    [-s, -s], [-w, -s], [-w, -s + d], [w, -s + d], [w, -s], [s, -s],
-    [s, -w], [s - d, -w], [s - d, w], [s, w], [s, s],
-    [w, s], [w, s - d], [-w, s - d], [-w, s], [-s, s],
-    [-s, w], [-s + d, w], [-s + d, -w], [-s, -w],
-  ];
-  return new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
-}
-
-// Nozzle path for one layer: perimeter first, then zig-zag infill.
-// u in [0, 1). Returns the nozzle position on the part and how many
-// perimeter / infill lines of this layer have been started.
-function layerPath(layer, u) {
-  const h = PART / 2 - 0.03;
-  if (u < 0.45) {
-    const s = (u / 0.45) * 4;
-    const k = Math.max(0, Math.min(3, Math.floor(s)));
-    const f = s - k;
-    const corners = [[-h, -h], [h, -h], [h, h], [-h, h], [-h, -h]];
-    const [x0, z0] = corners[k];
-    const [x1, z1] = corners[k + 1];
-    return { x: x0 + (x1 - x0) * f, z: z0 + (z1 - z0) * f, perim: k + 1, infill: 0 };
-  }
-  const v = ((u - 0.45) / 0.55) * INFILL;
-  const j = Math.max(0, Math.min(INFILL - 1, Math.floor(v)));
-  const f = v - j;
-  const offset = -h + ((j + 1) * (2 * h)) / (INFILL + 1);
-  const along = (j % 2 === 0 ? -h + 2 * h * f : h - 2 * h * f);
-  return layer % 2 === 0
-    ? { x: along, z: offset, perim: 4, infill: j + 1 }
-    : { x: offset, z: along, perim: 4, infill: j + 1 };
+// Studio lighting environment for reflections: a dark room with a large
+// overhead softbox, two tall strip lights, a front fill card and a warm
+// orange card behind on the right (it gives metal parts an orange rim).
+function studioEnvironment() {
+  const env = new THREE.Scene();
+  const room = new THREE.Mesh(
+    new THREE.BoxGeometry(30, 18, 30),
+    new THREE.MeshBasicMaterial({ color: "#2b2d31", side: THREE.BackSide }),
+  );
+  room.position.y = 6;
+  env.add(room);
+  const panel = (w, h, color, intensity, position, lookAt) => {
+    const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(intensity), side: THREE.DoubleSide });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+    mesh.position.copy(position);
+    mesh.lookAt(lookAt);
+    env.add(mesh);
+  };
+  const centre = new THREE.Vector3(0, 2, 0);
+  panel(12, 8, "#ffffff", 4.2, new THREE.Vector3(0, 13, 2), centre); // overhead softbox
+  panel(2.2, 11, "#fff6ec", 5.5, new THREE.Vector3(-11, 5, 4), centre); // left strip
+  panel(2.2, 11, "#f2f6ff", 4.0, new THREE.Vector3(11, 5, 6), centre); // right strip
+  panel(10, 4, "#ffffff", 1.4, new THREE.Vector3(0, 3, 13), centre); // front fill
+  panel(5, 6, "#ff6a1f", 3.2, new THREE.Vector3(9, 4, -10), centre); // warm rim card
+  return env;
 }
 
 export function createPrinterScene(container, { reducedMotion = false, onReady } = {}) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "default" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
+  const small = Math.min(container.clientWidth, container.clientHeight) < 420;
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, small ? 1.5 : 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.setClearColor(0x000000, 0);
   renderer.domElement.setAttribute("aria-hidden", "true");
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
-  const envTexture = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  const envScene = studioEnvironment();
+  const envTexture = pmrem.fromScene(envScene, 0.035).texture;
+  envScene.traverse((o) => {
+    o.geometry?.dispose();
+    o.material?.dispose();
+  });
   scene.environment = envTexture;
-  scene.environmentIntensity = 0.8;
+  scene.environmentIntensity = 1.2;
 
-  const camera = new THREE.PerspectiveCamera(30, 4 / 3, 0.1, 100);
-  const target = new THREE.Vector3(0.2, 2.55, 0);
-
-  // ---------- lights: warm workshop key light, cool fill ----------
-  scene.add(new THREE.HemisphereLight("#fff6ea", "#3b2a1a", 0.65));
-  const key = new THREE.DirectionalLight("#fff1dc", 2.2);
-  key.position.set(4, 10, 6);
-  key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024);
-  key.shadow.camera.left = -6;
-  key.shadow.camera.right = 6;
-  key.shadow.camera.top = 6;
-  key.shadow.camera.bottom = -6;
-  key.shadow.camera.near = 2;
-  key.shadow.camera.far = 30;
-  key.shadow.bias = -0.0006;
-  key.shadow.normalBias = 0.02;
-  key.shadow.radius = 3;
-  scene.add(key);
-  const fill = new THREE.DirectionalLight("#c7d7ff", 0.8);
-  fill.position.set(-7, 5, 2);
-  scene.add(fill);
+  const camera = new THREE.PerspectiveCamera(26, 4 / 3, 0.1, 100);
+  const target = new THREE.Vector3(0.45, 2.25, -0.2);
 
   // ---------- helpers ----------
   const disposables = [];
@@ -249,347 +326,387 @@ export function createPrinterScene(container, { reducedMotion = false, onReady }
   };
   const box = (w, h, d, m, x, y, z, parent) =>
     add(cached(`b${w}|${h}|${d}`, () => new THREE.BoxGeometry(w, h, d)), m, x, y, z, parent);
-  const rbox = (w, h, d, r, m, x, y, z, parent) =>
-    add(cached(`r${w}|${h}|${d}|${r}`, () => new RoundedBoxGeometry(w, h, d, 3, r)), m, x, y, z, parent);
-  const cyl = (rt, rb, h, m, x, y, z, parent, seg = 24) =>
+  const rbox = (w, h, d, r, m, x, y, z, parent, seg = 4) =>
+    add(cached(`r${w}|${h}|${d}|${r}|${seg}`, () => new RoundedBoxGeometry(w, h, d, seg, r)), m, x, y, z, parent);
+  const cyl = (rt, rb, h, m, x, y, z, parent, seg = 32) =>
     add(cached(`c${rt}|${rb}|${h}|${seg}`, () => new THREE.CylinderGeometry(rt, rb, h, seg)), m, x, y, z, parent);
+  const noShadow = new Set();
+
+  // ---------- lights ----------
+  const key = new THREE.DirectionalLight("#fff4e8", 2.5);
+  key.position.set(3.5, 11, 6.5);
+  key.castShadow = true;
+  key.shadow.mapSize.set(small ? 1024 : 2048, small ? 1024 : 2048);
+  Object.assign(key.shadow.camera, { left: -5, right: 5, top: 6.5, bottom: -3, near: 4, far: 22 });
+  key.shadow.bias = -0.0004;
+  key.shadow.normalBias = 0.02;
+  key.shadow.radius = 7;
+  key.shadow.blurSamples = 16;
+  scene.add(key);
+  const rim = new THREE.DirectionalLight("#dfe8ff", 1.1);
+  rim.position.set(-6, 6, -7);
+  scene.add(rim);
 
   // ---------- materials ----------
-  const blackAlu = std({ color: "#202228", metalness: 0.7, roughness: 0.38 });
-  const steel = std({ color: "#dfe3e8", metalness: 1, roughness: 0.16 });
-  const chrome = std({ color: "#f4f6f8", metalness: 1, roughness: 0.06 });
-  const plateAlu = std({ color: "#b9bfc8", metalness: 0.9, roughness: 0.32 });
-  const printedPart = std({ color: MAGENTA, metalness: 0.05, roughness: 0.45 }); // printer's own printed parts
-  const darkPlastic = std({ color: "#25272d", metalness: 0.05, roughness: 0.55 });
-  const brass = std({ color: "#c9973a", metalness: 1, roughness: 0.28 });
-  const pcb = std({ color: "#111216", metalness: 0.2, roughness: 0.5 });
-  const peiMap = track(peiTexture());
-  const pei = std({ map: peiMap, metalness: 0.1, roughness: 0.75 });
-  const motorMat = std({ color: "#15161a", metalness: 0.5, roughness: 0.45 });
+  const powderCoat = phys({ color: "#383b41", metalness: 0.3, roughness: 0.5, clearcoat: 0.3, clearcoatRoughness: 0.45 });
+  const darkTrim = std({ color: "#1d1f23", metalness: 0.2, roughness: 0.6 });
+  const anodisedV = phys({ color: "#727780", metalness: 0.9, roughness: 0.32, anisotropy: 0.55, anisotropyRotation: Math.PI / 2 });
+  const anodisedH = phys({ color: "#727780", metalness: 0.9, roughness: 0.32, anisotropy: 0.55 });
+  const railSteel = std({ color: "#d4d8dd", metalness: 1, roughness: 0.16 });
+  const plateAlu = std({ color: "#b9bec6", metalness: 1, roughness: 0.3 });
+  const orangeCover = phys({ color: "#ff5a1a", metalness: 0, roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.4 });
+  const headBody = phys({ color: "#2e3035", metalness: 0.25, roughness: 0.48, clearcoat: 0.2, clearcoatRoughness: 0.5 });
+  const silicone = std({ color: "#33353a", metalness: 0, roughness: 0.75 });
+  const brass = std({ color: "#d0a24c", metalness: 1, roughness: 0.24 });
+  const rubber = std({ color: "#101113", metalness: 0, roughness: 0.88 });
+  const glassBlack = phys({ color: "#050506", metalness: 0, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.03 });
+  const silkPla = phys({ color: ORANGE, roughness: 0.32, clearcoat: 0.55, clearcoatRoughness: 0.32, sheen: 0.5, sheenColor: "#ffb380" });
+  const fanBlade = std({ color: "#26282d", roughness: 0.6 });
+  const cableMat = std({ color: "#18191c", roughness: 0.6, metalness: 0.05 });
+  const ptfe = phys({ color: "#f4f5f7", roughness: 0.35, transmission: 0, transparent: true, opacity: 0.5, depthWrite: false });
+  const ledOrange = track(new THREE.MeshBasicMaterial({ color: "#ff7a2e", toneMapped: false }));
+  const pei = std({ map: track(peiTexture()), roughnessMap: track(peiRoughness()), metalness: 0.2, roughness: 1 });
+  pei.roughnessMap.wrapS = pei.roughnessMap.wrapT = THREE.RepeatWrapping;
+  pei.roughnessMap.repeat.set(3, 3);
   const windBump = track(windingTexture());
-  windBump.wrapS = THREE.RepeatWrapping;
-  windBump.wrapT = THREE.RepeatWrapping;
-  const woodMap = track(woodTexture());
-  const wood = std({ map: woodMap, roughness: 0.62, metalness: 0 });
-  const wallMagenta = phys({ color: MAGENTA, roughness: 0.38, clearcoat: 0.25, clearcoatRoughness: 0.5 });
-  const infillCyan = phys({ color: CYAN, roughness: 0.38, clearcoat: 0.25, clearcoatRoughness: 0.5 });
-  const fanBlade = std({ color: "#30333a", roughness: 0.6 });
-  const ledBlue = track(new THREE.MeshBasicMaterial({ color: "#7dd3fc", toneMapped: false }));
+  windBump.wrapS = windBump.wrapT = THREE.RepeatWrapping;
+  windBump.repeat.set(1, 1);
+  const spoolFilament = phys({ color: ORANGE, roughness: 0.3, clearcoat: 0.5, clearcoatRoughness: 0.3, bumpMap: windBump, bumpScale: 1.6 });
+  const spoolFlange = phys({ color: "#2a2c31", roughness: 0.32, metalness: 0.1, clearcoat: 0.4 });
 
   const world = new THREE.Group();
   scene.add(world);
 
-  // ---------- desk ----------
-  const desk = box(14, 0.3, 9, wood, 0, -0.15, 0, world);
-  desk.receiveShadow = true;
-  const contactTex = track(softShadowTexture());
-  const contactMat = track(new THREE.MeshBasicMaterial({ map: contactTex, transparent: true, depthWrite: false }));
-  const contact = add(cached("contact", () => new THREE.PlaneGeometry(6.5, 6.5)), contactMat, 0, 0.004, 0, world);
+  // ---------- floor: key-light shadow catcher plus soft contact shadows ----------
+  const floorMat = track(new THREE.ShadowMaterial({ opacity: 0.2 }));
+  const floor = add(cached("floor", () => new THREE.PlaneGeometry(24, 24)), floorMat, 0, 0, 0, world);
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  noShadow.add(floor);
+  const contactMat = track(new THREE.MeshBasicMaterial({ map: track(contactShadowTexture()), transparent: true, depthWrite: false, opacity: 0.85 }));
+  const contact = add(cached("contact", () => new THREE.PlaneGeometry(6.2, 5.9)), contactMat, 0, 0.003, 0.1, world);
   contact.rotation.x = -Math.PI / 2;
+  noShadow.add(contact);
+  const ambientMat = track(new THREE.MeshBasicMaterial({ map: track(ambientShadowTexture()), transparent: true, depthWrite: false, opacity: 0.45 }));
+  const ambient = add(cached("ambient", () => new THREE.PlaneGeometry(10, 8)), ambientMat, 0.4, 0.002, 0, world);
+  ambient.rotation.x = -Math.PI / 2;
+  noShadow.add(ambient);
 
-  // ---------- printer ----------
+  // ---------- the printer ----------
   const printer = new THREE.Group();
   world.add(printer);
 
-  const profile = extrusionShape(0.2);
-  const extrusion = (length, axis, x, y, z) => {
-    const g = cached(`e${length}`, () => {
-      const geo = new THREE.ExtrudeGeometry(profile, { depth: length, bevelEnabled: false, curveSegments: 8 });
-      geo.translate(0, 0, -length / 2);
-      return geo;
-    });
-    const mesh = add(g, blackAlu, x, y, z, printer);
-    if (axis === "x") mesh.rotation.y = Math.PI / 2;
-    if (axis === "y") mesh.rotation.x = Math.PI / 2;
-    return mesh;
-  };
-
-  // base frame: two long rails front-to-back, joined by front and back plates
-  for (const x of [-1.45, 1.45]) extrusion(4.6, "z", x, 0.12, 0);
-  box(3.4, 0.42, 0.08, blackAlu, 0, 0.21, 2.32, printer);
-  box(3.4, 0.42, 0.08, blackAlu, 0, 0.21, -2.32, printer);
-  for (const x of [-1.6, 1.6]) for (const z of [-2.2, 2.2]) cyl(0.12, 0.14, 0.04, darkPlastic, x, 0.02, z, printer, 16);
-
-  // vertical frame (inverted U)
-  const frameH = 4.5;
-  for (const x of [-2.05, 2.05]) extrusion(frameH, "y", x, frameH / 2 + 0.02, -0.3);
-  extrusion(4.3, "x", 0, frameH + 0.02, -0.3);
-  for (const x of [-2.05, 2.05]) box(0.5, 0.5, 0.06, blackAlu, x * 0.88, 0.45, -0.3 + 0.13, printer); // brackets
-
-  // Y axis: smooth rods and the moving bed
-  for (const x of [-0.85, 0.85]) {
-    const rod = cyl(0.04, 0.04, 4.4, chrome, x, 0.36, 0, printer, 16);
-    rod.rotation.x = Math.PI / 2;
-    for (const z of [-2.2, 2.2]) rbox(0.2, 0.18, 0.12, 0.03, printedPart, x, 0.33, z, printer);
+  // base housing on four rubber feet
+  const baseH = BASE_TOP - BASE_Y0;
+  rbox(4.05, baseH, 3.9, 0.14, powderCoat, 0, BASE_Y0 + baseH / 2, 0.1, printer, 5);
+  rbox(3.95, 0.06, 3.8, 0.03, darkTrim, 0, BASE_Y0 + 0.02, 0.1, printer); // shadow line at the bottom edge
+  for (const x of [-1.75, 1.75]) for (const z of [-1.55, 1.75]) cyl(0.16, 0.18, BASE_Y0, rubber, x, BASE_Y0 / 2, z, printer, 24);
+  // Y track recessed in the top and the bed's linear rails
+  rbox(0.7, 0.04, 3.5, 0.02, darkTrim, 0, BASE_TOP - 0.005, 0.1, printer);
+  for (const x of [-0.95, 0.95]) {
+    box(0.09, 0.06, 3.45, railSteel, x, BASE_TOP + 0.03, 0.1, printer);
+    box(0.14, 0.02, 3.45, darkTrim, x, BASE_TOP + 0.005, 0.1, printer);
   }
-  motorCube(0, 0.33, -2.55, printer); // Y motor at the back
+  // warm status light along the front, like a glow under the bed
+  const strip = box(2.2, 0.022, 0.01, ledOrange, -0.35, BASE_Y0 + 0.17, 2.051, printer);
+  noShadow.add(strip);
+  // side vents
+  for (let i = 0; i < 9; i += 1) box(0.01, 0.2, 0.08, darkTrim, 2.026, BASE_Y0 + 0.27, -0.9 + i * 0.16, printer);
 
-  const bed = new THREE.Group();
-  printer.add(bed);
-  box(2.4, 0.06, 2.4, plateAlu, 0, 0.47, 0, bed); // bed carriage
-  for (const x of [-0.85, 0.85]) for (const z of [-0.7, 0.7]) cyl(0.07, 0.07, 0.2, steel, x, 0.4, z, bed, 16).rotation.x = Math.PI / 2;
-  box(2.95, 0.05, 2.95, pcb, 0, 0.555, 0, bed); // heated bed
-  box(2.85, 0.012, 2.85, pei, 0, BED_TOP - 0.006, 0, bed); // PEI sheet
-  box(0.08, 0.03, 0.04, ledBlue, 1.3, 0.56, 1.48, bed); // heater LED
-
-  // Z axis: two motors with lead screws, two vertical rods
-  for (const x of [-1.72, 1.72]) {
-    motorCube(x, 0.42, -0.3, printer);
-    cyl(0.04, 0.04, 3.9, steel, x, 2.6, -0.3, printer, 12); // lead screw
-    cyl(0.035, 0.035, 3.9, chrome, x, 2.6, -0.62, printer, 12); // smooth rod
-  }
-
-  // X gantry (moves up a layer at a time)
-  const gantry = new THREE.Group();
-  printer.add(gantry);
-  for (const x of [-1.72, 1.72]) rbox(0.42, 0.85, 0.62, 0.05, printedPart, x, 1.08, -0.45, gantry); // X ends
-  motorCube(-2.05, 1.08, -0.1, gantry); // X motor
-  for (const y of [0.88, 1.3]) {
-    const rod = cyl(0.035, 0.035, 3.6, chrome, 0, y, -0.25, gantry, 16);
-    rod.rotation.z = Math.PI / 2;
-  }
-  box(3.3, 0.04, 0.01, motorMat, 0, 1.09, -0.18, gantry); // belt
-
-  // print head (moves left-right on the gantry)
-  const head = new THREE.Group();
-  gantry.add(head);
-  rbox(0.55, 0.62, 0.42, 0.06, printedPart, 0, 1.0, 0.02, head); // carriage + extruder body
-  cyl(0.035, 0.035, 0.3, steel, 0, 0.55, 0, head, 12); // heat break
-  rbox(0.42, 0.42, 0.42, 0.03, motorMat, 0, 1.52, -0.05, head); // extruder motor
-  box(0.44, 0.06, 0.44, plateAlu, 0, 1.75, -0.05, head);
-  // hotend fan
-  const fanZ = 0.25;
-  rbox(0.4, 0.4, 0.06, 0.03, darkPlastic, 0, 0.98, fanZ, head);
-  const blades = new THREE.Group();
-  blades.position.set(0, 0.98, fanZ + 0.035);
-  head.add(blades);
-  for (let i = 0; i < 7; i += 1) {
-    const blade = box(0.15, 0.05, 0.01, fanBlade, 0, 0, 0, blades);
-    const a = (i / 7) * Math.PI * 2;
-    blade.position.set(Math.cos(a) * 0.08, Math.sin(a) * 0.08, 0);
-    blade.rotation.set(0.35, 0, a);
-  }
-  // heatsink, heater block, silicone sock and brass nozzle (tip at y = 0)
-  for (let i = 0; i < 7; i += 1) cyl(0.11, 0.11, 0.012, plateAlu, 0, 0.26 + i * 0.028, 0, head, 20);
-  box(0.24, 0.1, 0.18, plateAlu, 0, 0.14, 0, head);
-  rbox(0.27, 0.11, 0.21, 0.03, std({ color: "#3a3d45", roughness: 0.9 }), 0, 0.14, 0, head);
-  cyl(0.05, 0.05, 0.04, brass, 0, 0.07, 0, head, 6);
-  cyl(0.033, 0.006, 0.055, brass, 0, 0.028, 0, head, 16);
-  // part-cooling duct
-  rbox(0.12, 0.26, 0.22, 0.03, darkPlastic, 0.27, 0.22, 0.02, head).rotation.z = 0.35;
-
-  // spool on top of the frame, feeding the extruder
-  const spool = new THREE.Group();
-  spool.position.set(0.55, frameH + 0.82, -0.3);
-  printer.add(spool);
-  box(0.16, 0.7, 0.16, printedPart, -0.55, -0.42, 0, spool); // holder arm
-  const spoolSpin = new THREE.Group();
-  spoolSpin.rotation.z = Math.PI / 2;
-  spool.add(spoolSpin);
-  const spoolTurn = new THREE.Group();
-  spoolSpin.add(spoolTurn);
-  const spoolFilament = std({ color: MAGENTA, roughness: 0.35, bumpMap: windBump, bumpScale: 1.4 });
-  for (const y of [-0.24, 0.24]) cyl(0.72, 0.72, 0.03, darkPlastic, 0, y, 0, spoolTurn, 40);
-  cyl(0.58, 0.58, 0.45, spoolFilament, 0, 0, 0, spoolTurn, 48);
-  cyl(0.18, 0.18, 0.5, plateAlu, 0, 0, 0, spoolTurn, 24);
-
-  // control screen on the front plate
+  // touch screen panel hung on the front right of the base, tilted up
   const screen = makeScreen();
   track(screen.texture);
-  const screenGroup = new THREE.Group();
-  screenGroup.position.set(1.05, 0.33, 2.42);
-  screenGroup.rotation.x = -0.35;
-  printer.add(screenGroup);
-  rbox(1.0, 0.62, 0.12, 0.04, darkPlastic, 0, 0, 0, screenGroup);
+  const pod = new THREE.Group();
+  pod.position.set(1.38, BASE_Y0 + 0.36, 2.16);
+  pod.rotation.set(-0.42, -0.08, 0);
+  printer.add(pod);
+  rbox(0.98, 0.64, 0.1, 0.05, powderCoat, 0, 0, 0, pod);
+  rbox(0.9, 0.56, 0.02, 0.025, glassBlack, 0, 0, 0.045, pod);
   const screenMat = track(new THREE.MeshBasicMaterial({ map: screen.texture, toneMapped: false }));
-  add(cached("screen", () => new THREE.PlaneGeometry(0.84, 0.525)), screenMat, 0, 0, 0.062, screenGroup);
-  cyl(0.07, 0.07, 0.06, plateAlu, 0.62, 0.34, 2.43, printer, 20).rotation.x = Math.PI / 2; // knob
+  const screenMesh = add(cached("screen", () => new THREE.PlaneGeometry(0.82, 0.5125)), screenMat, 0, 0, 0.057, pod);
+  noShadow.add(screenMesh);
+  rbox(0.36, 0.14, 0.2, 0.04, darkTrim, 0, -0.12, -0.1, pod); // hinge into the base
 
-  // power supply behind the right upright
-  rbox(0.5, 1.4, 0.9, 0.03, std({ color: "#2b2e35", metalness: 0.6, roughness: 0.4 }), 2.45, 1.2, -0.3, printer);
-
-  function motorCube(x, y, z, parent) {
-    const group = new THREE.Group();
-    group.position.set(x, y, z);
-    parent.add(group);
-    box(0.42, 0.07, 0.42, plateAlu, 0, 0.18, 0, group);
-    box(0.4, 0.3, 0.4, motorMat, 0, 0, 0, group);
-    box(0.42, 0.07, 0.42, plateAlu, 0, -0.18, 0, group);
-    return group;
+  // portal frame: two uprights and a top bar, with covers over the Z motors
+  for (const x of [-FRAME_X, FRAME_X]) {
+    const h = FRAME_TOP - BASE_TOP;
+    rbox(0.36, h, 0.52, 0.07, anodisedV, x, BASE_TOP + h / 2, FRAME_Z, printer, 5);
+    rbox(0.08, h - 0.6, 0.02, 0.01, darkTrim, x - Math.sign(x) * 0.181, BASE_TOP + h / 2, FRAME_Z, printer); // inner slot
+    rbox(0.62, 0.62, 0.78, 0.1, powderCoat, x, BASE_TOP + 0.3, FRAME_Z, printer, 5); // Z motor cover
   }
+  rbox(2 * FRAME_X + 0.36, 0.36, 0.52, 0.07, anodisedH, 0, FRAME_TOP + 0.18, FRAME_Z, printer, 5);
+  for (const x of [-FRAME_X, FRAME_X]) rbox(0.44, 0.44, 0.6, 0.08, powderCoat, x, FRAME_TOP + 0.18, FRAME_Z, printer, 5); // corner caps
 
-  // ---------- the part being printed (instanced lines) ----------
-  const lineGeo = cached("line", () => new THREE.BoxGeometry(1, 1, 1));
-  const walls = new THREE.InstancedMesh(lineGeo, wallMagenta, LAYERS * 4);
-  const infill = new THREE.InstancedMesh(lineGeo, infillCyan, LAYERS * INFILL);
-  const m = new THREE.Matrix4();
-  const q = new THREE.Quaternion();
-  const pos = new THREE.Vector3();
-  const scl = new THREE.Vector3();
-  const h = PART / 2 - 0.03;
-  const lineW = 0.06;
-  for (let L = 0; L < LAYERS; L += 1) {
-    const y = BED_TOP + LAYER_H * (L + 0.5);
-    const edges = [
-      [0, -h, PART, lineW], // along X, front
-      [h, 0, lineW, PART], // along Z, right
-      [0, h, PART, lineW], // along X, back
-      [-h, 0, lineW, PART], // along Z, left
-    ];
-    edges.forEach(([x, z, sx, sz], k) => {
-      m.compose(pos.set(x, y, z), q, scl.set(sx, LAYER_H * 0.94, sz));
-      walls.setMatrixAt(L * 4 + k, m);
-    });
-    for (let j = 0; j < INFILL; j += 1) {
-      const offset = -h + ((j + 1) * (2 * h)) / (INFILL + 1);
-      if (L % 2 === 0) m.compose(pos.set(0, y, offset), q, scl.set(2 * h, LAYER_H * 0.9, lineW * 0.8));
-      else m.compose(pos.set(offset, y, 0), q, scl.set(lineW * 0.8, LAYER_H * 0.9, 2 * h));
-      infill.setMatrixAt(L * INFILL + j, m);
-    }
+  // the bed: carriage, heated aluminium plate, magnetic PEI sheet
+  const bed = new THREE.Group();
+  printer.add(bed);
+  box(2.7, 0.05, 2.7, darkTrim, 0, BASE_TOP + 0.09, 0, bed);
+  for (const x of [-0.95, 0.95]) for (const z of [-0.8, 0.8]) rbox(0.2, 0.08, 0.32, 0.02, plateAlu, x, BASE_TOP + 0.08, z, bed);
+  rbox(2.62, 0.07, 2.62, 0.02, plateAlu, 0, BED_TOP - 0.05, 0, bed);
+  rbox(2.56, 0.018, 2.56, 0.012, pei, 0, BED_TOP - 0.009, 0, bed);
+  for (const x of [-0.7, 0.7]) rbox(0.34, 0.012, 0.14, 0.03, pei, x, BED_TOP - 0.009, 1.33, bed); // sheet pull tabs
+
+  // ---------- X gantry (rides up the frame with the print) ----------
+  const gantry = new THREE.Group();
+  printer.add(gantry);
+  const beamLen = 2 * FRAME_X - 0.36;
+  rbox(beamLen, 0.36, 0.4, 0.06, anodisedH, 0, BEAM_DY, FRAME_Z + 0.5, gantry, 5);
+  box(beamLen - 0.2, 0.09, 0.05, railSteel, 0, BEAM_DY - 0.02, FRAME_Z + 0.725, gantry); // linear rail
+  for (let i = 0; i < 13; i += 1) cyl(0.018, 0.018, 0.012, darkTrim, -1.5 + i * 0.25, BEAM_DY - 0.02, FRAME_Z + 0.755, gantry, 12).rotation.x = Math.PI / 2;
+  for (const x of [-FRAME_X, FRAME_X]) {
+    rbox(0.5, 0.6, 0.36, 0.06, powderCoat, x, BEAM_DY, FRAME_Z + 0.36, gantry, 5); // Z carriages
   }
-  walls.count = 0;
-  infill.count = 0;
-  bed.add(walls, infill);
+  rbox(0.46, 0.46, 0.5, 0.06, powderCoat, -FRAME_X + 0.42, BEAM_DY, FRAME_Z + 0.28, gantry, 5); // X motor cover
 
-  // ---------- desk props ----------
-  const prop = (spoolColor, x, z, rotY) => {
-    const g = new THREE.Group();
-    g.position.set(x, 0.6, z);
-    g.rotation.set(0, rotY, Math.PI / 2);
-    world.add(g);
-    const mat = std({ color: spoolColor, roughness: 0.35, bumpMap: windBump, bumpScale: 1.2 });
-    for (const y of [-0.22, 0.22]) cyl(0.6, 0.6, 0.03, darkPlastic, 0, y, 0, g, 40);
-    cyl(0.48, 0.48, 0.42, mat, 0, 0, 0, g, 40);
-    cyl(0.15, 0.15, 0.46, plateAlu, 0, 0, 0, g, 20);
-    return g;
-  };
-  prop(MAGENTA, -4.1, -1.2, 0.3);
-  prop("#e2e8f0", -3.3, -2.4, -0.2);
-  prop(CYAN, 4.4, -1.9, 0.5);
-
-  // a finished twisted vase on the desk
-  const vasePts = [];
-  for (let i = 0; i <= 24; i += 1) {
-    const t = i / 24;
-    vasePts.push(new THREE.Vector2(0.28 + 0.16 * Math.sin(Math.PI * (0.15 + 0.8 * t)) - 0.08 * t, t * 1.2));
+  // print head (moves left-right on the rail). Origin = nozzle tip.
+  const head = new THREE.Group();
+  gantry.add(head);
+  const headBack = FRAME_Z + 0.77 - NOZZLE_Z; // rail face, relative to the nozzle
+  rbox(0.5, 0.42, 0.12, 0.03, plateAlu, 0, BEAM_DY - 0.02, headBack + 0.04, head); // rail carriage
+  rbox(0.7, 0.92, 0.62, 0.1, headBody, 0, 0.72, headBack + 0.39, head, 5);
+  const cover = rbox(0.66, 0.84, 0.06, 0.05, orangeCover, 0, 0.73, headBack + 0.71, head, 5);
+  cover.name = "cover";
+  // fan behind a round grille in the cover
+  const fanZ = headBack + 0.745;
+  cyl(0.2, 0.2, 0.03, darkTrim, 0, 0.78, fanZ - 0.01, head, 40).rotation.x = Math.PI / 2;
+  const blades = new THREE.Group();
+  blades.position.set(0, 0.78, fanZ + 0.006);
+  head.add(blades);
+  for (let i = 0; i < 9; i += 1) {
+    const blade = box(0.15, 0.055, 0.008, fanBlade, 0, 0, 0, blades);
+    const a = (i / 9) * Math.PI * 2;
+    blade.position.set(Math.cos(a) * 0.1, Math.sin(a) * 0.1, 0);
+    blade.rotation.set(0.4, 0, a);
   }
-  const vaseGeo = track(new THREE.LatheGeometry(vasePts, 48));
-  const vase = add(vaseGeo, phys({ color: CYAN, roughness: 0.3, clearcoat: 0.4, side: THREE.DoubleSide }), 3.6, 0, 1.7, world);
-  vase.rotation.y = 0.4;
+  cyl(0.055, 0.055, 0.02, fanBlade, 0, 0, 0.005, blades, 24).rotation.x = Math.PI / 2;
+  for (const r of [0.08, 0.13, 0.18]) {
+    add(cached(`ring${r}`, () => new THREE.TorusGeometry(r, 0.008, 8, 48)), darkTrim, 0, 0.78, fanZ + 0.025, head);
+  }
+  for (const a of [0, Math.PI / 3, (2 * Math.PI) / 3]) box(0.38, 0.012, 0.012, darkTrim, 0, 0.78, fanZ + 0.025, head).rotation.z = a;
+  add(cached("bezel", () => new THREE.TorusGeometry(0.215, 0.018, 12, 64)), headBody, 0, 0.78, fanZ + 0.012, head);
+  const statusLed = box(0.1, 0.018, 0.01, ledOrange, 0, 1.08, headBack + 0.745, head);
+  noShadow.add(statusLed);
+  // hotend: shroud, silicone sock, brass nozzle; LED ring lights the print
+  rbox(0.52, 0.12, 0.46, 0.04, headBody, 0, 0.23, headBack + 0.36, head);
+  rbox(0.26, 0.1, 0.22, 0.035, silicone, 0, 0.1, 0, head);
+  cyl(0.045, 0.045, 0.035, brass, 0, 0.042, 0, head, 6);
+  cyl(0.03, 0.006, 0.026, brass, 0, 0.013, 0, head, 20);
+  const ring = add(cached("ledring", () => new THREE.TorusGeometry(0.22, 0.012, 8, 64)), ledOrange, 0, 0.165, 0, head);
+  ring.rotation.x = Math.PI / 2;
+  noShadow.add(ring);
+  const glow = new THREE.PointLight("#ff7a2e", 0.55, 1.6, 2);
+  glow.position.set(0, 0.12, 0.05);
+  head.add(glow);
+  // couplings on top: PTFE inlet and the head cable
+  cyl(0.06, 0.06, 0.12, plateAlu, 0.1, 1.23, headBack + 0.35, head, 24);
+  rbox(0.16, 0.1, 0.14, 0.03, darkTrim, -0.14, 1.22, headBack + 0.3, head);
+
+  // ---------- spool on the right upright ----------
+  rbox(0.72, 0.16, 0.2, 0.05, powderCoat, FRAME_X + 0.45, SPOOL.y, FRAME_Z, printer); // arm
+  const spoolSpin = new THREE.Group();
+  spoolSpin.position.copy(SPOOL);
+  spoolSpin.rotation.z = Math.PI / 2;
+  printer.add(spoolSpin);
+  cyl(0.12, 0.12, 0.9, plateAlu, 0, 0, 0, spoolSpin, 32); // spindle
+  const spoolTurn = new THREE.Group();
+  spoolSpin.add(spoolTurn);
+  for (const y of [-0.32, 0.32]) cyl(0.82, 0.82, 0.035, spoolFlange, 0, y, 0, spoolTurn, 72);
+  for (const y of [-0.34, 0.34]) add(cached("flangeRim", () => new THREE.TorusGeometry(0.82, 0.02, 8, 72)), spoolFlange, 0, y, 0, spoolTurn).rotation.x = Math.PI / 2;
+  cyl(0.66, 0.66, 0.6, spoolFilament, 0, 0, 0, spoolTurn, 72);
+  cyl(0.26, 0.26, 0.66, spoolFlange, 0, 0, 0, spoolTurn, 40); // hub
 
   // shadows
   world.traverse((object) => {
-    if (object.isMesh && object !== contact) {
-      object.castShadow = object !== desk;
+    if (object.isMesh && !noShadow.has(object)) {
+      object.castShadow = true;
       object.receiveShadow = true;
     }
   });
 
-  // ---------- filament from the spool into the extruder ----------
-  const segments = 24;
-  const tube = new THREE.InstancedMesh(
-    cached("tube", () => new THREE.CylinderGeometry(0.018, 0.018, 1, 8, 1, true)),
-    std({ color: MAGENTA, roughness: 0.4 }),
-    segments,
-  );
-  tube.frustumCulled = false;
-  printer.add(tube);
-  const curve = new THREE.CubicBezierCurve3(new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3());
+  // ---------- the vase being printed: one continuous spiral bead ----------
+  const turns = [];
+  for (let L = 0; L < LAYERS; L += 1) turns.push(new THREE.TubeGeometry(new VaseTurn(L), SEGS, BEAD, RADIAL, false));
+  const vaseGeo = track(mergeGeometries(turns));
+  turns.forEach((g) => g.dispose());
+  const PER_SEG = RADIAL * 6;
+  const PER_LAYER = SEGS * PER_SEG;
+  vaseGeo.setDrawRange(0, 0);
+  const vase = add(vaseGeo, silkPla, 0, 0, 0, bed);
+  vase.frustumCulled = false;
+  vase.castShadow = true;
+  vase.receiveShadow = true;
+  const bottomShape = new THREE.Shape();
+  const tmp = new THREE.Vector3();
+  for (let i = 0; i <= 96; i += 1) {
+    vasePoint(0, i / 96, tmp);
+    if (i === 0) bottomShape.moveTo(tmp.x, -tmp.z);
+    else bottomShape.lineTo(tmp.x, -tmp.z);
+  }
+  const bottomGeo = track(new THREE.ExtrudeGeometry(bottomShape, { depth: LAYER_H, bevelEnabled: false }));
+  bottomGeo.rotateX(-Math.PI / 2);
+  const bottom = add(bottomGeo, silkPla, 0, BED_TOP, 0, bed);
+  bottom.receiveShadow = true;
+
+  // ---------- moving cables: PTFE tube (with filament inside), head cable, bed cable ----------
+  const q = new THREE.Quaternion();
+  const m = new THREE.Matrix4();
+  const scl = new THREE.Vector3();
   const a = new THREE.Vector3();
   const b = new THREE.Vector3();
   const mid = new THREE.Vector3();
   const dir = new THREE.Vector3();
   const up = new THREE.Vector3(0, 1, 0);
-  const updateTube = (headX, gantryY) => {
-    curve.v0.set(0.55, frameH + 0.82 - 0.58, -0.3);
-    curve.v1.set(0.55, frameH + 0.1, 0.3);
-    curve.v2.set(headX, gantryY + 2.6, 0.3);
-    curve.v3.set(headX, gantryY + 1.78, -0.05);
-    curve.getPoint(0, a);
-    for (let i = 0; i < segments; i += 1) {
-      curve.getPoint((i + 1) / segments, b);
-      dir.subVectors(b, a);
-      const len = dir.length();
-      q.setFromUnitVectors(up, dir.normalize());
-      mid.addVectors(a, b).multiplyScalar(0.5);
-      m.compose(mid, q, scl.set(1, len * 1.05, 1));
-      tube.setMatrixAt(i, m);
-      a.copy(b);
-    }
-    tube.instanceMatrix.needsUpdate = true;
+  const cables = [];
+  const makeCable = (radius, material, segments = 32, castShadow = true) => {
+    const mesh = new THREE.InstancedMesh(
+      cached(`tube${radius}`, () => new THREE.CylinderGeometry(radius, radius, 1, 10, 1, true)),
+      material,
+      segments,
+    );
+    mesh.frustumCulled = false;
+    mesh.castShadow = castShadow;
+    printer.add(mesh);
+    const curve = new THREE.CubicBezierCurve3(new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3());
+    const update = () => {
+      curve.getPoint(0, a);
+      for (let i = 0; i < segments; i += 1) {
+        curve.getPoint((i + 1) / segments, b);
+        dir.subVectors(b, a);
+        const len = dir.length();
+        q.setFromUnitVectors(up, dir.normalize());
+        mid.addVectors(a, b).multiplyScalar(0.5);
+        m.compose(mid, q, scl.set(1, len * 1.06, 1));
+        mesh.setMatrixAt(i, m);
+        a.copy(b);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+    };
+    cables.push(mesh);
+    return { curve, update };
+  };
+  const filamentCore = makeCable(0.0175, std({ color: ORANGE, roughness: 0.35 }), 40, false);
+  const tube = makeCable(0.045, ptfe, 40, false);
+  const headCable = makeCable(0.04, cableMat, 36);
+  const bedCable = makeCable(0.035, cableMat, 20);
+
+  const headTop = FRAME_Z + 0.77 - NOZZLE_Z + 0.35;
+  const updateCables = (headX, tipY, bedZ) => {
+    // spool (top front of the windings) -> PTFE inlet on the head
+    const fromSpool = (c) => {
+      c.v0.set(SPOOL.x - 0.1, SPOOL.y + 0.62, SPOOL.z + 0.28);
+      c.v1.set(SPOOL.x - 0.4, SPOOL.y + 1.7, SPOOL.z + 0.9);
+      c.v2.set(headX + 0.1, tipY + 2.6, NOZZLE_Z + headTop - 0.2);
+      c.v3.set(headX + 0.1, tipY + 1.29, NOZZLE_Z + headTop);
+    };
+    fromSpool(tube.curve);
+    tube.update();
+    fromSpool(filamentCore.curve);
+    filamentCore.update();
+
+    let c = headCable.curve;
+    c.v0.set(headX - 0.14, tipY + 1.27, NOZZLE_Z + headTop - 0.05);
+    c.v1.set(headX - 0.14, tipY + 2.3, NOZZLE_Z + headTop - 0.3);
+    c.v2.set(-FRAME_X + 0.9, FRAME_TOP + 0.9, FRAME_Z + 0.2);
+    c.v3.set(-FRAME_X + 0.2, FRAME_TOP + 0.36, FRAME_Z);
+    headCable.update();
+
+    c = bedCable.curve;
+    c.v0.set(0.6, BASE_TOP + 0.1, bedZ - 1.3);
+    c.v1.set(0.6, BASE_TOP + 0.05, bedZ - 2.0);
+    c.v2.set(0.6, BASE_TOP + 0.3, -1.75);
+    c.v3.set(0.6, BASE_TOP - 0.05, -1.55);
+    bedCable.update();
   };
 
+  // ---------- theme: stronger glow and shadow on the dark card ----------
+  const applyTheme = () => {
+    const dark = document.documentElement.getAttribute("data-theme") === "dark";
+    floorMat.opacity = dark ? 0.42 : 0.2;
+    contactMat.opacity = dark ? 1 : 0.85;
+    ambientMat.opacity = dark ? 0.7 : 0.45;
+    scene.environmentIntensity = dark ? 0.75 : 0.9;
+    key.intensity = dark ? 1.8 : 2.1;
+    glow.intensity = dark ? 1.1 : 0.55;
+    if (!running) renderer.render(scene, camera);
+  };
+  const themeObserver = new MutationObserver(applyTheme);
+  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+
   // ---------- animation ----------
-  let elapsed = reducedMotion ? LAYER_TIME * LAYERS * 0.68 : 0;
-  let pointerX = 0;
-  let pointerY = 0;
   const printTime = LAYER_TIME * LAYERS;
   const cycle = printTime + HOLD_TIME + RESET_TIME;
-  const ease = (x) => (x < 0.5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2);
-  let lastX = 0;
-  let lastZ = 0;
+  let elapsed = reducedMotion ? printTime * 0.7 : 0;
+  let pointerX = 0;
+  let pointerY = 0;
+  let viewX = 0;
+  let viewY = 0;
+  const start = vasePoint(0, 0, new THREE.Vector3());
+  const startTip = start.y + BEAD;
+  const parkX = -1.1;
+  const parkZ = -0.9; // bed slides forward to present the part
+  let lastX = start.x;
+  let lastZ = start.z;
+  let lastTip = startTip;
+  const p = new THREE.Vector3();
 
-  const update = (time) => {
+  const update = (time, delta) => {
     const t = ((elapsed % cycle) + cycle) % cycle; // never negative
-    let layer;
     let headX;
     let partZ;
-    let state = "PRINTING";
+    let tipY;
+    let done = false;
     let opacity = 1;
 
     if (t < printTime) {
-      layer = Math.floor(t / LAYER_TIME);
-      const u = (t % LAYER_TIME) / LAYER_TIME;
-      const p = layerPath(layer, u);
+      const layer = Math.floor(t / LAYER_TIME);
+      const u = (t - layer * LAYER_TIME) / LAYER_TIME;
+      vasePoint(layer, u, p);
       headX = p.x;
       partZ = p.z;
+      tipY = p.y + BEAD;
       lastX = headX;
       lastZ = partZ;
-      walls.count = layer * 4 + p.perim;
-      infill.count = layer * INFILL + p.infill;
+      lastTip = tipY;
+      vaseGeo.setDrawRange(0, layer * PER_LAYER + Math.floor(u * SEGS) * PER_SEG);
     } else {
-      layer = LAYERS;
-      walls.count = LAYERS * 4;
-      infill.count = LAYERS * INFILL;
-      const k = ease(Math.min(1, (t - printTime) / 1));
-      headX = THREE.MathUtils.lerp(lastX, -1.2, k); // park
-      partZ = THREE.MathUtils.lerp(lastZ, -1.1, k); // present the part to the front
-      if (t < printTime + HOLD_TIME) {
-        state = "COMPLETE";
-      } else {
-        state = "NEXT JOB";
+      done = true;
+      vaseGeo.setDrawRange(0, LAYERS * PER_LAYER);
+      const k = ease((t - printTime) / 1.2);
+      headX = THREE.MathUtils.lerp(lastX, parkX, k);
+      partZ = THREE.MathUtils.lerp(lastZ, parkZ, k);
+      tipY = lastTip + 0.35 * k;
+      if (t >= printTime + HOLD_TIME) {
         const r = (t - printTime - HOLD_TIME) / RESET_TIME;
-        opacity = Math.max(0, 1 - r * 2.2);
+        opacity = 1 - smoothstep(r * 2.2);
+        const back = ease(r);
+        headX = THREE.MathUtils.lerp(parkX, start.x, back);
+        partZ = THREE.MathUtils.lerp(parkZ, start.z, back);
+        tipY = THREE.MathUtils.lerp(lastTip + 0.35, startTip, back);
       }
     }
 
-    wallMagenta.transparent = opacity < 1;
-    infillCyan.transparent = opacity < 1;
-    wallMagenta.opacity = opacity;
-    infillCyan.opacity = opacity;
-    walls.visible = opacity > 0.01;
-    infill.visible = opacity > 0.01;
+    silkPla.transparent = opacity < 1;
+    silkPla.opacity = opacity;
+    vase.visible = opacity > 0.01;
+    bottom.visible = opacity > 0.01 && (t > LAYER_TIME * 0.4 || t >= printTime);
 
-    // gantry climbs: nozzle tip sits on top of the current layer
-    const layersDone = Math.min(layer + 1, LAYERS);
-    const resetting = t >= printTime + HOLD_TIME;
-    const gantryY = resetting
-      ? BED_TOP + LAYER_H + (LAYERS * LAYER_H + 0.3) * (1 - ease((t - printTime - HOLD_TIME) / RESET_TIME))
-      : BED_TOP + layersDone * LAYER_H + (t >= printTime ? 0.3 * ease(Math.min(1, (t - printTime) / 1)) : 0);
-    gantry.position.y = gantryY - 0.0;
-    head.position.x = headX;
-    bed.position.z = -partZ; // the bed slings front to back
-    blades.rotation.z = -time * 24;
-    spoolTurn.rotation.y = elapsed * 0.4;
-    updateTube(headX, gantryY);
+    gantry.position.y = tipY;
+    head.position.set(headX, 0, NOZZLE_Z);
+    bed.position.z = NOZZLE_Z - partZ; // the bed slings front to back
+    blades.rotation.z = -time * 22;
+    spoolTurn.rotation.y = elapsed * 0.3;
+    // the LED ring breathes gently while printing
+    glow.intensity = (document.documentElement.getAttribute("data-theme") === "dark" ? 1.1 : 0.55) * (done ? 0.6 : 0.9 + 0.1 * Math.sin(time * 3));
+    updateCables(headX, tipY, bed.position.z);
+    screen.draw(t < printTime ? t / printTime : 1, done);
 
-    const progress = t < printTime ? t / printTime : 1;
-    screen.draw(progress, Math.min(layer + 1, LAYERS), state);
-
-    // slow orbit and a little pointer parallax
-    const orbit = reducedMotion ? 0.5 : 0.5 + Math.sin(time * 0.1) * 0.18 + pointerX * 0.1;
-    const radius = 15.2;
-    camera.position.set(Math.sin(orbit) * radius, 6.3 + pointerY * 0.5, Math.cos(orbit) * radius);
+    // slow, slight orbit with eased pointer parallax
+    const follow = 1 - Math.exp(-delta * 3);
+    viewX += (pointerX - viewX) * follow;
+    viewY += (pointerY - viewY) * follow;
+    const orbit = reducedMotion ? 0.42 : 0.42 + Math.sin(time * 0.12) * 0.12 + viewX * 0.08;
+    const radius = 17.5;
+    camera.position.set(target.x + Math.sin(orbit) * radius, 4.3 + viewY * 0.45, target.z + Math.cos(orbit) * radius);
     camera.lookAt(target);
   };
 
@@ -600,11 +717,12 @@ export function createPrinterScene(container, { reducedMotion = false, onReady }
     const height = container.clientHeight || 1;
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
-    camera.fov = width / height < 1 ? 40 : 30;
+    camera.fov = width / height < 1 ? 36 : 26;
     camera.updateProjectionMatrix();
     if (!running) renderer.render(scene, camera);
   };
-  update(0);
+  update(0, 0);
+  applyTheme();
   const resizeObserver = new ResizeObserver(resize);
   resizeObserver.observe(container);
   resize();
@@ -626,7 +744,7 @@ export function createPrinterScene(container, { reducedMotion = false, onReady }
     // a frame timestamp can be a hair older than the timer reset
     const delta = Math.max(0, Math.min(timer.getDelta(), 0.05));
     if (!reducedMotion) elapsed += delta;
-    update(timer.getElapsed());
+    update(timer.getElapsed(), delta);
     renderer.render(scene, camera);
   };
 
@@ -664,6 +782,7 @@ export function createPrinterScene(container, { reducedMotion = false, onReady }
       setRunning(false);
       intersection.disconnect();
       resizeObserver.disconnect();
+      themeObserver.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pointermove", onPointer);
       scene.traverse((object) => {
@@ -672,9 +791,7 @@ export function createPrinterScene(container, { reducedMotion = false, onReady }
         }
       });
       disposables.forEach((item) => item.dispose());
-      walls.dispose();
-      infill.dispose();
-      tube.dispose();
+      cables.forEach((mesh) => mesh.dispose());
       timer.dispose();
       envTexture.dispose();
       pmrem.dispose();

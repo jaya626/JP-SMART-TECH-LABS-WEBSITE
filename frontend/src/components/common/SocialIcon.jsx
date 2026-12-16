@@ -11,7 +11,7 @@ const PATHS = {
   youtube: (
     <>
       <rect x="2.5" y="5.5" width="19" height="13" rx="4" fill="currentColor" />
-      <path d="M10 9.2v5.6l4.8-2.8z" fill="var(--social-cut, #101827)" />
+      <path d="M10 9.2v5.6l4.8-2.8z" fill="var(--social-cut, #090d16)" />
     </>
   ),
   facebook: (
@@ -24,7 +24,7 @@ const PATHS = {
     <>
       <rect x="3" y="3" width="18" height="18" rx="3" fill="currentColor" />
       <path
-        fill="var(--social-cut, #101827)"
+        fill="var(--social-cut, #090d16)"
         d="M7.2 10h2.2v7H7.2zm1.1-3.5a1.3 1.3 0 1 1 0 2.6 1.3 1.3 0 0 1 0-2.6zM11 10h2.1v1c.3-.6 1.1-1.2 2.3-1.2 2.4 0 2.8 1.5 2.8 3.5V17H16v-3.3c0-.8 0-1.8-1.1-1.8s-1.3.9-1.3 1.8V17H11z"
       />
     </>

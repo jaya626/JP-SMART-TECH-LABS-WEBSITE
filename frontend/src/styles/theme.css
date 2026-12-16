@@ -1,10 +1,12 @@
 /* =====================================================
    JP SMART TECH LABS - THEME
-   Brand system: Laser Cyber Magenta for main actions, Midnight
-   Indigo for type and structure, Soft Technical Alabaster pages
-   with a faint drafting grid, white cards, Deep Charcoal Indigo
-   for the top bar and footer. Cyan = secondary links and 3D
-   metrics, Lime = success, Amber = ratings and offers.
+   Brand system: Electric Kinetic Orange (#FF5500) for main actions
+   and highlights, Deep Technical Indigo (#0F172A) for type and
+   structure, Soft Technical Alabaster pages with a faint drafting
+   grid, white cards, Midnight Obsidian (#090D16) for the top bar
+   and footer. Tech Slicing Cyan = secondary links and 3D metrics,
+   Kinetic Volt Lime = success, Warm Sun Gold = ratings and offers.
+   Small orange text uses a deeper orange (#C2410C) to stay readable.
    Every page uses these variables, so both themes change here.
    The theme is set on <html data-theme="light|dark">.
 ===================================================== */
@@ -23,35 +25,35 @@
   --jp-header-bg: rgba(255, 255, 255, 0.94);
 
   /* Text */
-  --jp-heading: #1e1b4b;          /* deep royal midnight indigo */
+  --jp-heading: #0f172a;          /* deep technical indigo */
   --jp-text: #334155;
   --jp-muted: #64748b;
   --jp-light-text: #94a3b8;
 
   /* Brand */
-  --jp-primary: #e11d48;          /* laser cyber magenta - main actions */
-  --jp-primary-2: #f43f5e;
-  --jp-primary-hover: #be123c;
+  --jp-primary: #ff5500;          /* electric kinetic orange - main actions */
+  --jp-primary-2: #ff7a33;
+  --jp-primary-hover: #e04800;
   --jp-on-primary: #ffffff;
-  --jp-primary-rgb: 225, 29, 72;
-  --jp-indigo: #1e1b4b;           /* secondary buttons (Buy now) */
+  --jp-primary-rgb: 255, 85, 0;
+  --jp-indigo: #0f172a;           /* secondary buttons (Buy now) */
   --jp-on-indigo: #ffffff;
-  --jp-accent-text: #e11d48;      /* prices, sale */
-  --jp-blue: #0891b2;             /* cyber slicing cyan - links, focus */
-  --jp-blue-text: #0e7490;
-  --jp-cyan: #06b6d4;
+  --jp-accent-text: #c2410c;      /* prices, sale */
+  --jp-blue: #0099cc;             /* cyber slicing cyan - links, focus */
+  --jp-blue-text: #0077a3;
+  --jp-cyan: #00c2ff;
   --jp-lime: #84cc16;             /* electric volt lime - success badges */
   --jp-amber: #f59e0b;            /* solar filament amber - ratings, offers */
-  --jp-ink: #101827;              /* deep charcoal indigo - top bar, footer */
+  --jp-ink: #090d16;              /* midnight obsidian - top bar, footer */
   --jp-on-ink: #f8fafc;
 
   /* Lines and tints */
   --jp-border: #e2e8f0;
   --jp-border-strong: #cbd5e1;
-  --jp-tint-rgb: 30, 27, 75;      /* indigo tints */
+  --jp-tint-rgb: 15, 23, 42;      /* indigo tints */
   --jp-gold-rgb: 245, 158, 11;    /* amber tints */
-  --jp-shadow-rgb: 30, 27, 75;
-  --jp-grid-line: rgba(203, 213, 225, 0.45);
+  --jp-shadow-rgb: 15, 23, 42;
+  --jp-grid-line: rgba(226, 232, 240, 0.9);
 
   /* Status */
   --jp-success: #4d7c0f;
@@ -99,41 +101,41 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --jp-bg: #0b0f1a;
-  --jp-surface: #141a2a;
-  --jp-surface-soft: #101523;
-  --jp-surface-muted: #1d2438;
-  --jp-surface-rgb: 20, 26, 42;
+  --jp-bg: #090d16;
+  --jp-surface: #111827;
+  --jp-surface-soft: #0d1320;
+  --jp-surface-muted: #1a2233;
+  --jp-surface-rgb: 17, 24, 39;
   --jp-paper: #f4f1ec;
-  --jp-header-bg: rgba(11, 15, 26, 0.94);
+  --jp-header-bg: rgba(9, 13, 22, 0.94);
 
   --jp-heading: #f1f5f9;
   --jp-text: #cbd5e1;
   --jp-muted: #94a3b8;
   --jp-light-text: #64748b;
 
-  --jp-primary: #f43f5e;
-  --jp-primary-2: #fb7185;
-  --jp-primary-hover: #e11d48;
+  --jp-primary: #ff6a1f;
+  --jp-primary-2: #ff8a4c;
+  --jp-primary-hover: #ff5500;
   --jp-on-primary: #ffffff;
-  --jp-primary-rgb: 244, 63, 94;
-  --jp-indigo: #4f46e5;
+  --jp-primary-rgb: 255, 106, 31;
+  --jp-indigo: #1e293b;
   --jp-on-indigo: #ffffff;
-  --jp-accent-text: #fb7185;
-  --jp-blue: #22d3ee;
-  --jp-blue-text: #67e8f9;
-  --jp-cyan: #22d3ee;
+  --jp-accent-text: #ff8a4c;
+  --jp-blue: #00c2ff;
+  --jp-blue-text: #5ad6ff;
+  --jp-cyan: #00c2ff;
   --jp-lime: #a3e635;
   --jp-amber: #fbbf24;
-  --jp-ink: #070a12;
+  --jp-ink: #05080f;
   --jp-on-ink: #f8fafc;
 
-  --jp-border: #263049;
-  --jp-border-strong: #33405e;
+  --jp-border: #243044;
+  --jp-border-strong: #334155;
   --jp-tint-rgb: 241, 245, 249;
   --jp-gold-rgb: 251, 191, 36;
   --jp-shadow-rgb: 0, 0, 0;
-  --jp-grid-line: rgba(51, 64, 94, 0.45);
+  --jp-grid-line: rgba(51, 65, 85, 0.45);
 
   --jp-success: #a3e635;
   --jp-danger: #fb7185;

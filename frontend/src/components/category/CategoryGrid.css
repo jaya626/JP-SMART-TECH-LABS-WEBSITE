@@ -64,7 +64,7 @@
 }
 
 .category-all-link:hover {
-  color: var(--jp-primary);
+  color: var(--jp-accent-text);
 }
 
 .category-scroll-wrapper {

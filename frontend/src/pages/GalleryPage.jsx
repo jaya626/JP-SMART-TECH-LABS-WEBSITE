@@ -51,7 +51,7 @@ export default function GalleryPage() {
   }, []);
 
   useEffect(() => {
-    document.title = "Gallery | JP SMART TECH LABS";
+    document.title = "Gallery | JP Smart Tech Labs";
     load();
   }, [load]);
 
