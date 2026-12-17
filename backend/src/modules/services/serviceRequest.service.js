@@ -42,23 +42,72 @@ const dbFail = (error, message) => {
     throw new ApiError(500, message);
 };
 
-const createServiceRequest = async (supabase, user, input, file) => {
+// Per-file settings sent by the customise page (JSON text in "parts"),
+// matched to the uploaded files by position. Unknown fields are dropped.
+const readParts = (raw, count) => {
+    if (!raw) return [];
+    let list;
+    try {
+        list = typeof raw === "string" ? JSON.parse(raw) : raw;
+    } catch {
+        return [];
+    }
+    if (!Array.isArray(list)) return [];
+
+    const num = (value, min, max) => {
+        const number = Number(value);
+        return Number.isFinite(number) && number >= min && number <= max ? number : null;
+    };
+    const str = (value, max) => (typeof value === "string" ? value.trim().slice(0, max) : null);
+
+    return list.slice(0, Math.max(count, 0)).map((part) => ({
+        material: str(part?.material, 50),
+        color: str(part?.color, 40),
+        quantity: num(part?.quantity, 1, 100000) ?? 1,
+        infill: num(part?.infill, 0, 100),
+        layerHeight: num(part?.layerHeight, 0.04, 1),
+        nozzle: num(part?.nozzle, 0.1, 1.2),
+        weightGrams: num(part?.weightGrams, 0, 1000000),
+        printSeconds: num(part?.printSeconds, 0, 10000000),
+        pricePaise: num(part?.pricePaise, 0, 1000000000),
+        // "bambu" when Bambu Studio sliced it, "estimate" for the browser guess.
+        source: part?.source === "bambu" ? "bambu" : "estimate"
+    }));
+};
+
+// files: one uploaded file, a list of them, or nothing.
+const createServiceRequest = async (supabase, user, input, files) => {
     const requestId = crypto.randomUUID();
-    let attachmentPath = null;
+    const uploads = (Array.isArray(files) ? files : files ? [files] : []).filter(Boolean);
+    const storedFiles = [];
 
     // Storage rules only allow files inside the customer's own folder.
-    if (file) {
-        attachmentPath = `${user.id}/${requestId}/${safeFileName(file.originalname)}`;
+    // Each file gets its own numbered folder so equal names never clash.
+    for (const [index, file] of uploads.entries()) {
+        const filePath = uploads.length === 1
+            ? `${user.id}/${requestId}/${safeFileName(file.originalname)}`
+            : `${user.id}/${requestId}/${index + 1}/${safeFileName(file.originalname)}`;
 
         const { error: uploadError } = await supabase.storage
             .from(BUCKET)
-            .upload(attachmentPath, file.buffer, {
+            .upload(filePath, file.buffer, {
                 contentType: file.mimetype || "application/octet-stream",
                 upsert: false
             });
 
-        if (uploadError) dbFail(uploadError, "Unable to upload your file");
+        if (uploadError) {
+            if (storedFiles.length) {
+                await supabaseAdmin.storage.from(BUCKET).remove(storedFiles.map((item) => item.path)).catch(() => {});
+            }
+            dbFail(uploadError, "Unable to upload your file");
+        }
+
+        storedFiles.push({ name: file.originalname, path: filePath, size: file.size });
     }
+
+    const attachmentPath = storedFiles[0]?.path || null;
+    const file = uploads[0] || null;
+    const parts = readParts(input.parts, storedFiles.length);
 
     const requirements = {
         service: input.service || null,
@@ -73,6 +122,11 @@ const createServiceRequest = async (supabase, user, input, file) => {
         fileName: file ? file.originalname : null,
         fileSize: file ? file.size : null
     };
+
+    // Several models: every file with its own settings and Bambu figures.
+    if (storedFiles.length > 1 || parts.length > 0) {
+        requirements.files = storedFiles.map((item, index) => ({ ...item, ...(parts[index] || {}) }));
+    }
 
     if (input.service === "bulk-order") {
         requirements.bulk = {
@@ -104,9 +158,9 @@ const createServiceRequest = async (supabase, user, input, file) => {
         .single();
 
     if (error) {
-        // Remove the uploaded file so it isn't left without a request.
-        if (attachmentPath) {
-            await supabaseAdmin.storage.from(BUCKET).remove([attachmentPath]).catch(() => {});
+        // Remove the uploaded files so they aren't left without a request.
+        if (storedFiles.length) {
+            await supabaseAdmin.storage.from(BUCKET).remove(storedFiles.map((item) => item.path)).catch(() => {});
         }
 
         dbFail(error, "Unable to send your request");
@@ -148,6 +202,7 @@ const listMyServiceRequests = async (supabase, userId) => {
 };
 
 module.exports = {
+    readParts,
     newRequestNumber,
     safeFileName,
     createServiceRequest,

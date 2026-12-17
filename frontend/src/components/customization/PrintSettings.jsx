@@ -1,470 +1,195 @@
+// Print options for the customise page: the choices, their defaults and
+// the panel that edits one file (or every file at once).
 
-import { useState } from "react";
-import { MATERIAL_RATES } from "../../data/printMaterials";
-
-/* MATERIALS (shared with the home page) */
-const MATERIALS = MATERIAL_RATES;
-
-/* COLORS */
-const COLORS = [
+export const COLORS = [
+  { name: "white", label: "White", hex: "#F4F4F2" },
+  { name: "black", label: "Black", hex: "#1C1C1E" },
+  { name: "grey", label: "Grey", hex: "#8A8F98" },
   { name: "red", label: "Red", hex: "#E53935" },
-  { name: "white", label: "White", hex: "#FFFFFF" },
+  { name: "orange", label: "Orange", hex: "#FF6A1F" },
+  { name: "yellow", label: "Yellow", hex: "#F5C518" },
+  { name: "green", label: "Green", hex: "#2E9E57" },
   { name: "blue", label: "Blue", hex: "#2563EB" },
-  { name: "black", label: "Black", hex: "#171717" },
 ];
 
-/* INFILL */
-const INFILLS = [20, 40, 60, 100];
+export const colorHex = (name) => COLORS.find((color) => color.name === name)?.hex || COLORS[0].hex;
 
-/* LAYER OPTIONS */
-const LAYERS = [
-  { value: 0.12, label: "High", speed: 6 },
-  { value: 0.20, label: "Standard", speed: 11 },
-  { value: 0.28, label: "Draft", speed: 16 },
+export const INFILLS = [10, 15, 20, 40, 60, 100];
+
+// Layer heights each nozzle can print.
+export const LAYERS_BY_NOZZLE = {
+  0.4: [
+    { value: 0.12, label: "Fine" },
+    { value: 0.16, label: "Smooth" },
+    { value: 0.2, label: "Standard" },
+    { value: 0.28, label: "Draft" },
+  ],
+  0.2: [
+    { value: 0.08, label: "Ultra fine" },
+    { value: 0.12, label: "Fine" },
+  ],
+};
+
+export const NOZZLES = [
+  { value: 0.4, label: "Standard detail" },
+  { value: 0.2, label: "Fine detail" },
 ];
 
-/* PRICE CALCULATION */
-function calculateQuote(volume, settings) {
-  const material = MATERIALS[settings.material];
-  const shellFraction = 0.25;
+export const DEFAULT_SETTINGS = {
+  material: "PLA",
+  color: "white",
+  infill: 15,
+  layer: 0.2,
+  nozzle: 0.4,
+  quantity: 1,
+};
 
-  const infillFactor =
-    settings.material === "Resin"
-      ? 1
-      : shellFraction +
-        (1 - shellFraction) * (settings.infill / 100);
+// Keeps the layer height valid when the nozzle changes.
+export const fixSettings = (settings) => {
+  const layers = LAYERS_BY_NOZZLE[settings.nozzle] || LAYERS_BY_NOZZLE[0.4];
+  if (layers.some((layer) => layer.value === settings.layer)) return settings;
+  const nearest = layers.reduce((best, layer) =>
+    Math.abs(layer.value - settings.layer) < Math.abs(best.value - settings.layer) ? layer : best);
+  return { ...settings, layer: nearest.value };
+};
 
-  const weight = volume * material.density * infillFactor;
-
-  const layer = LAYERS.find(
-    (item) => item.value === settings.layer
-  );
-
-  const printHours = weight / layer.speed;
-  const materialCost = weight * material.rate;
-  const machineCost = printHours * 60;
-
-  const unitPrice = Math.max(
-    40,
-    materialCost + machineCost
-  );
-
-  const quantity = settings.quantity;
-
-  const discount =
-    quantity >= 100 ? 0.15 :
-    quantity >= 50 ? 0.10 :
-    quantity >= 10 ? 0.05 : 0;
-
-  const subtotal = unitPrice * quantity;
-  const bulkDiscount = subtotal * discount;
-  const setupFee = 99;
-
-  const total =
-    subtotal - bulkDiscount + setupFee;
-
-  return {
-    weight,
-    unitPrice,
-    total,
-    printHours,
-    materialCost,
-    machineCost,
-    bulkDiscount,
-    setupFee,
-    discount,
-    subtotal,
-  };
-}
-
-/* SHARED SETTINGS HOOK */
-export function usePrintSettings({
-  volume = 0,
-  selectedColor = "red",
-  onSettingsChange,
-  onQuoteChange,
-  onAddToCart,
-}) {
-  const [settings, setSettings] = useState({
-    material: "PLA",
-    infill: 20,
-    layer: 0.20,
-    nozzle: 0.4,
-    quantity: 1,
-    notes: "",
-  });
-
-  const hasModel =
-    Number.isFinite(volume) && volume > 0;
-
-  const quote = calculateQuote(
-    hasModel ? volume : 0,
-    settings
-  );
-
-  const updateSetting = (key, value) => {
-    const nextSettings = {
-      ...settings,
-      [key]: value,
-    };
-
-    setSettings(nextSettings);
-    onSettingsChange?.(nextSettings);
-
-    const nextQuote = calculateQuote(
-      hasModel ? volume : 0,
-      nextSettings
-    );
-
-    onQuoteChange?.(nextQuote);
-  };
-
-  const handleAddToCart = () => {
-    if (!hasModel) return;
-
-    onAddToCart?.({
-      settings,
-      color: selectedColor,
-      quote,
-      volume,
-    });
-  };
-
-  return {
-    settings,
-    quote,
-    hasModel,
-    updateSetting,
-    handleAddToCart,
-  };
-}
-
-/* PRINT OPTIONS PANEL */
-export function PrintOptionsPanel({
-  settings,
-  updateSetting,
-  selectedColor,
-  onColorChange,
-  hasModel,
-  estimatedWeight,
-  onViewPrice,
-  onAddToCart,
-}) {
+function ChoiceRow({ label, children }) {
   return (
-    <div className="print-options-panel">
+    <fieldset className="studio-field">
+      <legend>{label}</legend>
+      <div className="studio-choices">{children}</div>
+    </fieldset>
+  );
+}
 
-      <div className="print-panel-heading">
-        <div>
-          <h3>Print options</h3>
-          <p>Configure your printing preferences.</p>
-        </div>
-      </div>
+function Choice({ active, onClick, children, title, mixed = false }) {
+  return (
+    <button
+      type="button"
+      className={`studio-choice${active ? " active" : ""}${mixed ? " mixed" : ""}`}
+      aria-pressed={active}
+      onClick={onClick}
+      title={title}
+    >
+      {children}
+    </button>
+  );
+}
 
-      {!hasModel && (
-        <div className="print-model-warning">
-          Upload a valid STL model to calculate its weight and price.
-        </div>
-      )}
+/**
+ * values:    the settings shown (for "all files", the first file's)
+ * mixedKeys: settings that differ between files (shown as mixed)
+ * onChange:  (key, value) => void
+ */
+export function PrintOptionsPanel({ values, mixedKeys = [], materials, onChange, disabled = false }) {
+  const isMixed = (key) => mixedKeys.includes(key);
+  const layers = LAYERS_BY_NOZZLE[values.nozzle] || LAYERS_BY_NOZZLE[0.4];
 
-      {/* MATERIAL */}
-      <div className="print-field">
-        <label>Material</label>
+  return (
+    <div className={`studio-options${disabled ? " is-disabled" : ""}`} aria-disabled={disabled}>
+      <ChoiceRow label="Material">
+        {materials.map((material) => (
+          <Choice
+            key={material.name}
+            active={!isMixed("material") && values.material === material.name}
+            onClick={() => onChange("material", material.name)}
+          >
+            <strong>{material.name}</strong>
+            <span>₹{(material.ratePaisePerGram / 100).toFixed(2)}/g</span>
+          </Choice>
+        ))}
+      </ChoiceRow>
 
-        <div className="material-options">
-          {Object.entries(MATERIALS).map(([name, material]) => (
+      <fieldset className="studio-field">
+        <legend>Colour{isMixed("color") ? " (mixed)" : ""}</legend>
+        <div className="studio-swatches">
+          {COLORS.map((color) => (
             <button
               type="button"
-              key={name}
-              className={
-                settings.material === name
-                  ? "material-option active"
-                  : "material-option"
-              }
-              onClick={() => updateSetting("material", name)}
-            >
-              <strong>{name}</strong>
-              <span>₹{material.rate}/g</span>
-            </button>
+              key={color.name}
+              className={`studio-swatch${!isMixed("color") && values.color === color.name ? " active" : ""}`}
+              style={{ "--swatch": color.hex }}
+              onClick={() => onChange("color", color.name)}
+              aria-label={color.label}
+              aria-pressed={!isMixed("color") && values.color === color.name}
+              title={color.label}
+            />
           ))}
         </div>
-      </div>
+      </fieldset>
 
-      {/* COLOR */}
-      <div className="print-field">
-        <label>Colour</label>
+      <ChoiceRow label="Nozzle">
+        {NOZZLES.map((nozzle) => (
+          <Choice
+            key={nozzle.value}
+            active={!isMixed("nozzle") && values.nozzle === nozzle.value}
+            onClick={() => onChange("nozzle", nozzle.value)}
+          >
+            <strong>{nozzle.value.toFixed(1)} mm</strong>
+            <span>{nozzle.label}</span>
+          </Choice>
+        ))}
+      </ChoiceRow>
 
-        <div className="color-options">
-          {COLORS.map((item) => (
-            <button
-              type="button"
-              key={item.name}
-              className={
-                selectedColor === item.name
-                  ? "color-option active"
-                  : "color-option"
-              }
-              onClick={() => onColorChange?.(item.name)}
-              aria-label={`Select ${item.label}`}
-              title={item.label}
-            >
-              <span
-                className="color-swatch"
-                style={{ backgroundColor: item.hex }}
-              />
-              <span className="color-name">{item.label}</span>
-            </button>
-          ))}
-        </div>
-      </div>
+      <ChoiceRow label="Layer height">
+        {layers.map((layer) => (
+          <Choice
+            key={layer.value}
+            active={!isMixed("layer") && values.layer === layer.value}
+            onClick={() => onChange("layer", layer.value)}
+          >
+            <strong>{layer.value.toFixed(2)} mm</strong>
+            <span>{layer.label}</span>
+          </Choice>
+        ))}
+      </ChoiceRow>
 
-      {/* INFILL */}
-      <div className="print-field">
-        <label>Infill</label>
+      <ChoiceRow label="Infill">
+        {INFILLS.map((value) => (
+          <Choice
+            key={value}
+            active={!isMixed("infill") && values.infill === value}
+            onClick={() => onChange("infill", value)}
+          >
+            <strong>{value}%</strong>
+          </Choice>
+        ))}
+      </ChoiceRow>
 
-        <div className="choice-options">
-          {INFILLS.map((value) => (
-            <button
-              type="button"
-              key={value}
-              className={
-                settings.infill === value
-                  ? "choice-option active"
-                  : "choice-option"
-              }
-              onClick={() => updateSetting("infill", value)}
-            >
-              {value}%
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* LAYER */}
-      <div className="print-field">
-        <label>Layer height</label>
-
-        <div className="layer-options">
-          {LAYERS.map((layer) => (
-            <button
-              type="button"
-              key={layer.value}
-              className={
-                settings.layer === layer.value
-                  ? "layer-option active"
-                  : "layer-option"
-              }
-              onClick={() => updateSetting("layer", layer.value)}
-            >
-              <strong>{layer.value.toFixed(2)} mm</strong>
-              <span>{layer.label}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* NOZZLE SETTINGS */}
-      <div className="print-field">
-        <label>Nozzle</label>
-
-        <div className="nozzle-options">
-          {[
-            { value: 0.2, label: "Smooth Finish" },
-            { value: 0.4, label: "Standard Finish" },
-          ].map((nozzle) => (
-            <button
-              type="button"
-              key={nozzle.value}
-              className={
-                settings.nozzle === nozzle.value
-                  ? "layer-option active nozzle-option"
-                  : "layer-option nozzle-option"
-              }
-              onClick={() => updateSetting("nozzle", nozzle.value)}
-            >
-              <strong>{nozzle.value.toFixed(1)} mm</strong>
-              <span>{nozzle.label}</span>
-            </button>
-          ))}
-        </div>
-      </div>
-      {/* WEIGHT */}
-      <div className="print-weight-card">
-        <div>
-          <span>Estimated part weight</span>
-          <p>Based on selected material and infill</p>
-        </div>
-
-        <strong>
-          {hasModel
-            ? `${estimatedWeight.toFixed(2)} g`
-            : "—"}
-        </strong>
-      </div>
-
-      {/* QUANTITY + REQUIREMENTS */}
-      <div className="print-field-row">
-        <div className="print-field quantity-field">
-          <label>Quantity</label>
-
-          <div className="quantity-control">
-            <button
-              type="button"
-              onClick={() =>
-                updateSetting(
-                  "quantity",
-                  Math.max(1, settings.quantity - 1)
-                )
-              }
-              disabled={settings.quantity <= 1}
-              aria-label="Decrease quantity"
-            >
-              −
-            </button>
-
-            <strong>{settings.quantity}</strong>
-
-            <button
-              type="button"
-              onClick={() =>
-                updateSetting(
-                  "quantity",
-                  Math.min(10000, settings.quantity + 1)
-                )
-              }
-              disabled={settings.quantity >= 10000}
-              aria-label="Increase quantity"
-            >
-              +
-            </button>
-          </div>
-        </div>
-
-        <div className="print-field requirements-field">
-          <label htmlFor="print-notes">
-            Notes for us
-          </label>
-
-          <textarea
-            id="print-notes"
-            value={settings.notes}
-            onChange={(event) =>
-              updateSetting("notes", event.target.value)
-            }
-            placeholder="Enter requirements..."
-            rows={2}
-            maxLength={500}
+      <div className="studio-field studio-quantity">
+        <span className="studio-legend" id="studio-quantity-label">
+          Quantity{isMixed("quantity") ? " (mixed)" : ""}
+        </span>
+        <div className="studio-stepper" role="group" aria-labelledby="studio-quantity-label">
+          <button
+            type="button"
+            onClick={() => onChange("quantity", Math.max(1, values.quantity - 1))}
+            disabled={values.quantity <= 1}
+            aria-label="Fewer"
+          >
+            −
+          </button>
+          <input
+            type="number"
+            min={1}
+            max={1000}
+            value={values.quantity}
+            aria-label="Quantity"
+            onChange={(event) => {
+              const next = Math.round(Number(event.target.value));
+              if (Number.isFinite(next)) onChange("quantity", Math.min(1000, Math.max(1, next)));
+            }}
           />
+          <button
+            type="button"
+            onClick={() => onChange("quantity", Math.min(1000, values.quantity + 1))}
+            disabled={values.quantity >= 1000}
+            aria-label="More"
+          >
+            +
+          </button>
         </div>
       </div>
-
-      {/* ACTION BUTTONS */}
-      <div className="print-options-actions">
-        <button
-          type="button"
-          className="print-view-price"
-          onClick={onViewPrice}
-          disabled={!hasModel}
-        >
-          <span>₹</span> View Price
-        </button>
-
-        <button
-          type="button"
-          className="print-options-cart"
-          onClick={onAddToCart}
-          disabled={!hasModel}
-        >
-          Send Quotation <span>→</span>
-        </button>
-      </div>
-
     </div>
   );
 }
-
-/* PRICE SUMMARY */
-export function PriceSummaryPanel({
-  hasModel,
-  quote,
-  settings,
-}) {
-  const money = (value) =>
-    `₹${Number(value || 0).toFixed(2)}`;
-
-  return (
-    <div className="print-price-panel">
-
-      <div className="price-summary-row">
-        <span>Material</span>
-        <strong>{settings.material}</strong>
-      </div>
-
-      <div className="price-summary-row">
-        <span>Part Weight</span>
-        <strong>
-          {hasModel ? `${quote.weight.toFixed(2)} g` : "—"}
-        </strong>
-      </div>
-
-      <div className="price-summary-row">
-        <span>Material Cost</span>
-        <strong>
-          {hasModel ? money(quote.materialCost) : "—"}
-        </strong>
-      </div>
-
-      <div className="price-summary-row">
-        <span>Machine Cost</span>
-        <strong>
-          {hasModel ? money(quote.machineCost) : "—"}
-        </strong>
-      </div>
-
-      <div className="price-summary-row">
-        <span>Quantity</span>
-        <strong>{settings.quantity}</strong>
-      </div>
-
-      <div className="price-summary-row">
-        <span>Subtotal</span>
-        <strong>
-          {hasModel ? money(quote.subtotal) : "—"}
-        </strong>
-      </div>
-
-      <div className="price-summary-row">
-        <span>Bulk Discount</span>
-        <strong>
-          {hasModel
-            ? `− ${money(quote.bulkDiscount)}`
-            : "—"}
-        </strong>
-      </div>
-
-      <div className="price-summary-row">
-        <span>Setup Fee</span>
-        <strong>
-          {hasModel ? money(quote.setupFee) : "—"}
-        </strong>
-      </div>
-
-      <div className="price-summary-total">
-        <span>Estimated Total</span>
-        <strong>
-          {hasModel ? money(quote.total) : "₹ —"}
-        </strong>
-      </div>
-
-      <p className="price-summary-note">
-        This is an estimated price. Final pricing may vary
-        after production review.
-      </p>
-
-    </div>
-  );
-}
-
-
-
-
-

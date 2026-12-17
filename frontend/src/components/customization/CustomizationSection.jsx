@@ -1,251 +1,693 @@
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Box, CheckCircle2, CopyCheck, Files, LoaderCircle, Plus, RotateCw, Upload, X } from "lucide-react";
 
-import { lazy, Suspense, useState } from "react";
-
-import STLUploader from "./STLUploader";
-
-// The 3D viewer (three.js) downloads only after a model is uploaded.
-const ModelViewer = lazy(() => import("./ModelViewer"));
-
-function ViewerPlaceholder({ loading = false }) {
-  return (
-    <div className="model-viewer-container">
-      <div className="model-viewer-layout">
-        <div className="model-viewer-viewport">
-          {loading ? (
-            <div className="model-viewer-overlay">
-              <div className="model-viewer-loader" />
-              <h3>Loading 3D viewer</h3>
-            </div>
-          ) : (
-            <div className="model-viewer-empty">
-              <div className="model-viewer-empty-icon">◇</div>
-              <h3>Your 3D model will appear here</h3>
-              <p>Upload an STL file to preview and inspect your design.</p>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
 import QuoteRequestForm from "../quote/QuoteRequestForm";
-
+import { PRINT_MATERIALS } from "../../data/printMaterials";
+import { getApiErrorMessage } from "../../services/api";
 import {
-  usePrintSettings,
-  PrintOptionsPanel,
-  PriceSummaryPanel,
-} from "./PrintSettings";
+  DEFAULT_PRICING,
+  estimateFromVolume,
+  formatDuration,
+  formatRupees,
+  getCustomPrintPricing,
+  getSliceJob,
+  getSlicerStatus,
+  priceFile,
+  priceOrder,
+  startSlice,
+} from "../../services/customPrintService";
+import { readStl } from "./stlInfo";
+import { colorHex, DEFAULT_SETTINGS, fixSettings, PrintOptionsPanel } from "./PrintSettings";
 
 import "./Customization.css";
-import "./PrintSettings.css";
 
-// headingLevel 1 when the section is the whole page (/customize),
-// 2 when it sits inside the home page. fitScreen makes the studio fill the
-// window below the header, with the settings column scrolling on its own.
-function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
-  const Heading = headingLevel === 1 ? "h1" : "h2";
-  const [uploadedFile, setUploadedFile] = useState(null);
-  const [modelInfo, setModelInfo] = useState(null);
-  const [selectedColor, setSelectedColor] = useState("red");
-  const [showPrice, setShowPrice] = useState(false);
-  const [showQuoteForm, setShowQuoteForm] = useState(false);
+// three.js downloads only once a model is added.
+const ModelViewer = lazy(() => import("./ModelViewer"));
 
-  const {
-    settings,
-    quote,
-    hasModel,
-    updateSetting,
-  } = usePrintSettings({
-    volume: modelInfo?.volume || 0,
-    selectedColor,
+const MAX_FILES = 10;
+const MAX_BYTES = 20 * 1024 * 1024;
+const SLICE_DELAY_MS = 700;
+const POLL_MS = 1500;
+const SETTING_KEYS = ["material", "color", "nozzle", "layer", "infill", "quantity"];
+
+const DENSITY = Object.fromEntries(PRINT_MATERIALS.map((material) => [material.name, material.density]));
+
+const formatSize = (bytes) =>
+  bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+
+const wait = (ms, signal) =>
+  new Promise((resolve, reject) => {
+    const timer = setTimeout(resolve, ms);
+    signal.addEventListener("abort", () => {
+      clearTimeout(timer);
+      reject(new DOMException("Aborted", "AbortError"));
+    }, { once: true });
   });
 
-  const handleFileAccepted = (fileData) => {
-    setUploadedFile(fileData);
-    setModelInfo(null);
-    setShowPrice(false);
+// Weight and time for one model: Bambu Studio's when sliced, otherwise the estimate.
+const figuresFor = (model) => {
+  if (model.slice.status === "done" && model.slice.figures) {
+    return { ...model.slice.figures, source: "bambu" };
+  }
+  const estimate = estimateFromVolume(
+    model.info.volume,
+    { material: model.settings.material, infill: model.settings.infill, layerHeight: model.settings.layer },
+    DENSITY[model.settings.material] || 1.24,
+  );
+  return estimate ? { ...estimate, source: "estimate" } : null;
+};
+
+/* ---------------------------------------------------------------
+   Bambu Studio slicing: one job per file whenever its material,
+   nozzle, layer height or infill changes (colour and quantity
+   don't change the slice).
+--------------------------------------------------------------- */
+function useSlicing(models, setModels, slicer) {
+  const tasks = useRef(new Map());
+
+  const patchSlice = useCallback(
+    (id, patch) =>
+      setModels((current) =>
+        current.map((model) => (model.id === id ? { ...model, slice: { ...model.slice, ...patch } } : model)),
+      ),
+    [setModels],
+  );
+
+  useEffect(() => {
+    const live = new Set(models.map((model) => model.id));
+    for (const [id, task] of tasks.current) {
+      if (!live.has(id)) {
+        task.cancel();
+        tasks.current.delete(id);
+      }
+    }
+    if (!slicer) return;
+
+    for (const model of models) {
+      const s = model.settings;
+      const canSlice =
+        slicer.available &&
+        s.material !== "Resin" &&
+        slicer.materials.includes(s.material) &&
+        slicer.nozzles.includes(String(s.nozzle));
+      const key = canSlice ? [s.material, s.nozzle, s.layer, s.infill].join("|") : "off";
+
+      const existing = tasks.current.get(model.id);
+      if (existing?.key === key) continue;
+      existing?.cancel();
+
+      if (!canSlice) {
+        tasks.current.set(model.id, { key, cancel: () => {} });
+        patchSlice(model.id, { status: "off", figures: null, error: "" });
+        continue;
+      }
+
+      const controller = new AbortController();
+      let timer = 0;
+      tasks.current.set(model.id, {
+        key,
+        cancel: () => {
+          clearTimeout(timer);
+          controller.abort();
+        },
+      });
+      patchSlice(model.id, { status: "queued", figures: null, error: "", position: 0 });
+
+      const settings = { material: s.material, nozzle: s.nozzle, layerHeight: s.layer, infill: s.infill };
+      timer = setTimeout(async () => {
+        try {
+          let job = await startSlice(model.file, settings, controller.signal);
+          while (job.status === "queued" || job.status === "running") {
+            patchSlice(model.id, { status: job.status, position: job.position });
+            await wait(POLL_MS, controller.signal);
+            job = await getSliceJob(job.id, controller.signal);
+          }
+          if (job.status === "done") patchSlice(model.id, { status: "done", figures: job.result });
+          else patchSlice(model.id, { status: "failed", error: job.error || "Bambu Studio couldn't slice this file." });
+        } catch (error) {
+          if (controller.signal.aborted) return;
+          patchSlice(model.id, {
+            status: "failed",
+            error: getApiErrorMessage(error, "Slicing isn't available right now."),
+          });
+        }
+      }, SLICE_DELAY_MS);
+    }
+  }, [models, slicer, patchSlice]);
+
+  useEffect(() => {
+    const running = tasks.current;
+    return () => {
+      for (const task of running.values()) task.cancel();
+      running.clear();
+    };
+  }, []);
+}
+
+function SliceStatus({ model }) {
+  const { status, position, error } = model.slice;
+  if (status === "done") {
+    return <span className="studio-status done"><CheckCircle2 size={13} /> Bambu Studio</span>;
+  }
+  if (status === "queued" || status === "running") {
+    return (
+      <span className="studio-status busy">
+        <LoaderCircle size={13} className="studio-spin" />
+        {status === "queued" && position > 1 ? `In queue (${position})` : "Slicing"}
+      </span>
+    );
+  }
+  if (status === "failed") {
+    return <span className="studio-status warn" title={error}>Estimate</span>;
+  }
+  return <span className="studio-status">Estimate</span>;
+}
+
+// headingLevel 1 when the section is the whole page (/customize), 2 on the
+// home page. fitScreen makes it fill the window below the header.
+function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
+  const Heading = headingLevel === 1 ? "h1" : "h2";
+  const inputRef = useRef(null);
+  const nextId = useRef(1);
+
+  const [models, setModels] = useState([]);
+  const [selectedId, setSelectedId] = useState("all");
+  const [pricing, setPricing] = useState(DEFAULT_PRICING);
+  const [slicer, setSlicer] = useState(null);
+  const [uploadError, setUploadError] = useState("");
+  const [reading, setReading] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [autoRotate, setAutoRotate] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [showPrice, setShowPrice] = useState(false);
+  const [showQuote, setShowQuote] = useState(false);
+
+  // Seller pricing and slicer status (the page still works without them).
+  useEffect(() => {
+    let active = true;
+    getCustomPrintPricing()
+      .then((value) => active && setPricing(value))
+      .catch(() => {});
+    getSlicerStatus()
+      .then((value) => active && setSlicer(value))
+      .catch(() => active && setSlicer({ available: false, materials: [], nozzles: [] }));
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useSlicing(models, setModels, slicer);
+
+  const materials = useMemo(() => pricing.materials.filter((material) => material.enabled), [pricing]);
+  const defaultMaterial = materials.some((m) => m.name === DEFAULT_SETTINGS.material)
+    ? DEFAULT_SETTINGS.material
+    : materials[0]?.name || DEFAULT_SETTINGS.material;
+
+  // A material the seller switched off falls back to the first one on.
+  useEffect(() => {
+    if (!materials.length) return;
+    setModels((current) => {
+      let changed = false;
+      const next = current.map((model) => {
+        if (materials.some((m) => m.name === model.settings.material)) return model;
+        changed = true;
+        return { ...model, settings: { ...model.settings, material: materials[0].name } };
+      });
+      return changed ? next : current;
+    });
+  }, [materials]);
+
+  const selected = models.find((model) => model.id === selectedId) || null;
+  const editing = selected ? [selected] : models;
+
+  // ---------- files ----------
+  const addFiles = async (fileList) => {
+    const files = Array.from(fileList || []);
+    if (!files.length) return;
+
+    setUploadError("");
+    const room = MAX_FILES - models.length;
+    if (room <= 0) {
+      setUploadError(`You can add up to ${MAX_FILES} files.`);
+      return;
+    }
+
+    const problems = [];
+    const added = [];
+    setReading(true);
+
+    for (const file of files.slice(0, room)) {
+      if (!/\.stl$/i.test(file.name)) {
+        problems.push(`${file.name}: only STL files are supported.`);
+        continue;
+      }
+      if (file.size > MAX_BYTES) {
+        problems.push(`${file.name}: files must be 20 MB or smaller.`);
+        continue;
+      }
+      try {
+        const buffer = await file.arrayBuffer();
+        const result = readStl(buffer);
+        if (!result.valid) {
+          problems.push(`${file.name}: ${result.message}`);
+          continue;
+        }
+        added.push({
+          id: `m${nextId.current++}`,
+          file,
+          buffer,
+          name: file.name,
+          size: file.size,
+          format: result.format,
+          info: result.info,
+          settings: { ...DEFAULT_SETTINGS, material: defaultMaterial },
+          slice: { status: "idle", figures: null, error: "", position: 0 },
+        });
+      } catch {
+        problems.push(`${file.name}: the file couldn't be read.`);
+      }
+    }
+
+    if (files.length > room) problems.push(`Only ${MAX_FILES} files can be added; the rest were skipped.`);
+    setReading(false);
+    setUploadError(problems.join(" "));
+
+    if (added.length) {
+      setModels((current) => [...current, ...added]);
+      setSelectedId(models.length === 0 && added.length === 1 ? added[0].id : "all");
+    }
   };
 
-  // Custom prints are priced by our team, so the configured model is sent
-  // as a quote request to the seller's Custom Studio (not the cart).
-  const handleCart = () => {
-    if (!hasModel) return;
-    setShowPrice(false);
-    setShowQuoteForm(true);
+  const removeModel = (id) => {
+    setModels((current) => current.filter((model) => model.id !== id));
+    if (selectedId === id) setSelectedId("all");
   };
 
-  const modelName = uploadedFile?.name?.replace(/\.stl$/i, "") || "";
+  // ---------- options ----------
+  const mixedKeys = SETTING_KEYS.filter(
+    (key) => editing.length > 1 && editing.some((model) => model.settings[key] !== editing[0].settings[key]),
+  );
+  const shownSettings = editing[0]?.settings || { ...DEFAULT_SETTINGS, material: defaultMaterial };
+
+  const changeSetting = (key, value) => {
+    const ids = new Set(editing.map((model) => model.id));
+    setModels((current) =>
+      current.map((model) =>
+        ids.has(model.id) ? { ...model, settings: fixSettings({ ...model.settings, [key]: value }) } : model,
+      ),
+    );
+  };
+
+  const applyToAll = () => {
+    if (!selected) return;
+    setModels((current) => current.map((model) => ({ ...model, settings: { ...selected.settings } })));
+    setNotice(`${selected.name}'s options now apply to all ${models.length} files.`);
+    window.setTimeout(() => setNotice(""), 3000);
+  };
+
+  // ---------- price ----------
+  const lines = models.map((model) => {
+    const figures = figuresFor(model);
+    return { model, figures, price: priceFile(figures, model.settings, pricing) };
+  });
+  const order = priceOrder(lines.map((line) => line.price), pricing);
+  const slicing = models.some((model) => ["queued", "running"].includes(model.slice.status));
+  const allBambu = models.length > 0 && models.every((model) => model.slice.status === "done");
+  const selectedLine = selected ? lines.find((line) => line.model.id === selected.id) : null;
+
+  const viewerModels = useMemo(
+    () => models.map((model) => ({ id: model.id, name: model.name, buffer: model.buffer, color: colorHex(model.settings.color) })),
+    [models],
+  );
+
+  const quoteParts = models.map((model, index) => ({
+    material: model.settings.material,
+    color: model.settings.color,
+    quantity: model.settings.quantity,
+    infill: model.settings.infill,
+    layerHeight: model.settings.layer,
+    nozzle: model.settings.nozzle,
+    weightGrams: lines[index].figures ? Number(lines[index].figures.weightGrams.toFixed(2)) : null,
+    printSeconds: lines[index].figures ? lines[index].figures.printSeconds : null,
+    pricePaise: lines[index].price ? Math.round(lines[index].price.total) : null,
+    source: lines[index].figures?.source || "estimate",
+  }));
+
+  const quoteDescription = models.length
+    ? `Please print ${models.length === 1 ? "my model" : `my ${models.length} models`}:\n` +
+      models
+        .map(
+          (model) =>
+            `- ${model.name}: ${model.settings.material}, ${model.settings.color}, ` +
+            `${model.settings.layer.toFixed(2)} mm layers, ${model.settings.infill}% infill, ` +
+            `${model.settings.nozzle} mm nozzle, quantity ${model.settings.quantity}`,
+        )
+        .join("\n")
+    : "";
+
+  const show = pricing.show || DEFAULT_PRICING.show;
 
   return (
-    <section
-      className={`customization-section${fitScreen ? " customization-section--fit" : ""}`}
-      id="customization"
-    >
-      <div className="customization-container">
+    <section className={`studio${fitScreen ? " studio--fit" : ""}`} id="customization">
+      <header className="studio-head">
+        <Heading>Price your print</Heading>
+        <p>
+          Add STL files, check them in 3D and choose how each is printed.
+          {slicer?.available ? " Weight and time from Bambu Studio." : ""}
+        </p>
+      </header>
 
-        {/* PAGE TITLE */}
-        <header className="customization-title-panel">
-          <Heading>Price your print</Heading>
-
-          <p>
-            Drop in an STL file, turn it around in 3D, choose material and settings,
-            and see what it costs before you send it to us.
-          </p>
-        </header>
-
-        {/* MAIN WORKSPACE */}
-        <div className="customization-workspace">
-
-          {/* LEFT SIDE */}
-          <div className="customization-left-column">
-
-            {/* UPLOAD */}
-            <section className="customization-upload-panel">
-              <div className="customization-panel-heading">
-                <div>
-                  <h3>Upload your model</h3>
-                  <p>Upload your STL design file.</p>
-                </div>
-              </div>
-
-              <STLUploader onFileAccepted={handleFileAccepted} />
-            </section>
-
-            {/* PRINT OPTIONS */}
-            <section className="customization-options-panel">
-              <PrintOptionsPanel
-                settings={settings}
-                updateSetting={updateSetting}
-                selectedColor={selectedColor}
-                onColorChange={setSelectedColor}
-                hasModel={hasModel}
-                estimatedWeight={quote.weight}
-                onViewPrice={() => setShowPrice(true)}
-                onAddToCart={handleCart}
-              />
-            </section>
-
+      <div className="studio-grid">
+        {/* ============ LEFT: PRINT OPTIONS ============ */}
+        <section className="studio-card studio-card--options" aria-labelledby="studio-options-title">
+          <div className="studio-card-head">
+            <div>
+              <h3 id="studio-options-title">Print options</h3>
+              <p className="studio-target">
+                {models.length === 0
+                  ? "Add a file to start"
+                  : selected
+                    ? <>For <strong title={selected.name}>{selected.name}</strong></>
+                    : <>For all <strong>{models.length}</strong> {models.length === 1 ? "file" : "files"}</>}
+              </p>
+            </div>
+            {selected && models.length > 1 && (
+              <button type="button" className="studio-ghost" onClick={applyToAll}>
+                <CopyCheck size={15} /> Apply to all files
+              </button>
+            )}
           </div>
 
-          {/* RIGHT SIDE - SIMULATION */}
-          <section className="customization-viewer-panel">
-            <div className="customization-simulation-heading">
-              <div>
-                <h3>3D preview</h3>
-                <p>Preview and inspect your model.</p>
-              </div>
-            </div>
+          <div className="studio-card-body">
+            {notice && <p className="studio-notice" role="status">{notice}</p>}
+            <PrintOptionsPanel
+              values={shownSettings}
+              mixedKeys={mixedKeys}
+              materials={materials}
+              onChange={changeSetting}
+              disabled={models.length === 0}
+            />
+          </div>
 
-            {uploadedFile ? (
-              <Suspense fallback={<ViewerPlaceholder loading />}>
+          <footer className="studio-card-foot">
+            <div className="studio-total">
+              <span>
+                {models.length === 0
+                  ? "Estimated total"
+                  : slicing
+                    ? "Slicing in Bambu Studio…"
+                    : allBambu
+                      ? "Total from Bambu Studio"
+                      : "Estimated total"}
+              </span>
+              <strong>{models.length ? formatRupees(order.total) : "₹ —"}</strong>
+            </div>
+            <div className="studio-actions">
+              <button type="button" className="studio-secondary" disabled={!models.length} onClick={() => setShowPrice(true)}>
+                Price breakdown
+              </button>
+              <button type="button" className="studio-primary" disabled={!models.length} onClick={() => setShowQuote(true)}>
+                Request a quote
+              </button>
+            </div>
+          </footer>
+        </section>
+
+        {/* ============ RIGHT: UPLOAD AND SIMULATION ============ */}
+        <section
+          className={`studio-card studio-card--sim${dragging ? " is-dragging" : ""}`}
+          aria-labelledby="studio-sim-title"
+          onDragOver={(event) => {
+            event.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) setDragging(false);
+          }}
+          onDrop={(event) => {
+            event.preventDefault();
+            setDragging(false);
+            addFiles(event.dataTransfer.files);
+          }}
+        >
+          <input
+            ref={inputRef}
+            type="file"
+            accept=".stl,model/stl"
+            multiple
+            hidden
+            onChange={(event) => {
+              addFiles(event.target.files);
+              event.target.value = "";
+            }}
+          />
+
+          <div className="studio-card-head">
+            <div>
+              <h3 id="studio-sim-title">Upload and simulation</h3>
+              <p>STL files, up to {MAX_FILES} at 20 MB each</p>
+            </div>
+            <div className="studio-head-actions">
+              {models.length > 0 && (
+                <button
+                  type="button"
+                  className={`studio-round${autoRotate ? " active" : ""}`}
+                  onClick={() => setAutoRotate((value) => !value)}
+                  aria-pressed={autoRotate}
+                  aria-label={autoRotate ? "Stop turning the view" : "Turn the view"}
+                  title={autoRotate ? "Stop turning" : "Turn the view"}
+                >
+                  <RotateCw size={17} />
+                </button>
+              )}
+              <button
+                type="button"
+                className="studio-ghost"
+                onClick={() => inputRef.current?.click()}
+                disabled={reading || models.length >= MAX_FILES}
+              >
+                <Plus size={15} /> Add files
+              </button>
+            </div>
+          </div>
+
+          {models.length > 0 && (
+            <div className="studio-files" role="tablist" aria-label="Files">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={selectedId === "all"}
+                className={`studio-file${selectedId === "all" ? " active" : ""}`}
+                onClick={() => setSelectedId("all")}
+              >
+                <Files size={14} /> All files <span className="studio-count">{models.length}</span>
+              </button>
+              {models.map((model) => (
+                <div key={model.id} className={`studio-file${selectedId === model.id ? " active" : ""}`}>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={selectedId === model.id}
+                    className="studio-file-open"
+                    onClick={() => setSelectedId(model.id)}
+                    title={`${model.name} · ${formatSize(model.size)}`}
+                  >
+                    <span className="studio-dot" style={{ background: colorHex(model.settings.color) }} />
+                    <span className="studio-file-name">{model.name.replace(/\.stl$/i, "")}</span>
+                    {["queued", "running"].includes(model.slice.status) && (
+                      <LoaderCircle size={12} className="studio-spin" aria-label="Slicing" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    className="studio-file-remove"
+                    onClick={() => removeModel(model.id)}
+                    aria-label={`Remove ${model.name}`}
+                    title="Remove"
+                  >
+                    <X size={13} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="studio-stage">
+            {models.length > 0 ? (
+              <Suspense
+                fallback={
+                  <div className="studio-empty">
+                    <LoaderCircle className="studio-spin" />
+                    <p>Loading 3D view…</p>
+                  </div>
+                }
+              >
                 <ModelViewer
-                  file={uploadedFile}
-                  color={selectedColor}
-                  onModelInfo={setModelInfo}
+                  models={viewerModels}
+                  selectedId={selectedId}
+                  onSelect={setSelectedId}
+                  autoRotate={autoRotate}
                 />
               </Suspense>
             ) : (
-              <ViewerPlaceholder />
+              <button type="button" className="studio-drop" onClick={() => inputRef.current?.click()} disabled={reading}>
+                <span className="studio-drop-icon"><Upload size={26} /></span>
+                <strong>{reading ? "Reading files…" : "Drop STL files here"}</strong>
+                <span>or click to choose. You can add several at once.</span>
+              </button>
             )}
-          </section>
+            {dragging && models.length > 0 && (
+              <div className="studio-drop-over">
+                <Upload size={28} /> Drop to add files
+              </div>
+            )}
+          </div>
 
-        </div>
+          {uploadError && <p className="studio-error" role="alert">{uploadError}</p>}
+
+          {/* Details of the selected file, or a summary of all files */}
+          {models.length > 0 && (
+            <dl className="studio-details">
+              {selected && selectedLine ? (
+                <>
+                  <div><dt>Size</dt><dd>{selected.info.x.toFixed(1)} × {selected.info.y.toFixed(1)} × {selected.info.z.toFixed(1)} mm</dd></div>
+                  <div><dt>Volume</dt><dd>{selected.info.volume.toFixed(2)} cm³</dd></div>
+                  <div><dt>Weight</dt><dd>{selectedLine.figures ? `${selectedLine.figures.weightGrams.toFixed(1)} g` : "—"}</dd></div>
+                  <div><dt>Print time</dt><dd>{selectedLine.figures ? formatDuration(selectedLine.figures.printSeconds) : "—"}</dd></div>
+                  <div><dt>Source</dt><dd><SliceStatus model={selected} /></dd></div>
+                </>
+              ) : (
+                <>
+                  <div><dt>Files</dt><dd>{models.length}</dd></div>
+                  <div><dt>Parts</dt><dd>{models.reduce((sum, model) => sum + model.settings.quantity, 0)}</dd></div>
+                  <div><dt>Weight</dt><dd>{order.weightGrams.toFixed(1)} g</dd></div>
+                  <div><dt>Print time</dt><dd>{formatDuration(order.printSeconds)}</dd></div>
+                  <div><dt>Source</dt><dd>{allBambu ? <span className="studio-status done"><CheckCircle2 size={13} /> Bambu Studio</span> : slicing ? <span className="studio-status busy"><LoaderCircle size={13} className="studio-spin" /> Slicing</span> : <span className="studio-status">Estimate</span>}</dd></div>
+                </>
+              )}
+            </dl>
+          )}
+          {selected?.slice.status === "failed" && (
+            <p className="studio-error studio-error--soft">{selected.slice.error}</p>
+          )}
+        </section>
       </div>
 
-      {/* PRICE SUMMARY MODAL */}
+      {/* ============ PRICE BREAKDOWN ============ */}
       {showPrice && (
         <div
-          className="price-modal-backdrop"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
-              setShowPrice(false);
-            }
-          }}
+          className="studio-modal-backdrop"
+          onMouseDown={(event) => event.target === event.currentTarget && setShowPrice(false)}
         >
-          <div
-            className="price-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="price-modal-title"
-          >
-            <div className="price-modal-header">
-              <div>
-                <span className="print-price-eyebrow">
-                  Your configuration
-                </span>
-                <h3 id="price-modal-title">Price Summary</h3>
-              </div>
-
-              <button
-                type="button"
-                className="price-modal-close"
-                onClick={() => setShowPrice(false)}
-                aria-label="Close price summary"
-              >
-                ×
+          <div className="studio-modal" role="dialog" aria-modal="true" aria-labelledby="studio-price-title">
+            <div className="studio-modal-head">
+              <h3 id="studio-price-title">Price breakdown</h3>
+              <button type="button" className="studio-round" onClick={() => setShowPrice(false)} aria-label="Close">
+                <X size={17} />
               </button>
             </div>
 
-            <PriceSummaryPanel
-              hasModel={hasModel}
-              quote={quote}
-              settings={settings}
-            />
+            <div className="studio-price-files">
+              {lines.map(({ model, figures, price }) => (
+                <div className="studio-price-file" key={model.id}>
+                  <div className="studio-price-file-head">
+                    <span className="studio-dot" style={{ background: colorHex(model.settings.color) }} />
+                    <strong title={model.name}>{model.name}</strong>
+                    <SliceStatus model={model} />
+                  </div>
+                  <p className="studio-price-spec">
+                    {model.settings.material} · {model.settings.layer.toFixed(2)} mm · {model.settings.infill}% infill ·
+                    {" "}× {model.settings.quantity}
+                  </p>
+                  {price && (
+                    <dl>
+                      {show.weight && <div><dt>Weight (each)</dt><dd>{figures.weightGrams.toFixed(1)} g</dd></div>}
+                      {show.printTime && <div><dt>Print time (each)</dt><dd>{formatDuration(figures.printSeconds)}</dd></div>}
+                      {show.materialCost && <div><dt>Material</dt><dd>{formatRupees(price.materialCost)}</dd></div>}
+                      {show.machineCost && <div><dt>Machine time</dt><dd>{formatRupees(price.machineCost)}</dd></div>}
+                      {show.bulkDiscount && price.bulkDiscount > 0 && (
+                        <div className="studio-discount"><dt>Bulk discount ({price.bulkPercent}%)</dt><dd>− {formatRupees(price.bulkDiscount)}</dd></div>
+                      )}
+                      <div className="studio-line-total"><dt>File total</dt><dd>{formatRupees(price.total)}</dd></div>
+                    </dl>
+                  )}
+                </div>
+              ))}
+            </div>
 
-            <div className="price-modal-actions">
+            <dl className="studio-price-summary">
+              {show.setupFee && order.setupFee > 0 && (
+                <div><dt>Setup fee (once per order)</dt><dd>{formatRupees(order.setupFee)}</dd></div>
+              )}
+              <div className="studio-grand-total">
+                <dt>{allBambu ? "Total" : "Estimated total"}</dt>
+                <dd>{formatRupees(order.total)}</dd>
+              </div>
+            </dl>
+
+            {pricing.note && <p className="studio-price-note">{pricing.note}</p>}
+            {!allBambu && (
+              <p className="studio-price-note">
+                {slicing
+                  ? "Some files are still being sliced in Bambu Studio; their prices update when it finishes."
+                  : "Files marked Estimate weren't sliced in Bambu Studio. We slice every file before confirming your quote."}
+              </p>
+            )}
+
+            <div className="studio-modal-actions">
+              <button type="button" className="studio-secondary" onClick={() => setShowPrice(false)}>Keep editing</button>
               <button
                 type="button"
-                className="price-modal-secondary"
-                onClick={() => setShowPrice(false)}
+                className="studio-primary"
+                onClick={() => {
+                  setShowPrice(false);
+                  setShowQuote(true);
+                }}
               >
-                Continue Editing
-              </button>
-
-              <button
-                type="button"
-                className="price-modal-cart"
-                disabled={!hasModel}
-                onClick={handleCart}
-              >
-                Request a Quote
+                Request a quote
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* QUOTE REQUEST MODAL */}
-      {showQuoteForm && (
+      {/* ============ QUOTE REQUEST ============ */}
+      {showQuote && (
         <div
-          className="quote-modal-backdrop"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setShowQuoteForm(false);
-          }}
+          className="studio-modal-backdrop"
+          onMouseDown={(event) => event.target === event.currentTarget && setShowQuote(false)}
         >
-          <div className="quote-modal" role="dialog" aria-modal="true" aria-labelledby="quote-modal-title">
-            <h2 id="quote-modal-title">Request a quote</h2>
-            <p>
-              We'll check your model and send you an exact price. The estimate
-              shown here is a guide only.
+          <div className="studio-modal studio-modal--quote" role="dialog" aria-modal="true" aria-labelledby="studio-quote-title">
+            <div className="studio-modal-head">
+              <h3 id="studio-quote-title">Request a quote</h3>
+              <button type="button" className="studio-round" onClick={() => setShowQuote(false)} aria-label="Close">
+                <X size={17} />
+              </button>
+            </div>
+            <p className="studio-modal-lead">
+              <Box size={15} /> {models.length} {models.length === 1 ? "file" : "files"} with their options are sent
+              with your request. We'll reply with the exact price.
             </p>
 
             <QuoteRequestForm
-              attachedFile={uploadedFile?.file || null}
+              attachedFiles={models.map((model) => model.file)}
               allowFileUpload={false}
               defaults={{
-                title: modelName ? `3D print: ${modelName}` : "",
-                description: modelName
-                  ? `Please print my model ${uploadedFile.name} with the settings below.`
-                  : "",
+                title:
+                  models.length === 1
+                    ? `3D print: ${models[0].name.replace(/\.stl$/i, "")}`
+                    : `3D print: ${models.length} models`,
+                description: quoteDescription.slice(0, 2000),
                 service: "3d-model-printing",
-                material: settings.material,
-                color: selectedColor,
-                quantity: settings.quantity,
-                infill: settings.infill,
-                layerHeight: settings.layer,
-                estimatePaise: Math.round((quote.total || 0) * 100),
+                material: models.length === 1 ? models[0].settings.material : undefined,
+                color: models.length === 1 ? models[0].settings.color : undefined,
+                infill: models.length === 1 ? models[0].settings.infill : undefined,
+                layerHeight: models.length === 1 ? models[0].settings.layer : undefined,
+                quantity: Math.min(1000, models.reduce((sum, model) => sum + model.settings.quantity, 0)),
+                estimatePaise: Math.round(order.total || 0),
+                parts: JSON.stringify(quoteParts),
               }}
-              onCancel={() => setShowQuoteForm(false)}
+              onCancel={() => setShowQuote(false)}
             />
           </div>
         </div>
@@ -255,4 +697,3 @@ function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
 }
 
 export default CustomizationSection;
-

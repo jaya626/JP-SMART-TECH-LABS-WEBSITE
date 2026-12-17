@@ -3900,3 +3900,42 @@ a.account-nav-item {
 .account-sidebar > * {
   flex-shrink: 0;
 }
+
+/* Welcome banner: everything on the orange is white so it stays readable
+   in both themes (keep last). */
+.account-welcome-section,
+.account-welcome-section h2 {
+  color: #ffffff;
+}
+
+.account-welcome-label {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.account-welcome-section p {
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.account-welcome-icon {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+}
+
+.account-welcome-button {
+  background: #ffffff;
+  color: #1c1c1e;
+}
+
+.account-welcome-button:hover {
+  background: rgba(255, 255, 255, 0.88);
+}
+
+.account-welcome-button.secondary {
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  background: transparent;
+  color: #ffffff;
+}
+
+.account-welcome-button.secondary:hover {
+  background: rgba(255, 255, 255, 0.14);
+}

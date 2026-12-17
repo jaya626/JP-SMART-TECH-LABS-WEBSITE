@@ -935,59 +935,6 @@ export default function CheckoutPage() {
             </div>
           </div>
 
-          {/* COUPON */}
-          <div className="jp-checkout-card jp-coupon-card">
-            <div className="jp-checkout-section-heading">
-              <div className="jp-checkout-section-icon">
-                <Tag size={18} />
-              </div>
-              <div>
-                <h2>Coupon</h2>
-                <p>Have a coupon code?</p>
-              </div>
-            </div>
-
-            {appliedCoupon && quote.coupon ? (
-              <div className="jp-coupon-applied">
-                <CheckCircle2 size={16} />
-                <span>
-                  <strong>{quote.coupon.code}</strong> applied · You save {formatPaise(quote.discount_paise)}
-                </span>
-                <button type="button" onClick={removeCoupon} aria-label="Remove coupon">
-                  <X size={15} />
-                </button>
-              </div>
-            ) : (
-              <div className="jp-coupon-form">
-                <input
-                  type="text"
-                  placeholder="Enter coupon code"
-                  value={couponInput}
-                  maxLength={50}
-                  onChange={(event) => {
-                    setCouponInput(event.target.value.toUpperCase());
-                    setCouponMessage({ type: "", text: "" });
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                      event.preventDefault();
-                      handleCoupon();
-                    }
-                  }}
-                />
-                <button type="button" onClick={handleCoupon} disabled={!couponInput.trim() || quoting}>
-                  Apply
-                </button>
-              </div>
-            )}
-
-            {couponMessage.text && (
-              <p className={`jp-coupon-message ${couponMessage.type}`}>{couponMessage.text}</p>
-            )}
-            {appliedCoupon && quote.coupon_error && (
-              <p className="jp-coupon-message error">{quote.coupon_error}</p>
-            )}
-          </div>
         </section>
 
         {/* =================================
@@ -1055,6 +1002,54 @@ export default function CheckoutPage() {
                   ? formatPaise(quote.shipping_paise)
                   : "Free"}
             </strong>
+          </div>
+
+          {/* COUPON: applied here, just before the total */}
+          <div className="jp-summary-coupon">
+            <label className="jp-summary-coupon-label" htmlFor="jp-coupon-code">
+              <Tag size={14} /> Coupon code
+            </label>
+            {appliedCoupon && quote.coupon ? (
+              <div className="jp-coupon-applied">
+                <CheckCircle2 size={16} />
+                <span>
+                  <strong>{quote.coupon.code}</strong> applied · You save {formatPaise(quote.discount_paise)}
+                </span>
+                <button type="button" onClick={removeCoupon} aria-label="Remove coupon">
+                  <X size={15} />
+                </button>
+              </div>
+            ) : (
+              <div className="jp-coupon-form">
+                <input
+                  id="jp-coupon-code"
+                  type="text"
+                  placeholder="Enter coupon code"
+                  value={couponInput}
+                  maxLength={50}
+                  onChange={(event) => {
+                    setCouponInput(event.target.value.toUpperCase());
+                    setCouponMessage({ type: "", text: "" });
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      handleCoupon();
+                    }
+                  }}
+                />
+                <button type="button" onClick={handleCoupon} disabled={!couponInput.trim() || quoting}>
+                  Apply
+                </button>
+              </div>
+            )}
+
+            {couponMessage.text && (
+              <p className={`jp-coupon-message ${couponMessage.type}`}>{couponMessage.text}</p>
+            )}
+            {appliedCoupon && quote.coupon_error && (
+              <p className="jp-coupon-message error">{quote.coupon_error}</p>
+            )}
           </div>
 
           <div className="jp-checkout-summary-divider" />

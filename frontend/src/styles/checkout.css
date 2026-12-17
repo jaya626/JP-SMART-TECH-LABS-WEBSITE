@@ -1203,3 +1203,105 @@
   font-size: 12px;
   font-weight: 600;
 }
+
+/* =========================================
+   ORDER SUMMARY: readable card (keep last)
+   The summary used to be solid orange with light text on it, which was
+   hard to read. It is now a normal card; orange marks only the total
+   and the Place Order button.
+========================================= */
+
+.jp-checkout-summary {
+  border: 1px solid var(--jp-border);
+  border-top: 3px solid var(--jp-primary);
+  background: var(--jp-surface);
+  color: var(--jp-text);
+  box-shadow: 0 10px 30px rgba(var(--jp-shadow-rgb), 0.08);
+}
+
+.jp-checkout-summary-heading h2,
+.jp-checkout-product-info h3,
+.jp-checkout-product > strong,
+.jp-checkout-price-row strong,
+.jp-checkout-total span {
+  color: var(--jp-heading);
+}
+
+.jp-checkout-summary-heading span {
+  background: rgba(var(--jp-primary-rgb), 0.12);
+  color: var(--jp-primary);
+  font-weight: 700;
+}
+
+.jp-checkout-product-info p,
+.jp-checkout-price-row,
+.jp-checkout-shipping-note {
+  color: var(--jp-muted);
+}
+
+.jp-checkout-product-image {
+  border: 1px solid var(--jp-border);
+  background: var(--jp-surface-soft);
+}
+
+.jp-checkout-summary-divider {
+  background: var(--jp-border);
+}
+
+.jp-discount-row strong {
+  color: var(--jp-success);
+}
+
+.jp-checkout-total strong {
+  color: var(--jp-primary);
+}
+
+.jp-checkout-summary .jp-checkout-security,
+.jp-checkout-summary .jp-checkout-trust {
+  color: var(--jp-muted);
+}
+
+/* Coupon inside the summary, just above the total */
+.jp-summary-coupon {
+  margin-top: 4px;
+}
+
+.jp-summary-coupon-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--jp-heading);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.jp-summary-coupon .jp-coupon-form,
+.jp-summary-coupon .jp-coupon-applied {
+  margin-top: 9px;
+}
+
+.jp-summary-coupon .jp-coupon-form input {
+  height: 38px;
+  border-color: var(--jp-border);
+  color: var(--jp-heading);
+  background: var(--jp-surface-soft);
+}
+
+.jp-summary-coupon .jp-coupon-form input:focus {
+  border-color: var(--jp-primary);
+}
+
+.jp-summary-coupon .jp-coupon-form button {
+  border: 1px solid var(--jp-primary);
+  background: transparent;
+  color: var(--jp-primary);
+}
+
+.jp-summary-coupon .jp-coupon-form button:hover:not(:disabled) {
+  background: var(--jp-primary);
+  color: var(--jp-on-primary);
+}
+
+.jp-summary-coupon .jp-coupon-applied {
+  border-color: rgba(22, 163, 74, 0.35);
+}

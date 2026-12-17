@@ -111,7 +111,8 @@ router.patch(
 router.get(
     "/custom-requests/:requestId/attachment",
     v.customRequestIdValidator,
-    handle("Download link created", (req) => engagement.getRequestAttachmentUrl(req.supabase, req.params.requestId))
+    handle("Download link created", (req) =>
+        engagement.getRequestAttachmentUrl(req.supabase, req.params.requestId, Number.parseInt(req.query.file ?? "0", 10)))
 );
 
 // ---------- Orders ----------

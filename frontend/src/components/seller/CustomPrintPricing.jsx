@@ -1,0 +1,214 @@
+import { useState } from "react";
+import { AlertCircle, Plus, Save, Trash2 } from "lucide-react";
+
+import { saveStoreSetting } from "../../services/sellerService";
+import { DEFAULT_PRICING } from "../../services/customPrintService";
+
+// Rupees as typed <-> paise as stored.
+const toRupees = (paise) => String(Math.round(Number(paise) || 0) / 100);
+const toPaise = (rupees) => Math.round(Number(rupees || 0) * 100);
+
+const ROW_LABELS = {
+  weight: "Filament weight",
+  printTime: "Print time",
+  materialCost: "Material cost",
+  machineCost: "Machine time cost",
+  bulkDiscount: "Bulk discount",
+  setupFee: "Setup fee",
+};
+
+const toForm = (pricing) => {
+  const value = { ...DEFAULT_PRICING, ...(pricing || {}) };
+  return {
+    materials: value.materials.map((item) => ({ ...item, rate: toRupees(item.ratePaisePerGram) })),
+    machineRate: toRupees(value.machineRatePaisePerHour),
+    setupFee: toRupees(value.setupFeePaise),
+    minimumPrice: toRupees(value.minimumPricePaise),
+    bulkTiers: value.bulkTiers.map((tier) => ({ minQty: String(tier.minQty), percent: String(tier.percent) })),
+    show: { ...DEFAULT_PRICING.show, ...value.show },
+    note: value.note || "",
+  };
+};
+
+/**
+ * Seller > Store Management > Custom Print Pricing.
+ * The rates the customise page prices STL files with, and which lines of
+ * the price breakdown customers see.
+ */
+export default function CustomPrintPricing({ pricing, onSaved, showNotice, showError }) {
+  const [form, setForm] = useState(() => toForm(pricing));
+  const [saving, setSaving] = useState(false);
+
+  const setMaterial = (name, changes) =>
+    setForm((current) => ({
+      ...current,
+      materials: current.materials.map((item) => (item.name === name ? { ...item, ...changes } : item)),
+    }));
+
+  const setTier = (index, changes) =>
+    setForm((current) => ({
+      ...current,
+      bulkTiers: current.bulkTiers.map((tier, i) => (i === index ? { ...tier, ...changes } : tier)),
+    }));
+
+  const save = async (event) => {
+    event.preventDefault();
+
+    if (!form.materials.some((item) => item.enabled)) {
+      showNotice("Keep at least one material switched on.", "error");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const saved = await saveStoreSetting("custom_print_pricing", {
+        materials: form.materials.map((item) => ({
+          name: item.name,
+          ratePaisePerGram: toPaise(item.rate),
+          enabled: item.enabled,
+        })),
+        machineRatePaisePerHour: toPaise(form.machineRate),
+        setupFeePaise: toPaise(form.setupFee),
+        minimumPricePaise: toPaise(form.minimumPrice),
+        bulkTiers: form.bulkTiers
+          .filter((tier) => tier.minQty !== "" || tier.percent !== "")
+          .map((tier) => ({ minQty: Number(tier.minQty), percent: Number(tier.percent) })),
+        show: form.show,
+        note: form.note,
+      });
+      setForm(toForm(saved));
+      onSaved?.(saved);
+      showNotice("Custom print pricing saved. The customise page uses it from now on.");
+    } catch (error) {
+      showError(error, "Unable to save the custom print pricing.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <section className="store-panel">
+      <div className="store-panel-heading">
+        <div>
+          <h2>Custom Print Pricing</h2>
+          <p>Rates for STL files priced on the customise page, and the lines customers see in the price breakdown.</p>
+        </div>
+      </div>
+
+      <div className="store-info-banner">
+        <AlertCircle size={18} />
+        <span>
+          Price per file = filament weight × material rate + print time × machine rate (at least the minimum price),
+          less the bulk discount. The setup fee is added once per quote. Weight and time come from Bambu Studio when
+          slicing is set up on the server, otherwise from an estimate.
+        </span>
+      </div>
+
+      <form className="store-shipping-form custom-pricing-form" onSubmit={save}>
+        <h3 className="custom-pricing-title">Material rates</h3>
+        <div className="custom-pricing-materials">
+          {form.materials.map((item) => (
+            <div className={`custom-pricing-material${item.enabled ? "" : " off"}`} key={item.name}>
+              <label className="custom-pricing-switch">
+                <input
+                  type="checkbox"
+                  checked={item.enabled}
+                  onChange={(event) => setMaterial(item.name, { enabled: event.target.checked })}
+                />
+                <strong>{item.name}</strong>
+              </label>
+              <label>
+                ₹ per gram
+                <input
+                  type="number"
+                  min="0"
+                  max="1000"
+                  step="0.01"
+                  required
+                  value={item.rate}
+                  onChange={(event) => setMaterial(item.name, { rate: event.target.value })}
+                />
+              </label>
+            </div>
+          ))}
+        </div>
+
+        <h3 className="custom-pricing-title">Machine time and fees</h3>
+        <div className="store-form-grid">
+          <label>Machine rate (₹ per print hour)
+            <input type="number" min="0" max="10000" step="0.01" required value={form.machineRate}
+              onChange={(event) => setForm({ ...form, machineRate: event.target.value })} />
+          </label>
+          <label>Setup fee per quote (₹)
+            <input type="number" min="0" max="100000" step="0.01" required value={form.setupFee}
+              onChange={(event) => setForm({ ...form, setupFee: event.target.value })} />
+          </label>
+          <label>Minimum price per part (₹)
+            <input type="number" min="0" max="100000" step="0.01" required value={form.minimumPrice}
+              onChange={(event) => setForm({ ...form, minimumPrice: event.target.value })} />
+          </label>
+        </div>
+
+        <h3 className="custom-pricing-title">Bulk discounts</h3>
+        <div className="custom-pricing-tiers">
+          {form.bulkTiers.map((tier, index) => (
+            <div className="custom-pricing-tier" key={index}>
+              <label>From quantity
+                <input type="number" min="2" max="100000" step="1" required value={tier.minQty}
+                  onChange={(event) => setTier(index, { minQty: event.target.value })} />
+              </label>
+              <label>Discount (%)
+                <input type="number" min="0.01" max="90" step="0.01" required value={tier.percent}
+                  onChange={(event) => setTier(index, { percent: event.target.value })} />
+              </label>
+              <button
+                type="button"
+                className="store-icon-button"
+                aria-label={`Remove bulk step ${index + 1}`}
+                onClick={() => setForm({ ...form, bulkTiers: form.bulkTiers.filter((_, i) => i !== index) })}
+              >
+                <Trash2 size={16} />
+              </button>
+            </div>
+          ))}
+          {form.bulkTiers.length < 6 && (
+            <button
+              type="button"
+              className="store-secondary-button"
+              onClick={() => setForm({ ...form, bulkTiers: [...form.bulkTiers, { minQty: "", percent: "" }] })}
+            >
+              <Plus size={16} /> Add bulk step
+            </button>
+          )}
+        </div>
+
+        <h3 className="custom-pricing-title">Show customers</h3>
+        <div className="custom-pricing-show">
+          {Object.entries(ROW_LABELS).map(([key, label]) => (
+            <label key={key} className="custom-pricing-switch">
+              <input
+                type="checkbox"
+                checked={form.show[key]}
+                onChange={(event) => setForm({ ...form, show: { ...form.show, [key]: event.target.checked } })}
+              />
+              {label}
+            </label>
+          ))}
+        </div>
+
+        <div className="store-form-grid">
+          <label className="custom-pricing-note">Note under the price
+            <input maxLength={300} value={form.note}
+              onChange={(event) => setForm({ ...form, note: event.target.value })} />
+          </label>
+        </div>
+
+        <div className="store-modal-actions">
+          <button type="submit" className="store-primary-button" disabled={saving}>
+            <Save size={16} /> {saving ? "Saving..." : "Save Pricing"}
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+}

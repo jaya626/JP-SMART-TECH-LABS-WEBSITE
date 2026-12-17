@@ -36,6 +36,7 @@ const checkoutRoutes = require("./modules/checkout/checkout.routes");
 const productReviewRoutes = require("./modules/products/product-review.routes");
 const serviceRequestRoutes = require("./modules/services/serviceRequest.routes");
 const promotionRoutes = require("./modules/promotions/promotion.routes");
+const customPrintRoutes = require("./modules/customPrint/customPrint.routes");
 const { router: razorpayWebhook } = require("./modules/checkout/razorpay.webhook");
 const { publicCache, clearCacheOnWrite } = require("./middleware/publicCache");
 
@@ -258,6 +259,15 @@ app.use(
     `/api/${env.API_VERSION}/promotions`,
     publicCache(),
     promotionRoutes
+);
+
+// ==========================================
+// CUSTOMISE PAGE: PRICING AND BAMBU STUDIO SLICING (public)
+// ==========================================
+
+app.use(
+    `/api/${env.API_VERSION}/custom-print`,
+    customPrintRoutes
 );
 
 // ==========================================

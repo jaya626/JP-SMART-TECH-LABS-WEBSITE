@@ -857,3 +857,132 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- Custom print pricing ---------- */
+
+.custom-pricing-form {
+  display: grid;
+  gap: 14px;
+}
+
+.custom-pricing-title {
+  margin: 10px 0 0;
+  color: var(--jp-heading);
+  font-size: 14px;
+  font-weight: 750;
+}
+
+.custom-pricing-materials {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 12px;
+}
+
+.custom-pricing-material {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--jp-border);
+  border-radius: 10px;
+  background: var(--jp-surface);
+}
+
+.custom-pricing-material.off {
+  opacity: 0.6;
+}
+
+.custom-pricing-material > label:not(.custom-pricing-switch),
+.custom-pricing-tier label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--jp-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.custom-pricing-material input[type="number"],
+.custom-pricing-tier input {
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--jp-border);
+  border-radius: 8px;
+  color: var(--jp-text);
+  background: var(--jp-surface);
+  font-size: 12px;
+}
+
+.custom-pricing-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--jp-heading);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.custom-pricing-switch input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--jp-primary);
+}
+
+.custom-pricing-tiers {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
+.custom-pricing-tier {
+  display: grid;
+  grid-template-columns: 160px 160px auto;
+  align-items: end;
+  gap: 12px;
+}
+
+.custom-pricing-show {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 22px;
+}
+
+.custom-pricing-note {
+  grid-column: 1 / -1;
+}
+
+.store-icon-button,
+.store-secondary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 38px;
+  border: 1px solid var(--jp-border);
+  border-radius: 8px;
+  color: var(--jp-heading);
+  background: var(--jp-surface);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.store-icon-button {
+  width: 38px;
+}
+
+.store-secondary-button {
+  padding: 0 14px;
+}
+
+.store-icon-button:hover,
+.store-secondary-button:hover {
+  border-color: var(--jp-primary);
+  color: var(--jp-primary);
+}
+
+@media (max-width: 560px) {
+  .custom-pricing-tier {
+    grid-template-columns: 1fr 1fr auto;
+  }
+}

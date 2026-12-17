@@ -15,6 +15,7 @@ import {
   ToggleRight,
   Truck,
   Package,
+  Calculator,
 } from "lucide-react";
 
 import "../../styles/seller/seller-store-management.css";
@@ -28,6 +29,7 @@ import {
 } from "../../services/sellerService";
 import { getApiErrorMessage } from "../../services/api";
 import { SellerError, SellerLoading } from "../../components/seller/SellerState";
+import CustomPrintPricing from "../../components/seller/CustomPrintPricing";
 
 const ZONE_TYPES = [
   { value: "pincode", label: "PIN Code" },
@@ -105,6 +107,7 @@ export default function SellerStoreManagement() {
   const [locations, setLocations] = useState([]);
   // Shipping charge in rupees, as typed (saved in paise).
   const [shipping, setShipping] = useState({ charge: "0", freeAbove: "" });
+  const [printPricing, setPrintPricing] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -129,6 +132,7 @@ export default function SellerStoreManagement() {
         freeAbove: settings.shipping?.freeAbovePaise ? String(Number(settings.shipping.freeAbovePaise) / 100) : "",
       });
       setFilaments((settings.filaments?.items || []).map(toViewFilament));
+      setPrintPricing(settings.custom_print_pricing || null);
       setLocations((zones || []).map(toViewLocation));
     } catch (error) {
       setLoadError(getApiErrorMessage(error, "Unable to load store settings."));
@@ -384,6 +388,7 @@ export default function SellerStoreManagement() {
     { id: "payments", label: "Payment Methods", icon: CreditCard },
     { id: "shipping", label: "Shipping Charge", icon: Package },
     { id: "filaments", label: "Filament Settings", icon: Layers },
+    { id: "print-pricing", label: "Custom Print Pricing", icon: Calculator },
     { id: "delivery", label: "Delivery Locations", icon: MapPin },
   ];
 
@@ -549,6 +554,15 @@ export default function SellerStoreManagement() {
             </div>
           </form>
         </section>
+      )}
+
+      {activeTab === "print-pricing" && (
+        <CustomPrintPricing
+          pricing={printPricing}
+          onSaved={setPrintPricing}
+          showNotice={showNotice}
+          showError={showError}
+        />
       )}
 
       {activeTab === "filaments" && (

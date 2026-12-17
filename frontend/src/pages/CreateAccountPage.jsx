@@ -8,8 +8,6 @@ import {
   Eye,
   EyeOff,
   ArrowRight,
-  ShieldCheck,
-  Sparkles,
   MailCheck,
   RotateCw,
 } from "lucide-react";
@@ -379,50 +377,6 @@ export default function CreateAccountPage() {
       <main className="create-account-page">
         <section className="account-shell">
 
-          {/* SHOWCASE PANEL */}
-
-          <div className="account-showcase">
-
-            <div className="showcase-content">
-
-              <span className="showcase-tag">
-                <Sparkles size={15} />
-                Free account
-              </span>
-
-              <h1>Bring your ideas to life.</h1>
-
-              <p>
-                Create your account and explore innovative 3D printing,
-                custom products and prototyping solutions.
-              </p>
-
-              <div className="showcase-benefits">
-
-                <div>
-                  <ShieldCheck size={19} />
-                  <span>Secure, email-verified account</span>
-                </div>
-
-                <div>
-                  <Sparkles size={19} />
-                  <span>Personalised shopping experience</span>
-                </div>
-
-              </div>
-
-            </div>
-
-            <div className="showcase-decoration decoration-one" />
-            <div className="showcase-decoration decoration-two" />
-
-            <div className="showcase-footer">
-              <span>Design, print, deliver</span>
-              <span>© JP Smart Tech Labs</span>
-            </div>
-
-          </div>
-
           {/* FORM PANEL */}
 
           <div className="account-form-panel">
@@ -482,9 +436,9 @@ export default function CreateAccountPage() {
               ) : (
                 <>
                   <div className="account-heading">
-                    <span className="account-eyebrow">
-                      Get started
-                    </span>
+                    <div className="account-logo">
+                      <img src="/brand/jp-mark.webp" alt="JP Smart Tech Labs" width="32" height="23" />
+                    </div>
 
                     <h2>Create your account</h2>
 

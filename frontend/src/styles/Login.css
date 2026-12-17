@@ -197,13 +197,27 @@
   color: var(--jp-light-text);
 }
 
-/* Autofill styling */
+/* The field box is drawn by .login-input-wrap, so the input itself stays
+   see-through in both themes (the dark theme gives every input a fill). */
+.login-page .login-input-wrap input {
+  background-color: transparent;
+  border: none;
+  color: var(--jp-heading);
+  caret-color: var(--jp-primary);
+}
 
+/* Autofill: Chrome paints saved logins in its own light colours. An inset
+   shadow in the field colour covers it, and the long transition stops
+   Chrome's yellow/blue from flashing back. */
 .login-input-wrap input:-webkit-autofill,
 .login-input-wrap input:-webkit-autofill:hover,
-.login-input-wrap input:-webkit-autofill:focus {
-  -webkit-box-shadow: 0 0 0 1000px #ffffff inset;
+.login-input-wrap input:-webkit-autofill:focus,
+.login-input-wrap input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px rgba(var(--jp-surface-rgb), 1) inset;
+  box-shadow: 0 0 0 1000px rgba(var(--jp-surface-rgb), 1) inset;
   -webkit-text-fill-color: var(--jp-heading);
+  caret-color: var(--jp-primary);
+  transition: background-color 600000s 0s, color 600000s 0s;
 }
 
 /* Password visibility */
@@ -824,11 +838,64 @@ a.login-submit {
   height: auto;
 }
 
-/* Workbench theme (keep last): paper with the build-plate grid */
+/* Glass theme (keep last): soft orange and blue light behind a frosted card */
 .login-page {
-  background-color: var(--jp-bg) !important;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background-color: var(--jp-bg);
   background-image:
-    linear-gradient(var(--jp-grid-line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--jp-grid-line) 1px, transparent 1px) !important;
-  background-size: 12px 12px !important;
+    radial-gradient(circle at 18% 22%, rgba(var(--jp-primary-rgb), 0.22), transparent 38%),
+    radial-gradient(circle at 84% 78%, rgba(56, 132, 255, 0.18), transparent 40%),
+    radial-gradient(circle at 70% 12%, rgba(var(--jp-gold-rgb), 0.12), transparent 30%);
+}
+
+/* Two blurred light blobs give the glass something to frost. */
+.login-page::before,
+.login-page::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  border-radius: 50%;
+  filter: blur(70px);
+  pointer-events: none;
+}
+
+.login-page::before {
+  width: 340px;
+  height: 340px;
+  top: 18%;
+  left: calc(50% - 330px);
+  background: rgba(var(--jp-primary-rgb), 0.38);
+}
+
+.login-page::after {
+  width: 300px;
+  height: 300px;
+  bottom: 8%;
+  left: calc(50% + 40px);
+  background: rgba(56, 132, 255, 0.3);
+}
+
+.login-card {
+  background: rgba(var(--jp-surface-rgb), 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  backdrop-filter: blur(22px) saturate(160%);
+}
+
+:root[data-theme="dark"] .login-card {
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .login-card {
+    background: rgba(var(--jp-surface-rgb), 0.96);
+  }
 }

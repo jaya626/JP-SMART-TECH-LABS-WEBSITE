@@ -51,7 +51,23 @@ const env = {
         : 600,
 
     // Cloudflare Turnstile (optional: login CAPTCHA is enforced only when set)
-    TURNSTILE_SECRET_KEY: process.env.TURNSTILE_SECRET_KEY
+    TURNSTILE_SECRET_KEY: process.env.TURNSTILE_SECRET_KEY,
+
+    // Bambu Studio slicer for the customise page (optional). When the path
+    // is missing the page falls back to a browser estimate.
+    //   BAMBU_STUDIO_PATH    full path to the bambu-studio program
+    //   BAMBU_PROFILE_DIR    folder with profiles.json and the exported presets
+    //   BAMBU_STUDIO_WRAPPER optional program to run it through (xvfb-run on Linux)
+    //   SLICER_TIMEOUT_MS    longest time one slice may take (default 4 minutes)
+    //   SLICER_CONCURRENCY   slices run at the same time (default 1)
+    BAMBU_STUDIO_PATH: process.env.BAMBU_STUDIO_PATH || "",
+    BAMBU_PROFILE_DIR: process.env.BAMBU_PROFILE_DIR
+        || path.resolve(__dirname, "../../slicer-profiles"),
+    BAMBU_STUDIO_WRAPPER: process.env.BAMBU_STUDIO_WRAPPER || "",
+    SLICER_TIMEOUT_MS: Number(process.env.SLICER_TIMEOUT_MS) > 0
+        ? Number(process.env.SLICER_TIMEOUT_MS)
+        : 4 * 60 * 1000,
+    SLICER_CONCURRENCY: Math.min(4, Math.max(1, Number(process.env.SLICER_CONCURRENCY) || 1))
 };
 
 module.exports = env;

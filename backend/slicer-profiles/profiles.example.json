@@ -1,0 +1,17 @@
+{
+  "machine": {
+    "0.4": "machine-0.4.json",
+    "0.2": "machine-0.2.json"
+  },
+  "process": {
+    "0.4": "process-0.4.json",
+    "0.2": "process-0.2.json"
+  },
+  "filament": {
+    "PLA": "filament-pla.json",
+    "PETG": "filament-petg.json",
+    "ABS": "filament-abs.json",
+    "TPU": "filament-tpu.json",
+    "Nylon": "filament-nylon.json"
+  }
+}

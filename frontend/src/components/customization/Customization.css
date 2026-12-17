@@ -1,951 +1,936 @@
-
 /* =========================================
-   JP SMART TECH LABS
-   CUSTOMIZATION STUDIO
+   CUSTOMISE PAGE ("Price your print")
+   Title, then two cards side by side: print options on the left,
+   upload and 3D simulation on the right. On /customize the whole
+   section fits the window (studio--fit) and only the options list
+   scrolls. Narrow screens stack the cards, simulation first.
 ========================================= */
 
-.customization-section {
-  width: 100%;
-  padding: clamp(48px, 7vw, 96px) clamp(16px, 4vw, 40px);
-  box-sizing: border-box;
-  /* the workbench: a faint millimetre build-plate grid */
-  background-color: var(--jp-bg);
-  background-image:
-    linear-gradient(var(--jp-grid-line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--jp-grid-line) 1px, transparent 1px);
-  background-size: 12px 12px;
+.studio {
+  --studio-radius: 16px;
+  padding: clamp(28px, 4vw, 56px) clamp(16px, 3vw, 40px);
+  background: var(--jp-bg);
+  color: var(--jp-text);
+  font-family: var(--jp-font);
 }
 
-.customization-section *,
-.customization-section *::before,
-.customization-section *::after {
-  box-sizing: border-box;
+.studio-head {
+  max-width: 1440px;
+  margin: 0 auto 16px;
 }
 
-.customization-container {
-  width: min(1440px, 100%);
-  margin: 0 auto;
-}
-
-/* =========================================
-   TITLE
-========================================= */
-
-.customization-title-panel {
-  width: 100%;
-  margin-bottom: clamp(24px, 3vw, 36px);
-}
-
-.customization-title-panel h1,
-.customization-title-panel h2 {
+.studio-head h1,
+.studio-head h2 {
   margin: 0;
   color: var(--jp-heading);
-  font-size: var(--jp-text-3xl);
+  font-family: var(--jp-font-display);
+  font-size: clamp(24px, 2.4vw, 32px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
-.customization-title-panel p {
-  max-width: 40rem;
-  margin: 10px 0 0;
+.studio-head p {
+  max-width: 70ch;
+  margin: 6px 0 0;
   color: var(--jp-muted);
-  font-size: var(--jp-text-md);
-  line-height: 1.6;
-}
-
-/* =========================================
-   MAIN WORKSPACE
-   Both columns stretch to equal height
-========================================= */
-
-.customization-workspace {
-  display: grid;
-  grid-template-columns: minmax(340px, 0.85fr) minmax(0, 1.5fr);
-  grid-template-areas: "controls viewer";
-  align-items: stretch;
-  gap: 18px;
-  width: 100%;
-}
-
-/* LEFT CONFIGURATION COLUMN */
-
-.customization-left-column {
-  grid-area: controls;
-  display: grid;
-  grid-template-rows: auto auto;
-  align-content: stretch;
-  gap: 14px;
-  min-width: 0;
-}
-
-/* =========================================
-   COMMON HEADINGS
-========================================= */
-
-.customization-panel-heading,
-.customization-simulation-heading,
-.print-panel-heading {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  min-width: 0;
-}
-
-.customization-panel-heading,
-.customization-simulation-heading {
-  margin-bottom: 14px;
-}
-
-.customization-step {
-  width: 34px;
-  height: 34px;
-  flex: 0 0 34px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--jp-on-primary);
-  background: var(--jp-primary);
-  border-radius: 10px;
-  font-size: 12px;
-  font-weight: 800;
-}
-
-.customization-panel-heading h3,
-.customization-simulation-heading h3,
-.print-panel-heading h3 {
-  margin: 0;
-  color: var(--jp-heading);
-  font-size: 15px;
-  font-weight: 800;
-}
-
-.customization-panel-heading p,
-.customization-simulation-heading p,
-.print-panel-heading p {
-  margin: 4px 0 0;
-  color: var(--jp-muted);
-  font-size: 11px;
+  font-size: 14px;
   line-height: 1.5;
 }
 
-/* =========================================
-   COMMON PANELS
-========================================= */
-
-.customization-upload-panel,
-.customization-options-panel,
-.customization-viewer-panel {
-  min-width: 0;
-  background: var(--jp-surface);
-  border: 1px solid var(--jp-border);
-  border-radius: 18px;
-  box-shadow: 0 5px 20px rgba(var(--jp-shadow-rgb), 0.06);
+.studio-grid {
+  display: grid;
+  grid-template-columns: minmax(340px, 0.85fr) minmax(0, 1.4fr);
+  gap: 18px;
+  max-width: 1440px;
+  /* Always fits the window below the 77px header, title included. */
+  height: clamp(420px, calc(100dvh - 77px - 120px), 760px);
+  margin: 0 auto;
 }
 
-/* =========================================
-   UPLOAD PANEL
-========================================= */
+/* ---------- cards ---------- */
 
-.customization-upload-panel {
-  padding: 18px;
-}
-
-.customization-upload-panel .customization-panel-heading {
-  margin-bottom: 14px;
-}
-
-.customization-upload-panel .stl-uploader {
-  width: 100%;
-}
-
-.customization-upload-panel .stl-upload-area {
-  min-height: 115px;
-  padding: 18px;
-  background: var(--jp-surface-muted);
-  border: 1.5px dashed var(--jp-blue);
-  border-radius: 13px;
-  transition: 0.2s ease;
-}
-
-.customization-upload-panel .stl-upload-area:hover {
-  background: var(--jp-surface-muted);
-  border-color: var(--jp-blue);
-}
-
-.customization-upload-panel .stl-upload-area.dragging {
-  background: var(--jp-surface-muted);
-  border-color: var(--jp-blue);
-  border-style: solid;
-}
-
-/* =========================================
-   PRINT OPTIONS PANEL
-========================================= */
-
-.customization-options-panel {
-  min-width: 0;
-  padding: 19px;
-}
-
-.customization-options-panel .print-panel-heading {
-  margin-bottom: 16px;
-}
-
-/* =========================================
-   VIEWER PANEL
-   Stretches to match left column height
-========================================= */
-
-.customization-viewer-panel {
-  grid-area: viewer;
+.studio-card {
+  position: relative;
   display: flex;
   flex-direction: column;
-  align-self: stretch;
-  width: 100%;
-  min-width: 0;
-  min-height: 100%;
-  height: 100%;
-  padding: 16px;
-  overflow: hidden;
-}
-
-.customization-simulation-heading {
-  flex: 0 0 auto;
-  margin-bottom: 12px;
-}
-
-/* =========================================
-   MODEL VIEWER
-========================================= */
-
-.model-viewer-container,
-.model-viewer-layout {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
-  width: 100%;
   min-width: 0;
   min-height: 0;
-  gap: 12px;
-}
-
-/* 3D VIEWPORT */
-
-.model-viewer-viewport {
-  position: relative;
-  flex: 1 1 auto;
-  width: 100%;
-  min-width: 0;
-  min-height: 260px;
+  border: 1px solid var(--jp-border);
+  border-radius: var(--studio-radius);
+  background: var(--jp-surface);
+  box-shadow: 0 10px 30px rgba(var(--jp-shadow-rgb), 0.06);
   overflow: hidden;
-  background: #1b1c1f;
-  border-radius: 15px;
 }
 
-.model-viewer-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
-.model-viewer-canvas canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-/* =========================================
-   VIEWER TOOLBAR
-========================================= */
-
-.model-viewer-toolbar {
-  position: absolute;
-  z-index: 5;
-  top: 12px;
-  left: 12px;
-  right: 12px;
+.studio-card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  pointer-events: none;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--jp-border);
 }
 
-.model-viewer-status {
+.studio-card-head h3 {
+  margin: 0;
+  color: var(--jp-heading);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.studio-card-head p {
+  margin: 2px 0 0;
+  color: var(--jp-muted);
+  font-size: 12px;
+}
+
+.studio-target strong {
+  display: inline-block;
+  max-width: 220px;
+  overflow: hidden;
+  color: var(--jp-heading);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+.studio-card-body {
+  flex: 1;
+  min-height: 0;
+  padding: 14px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.studio-card-foot {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border-top: 1px solid var(--jp-border);
+  background: var(--jp-surface-soft);
+}
+
+.studio-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---------- buttons ---------- */
+
+.studio-primary,
+.studio-secondary,
+.studio-ghost,
+.studio-round {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 8px 12px;
-  color: #FFFFFF;
-  background: rgba(17, 24, 39, 0.85);
-  border-radius: 20px;
-  font-size: 10px;
-  font-weight: 800;
-}
-
-.model-viewer-status-dot {
-  width: 7px;
-  height: 7px;
-  background: #22C55E;
-  border-radius: 50%;
-}
-
-.model-viewer-controls {
-  display: flex;
-  gap: 6px;
-  pointer-events: auto;
-}
-
-.model-viewer-controls button {
-  width: 35px;
-  height: 35px;
-  display: flex;
-  align-items: center;
   justify-content: center;
-  color: #FFFFFF;
-  background: rgba(17, 24, 39, 0.85);
-  border: 1px solid rgba(var(--jp-surface-rgb), 0.2);
-  border-radius: 9px;
-  font-size: 17px;
+  gap: 6px;
+  border-radius: 10px;
+  font-family: inherit;
+  font-weight: 700;
   cursor: pointer;
-  transition: 0.2s ease;
+  transition: background 0.2s, border-color 0.2s, color 0.2s;
 }
 
-.model-viewer-controls button:hover {
+.studio-primary {
+  min-height: 42px;
+  padding: 0 16px;
+  border: 1px solid var(--jp-primary);
+  background: var(--jp-primary);
+  color: var(--jp-on-primary);
+  font-size: 13px;
+}
+
+.studio-primary:hover:not(:disabled) {
   background: var(--jp-primary-hover);
 }
 
-/* =========================================
-   EMPTY MODEL STATE
-========================================= */
+.studio-secondary {
+  min-height: 42px;
+  padding: 0 16px;
+  border: 1px solid var(--jp-border-strong, var(--jp-border));
+  background: var(--jp-surface);
+  color: var(--jp-heading);
+  font-size: 13px;
+}
 
-.model-viewer-empty {
-  position: absolute;
-  z-index: 2;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  text-align: center;
+.studio-ghost {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--jp-border);
+  background: transparent;
+  color: var(--jp-heading);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.studio-round {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--jp-border);
+  border-radius: 50%;
+  background: var(--jp-surface);
+  color: var(--jp-heading);
+}
+
+.studio-secondary:hover:not(:disabled),
+.studio-ghost:hover:not(:disabled),
+.studio-round:hover {
+  border-color: var(--jp-primary);
+  color: var(--jp-primary);
+}
+
+.studio-round.active {
+  border-color: var(--jp-primary);
+  background: var(--jp-primary);
+  color: var(--jp-on-primary);
+}
+
+.studio-primary:disabled,
+.studio-secondary:disabled,
+.studio-ghost:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.studio button:focus-visible {
+  outline: 2px solid var(--jp-primary);
+  outline-offset: 2px;
+}
+
+/* ---------- options ---------- */
+
+.studio-options {
+  display: grid;
+  gap: 16px;
+}
+
+.studio-options.is-disabled {
+  opacity: 0.55;
   pointer-events: none;
 }
 
-.model-viewer-empty-icon {
-  width: 58px;
-  height: 58px;
-  margin-bottom: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #FFFFFF;
-  background: rgba(var(--jp-surface-rgb), 0.1);
-  border-radius: 16px;
-  font-size: 32px;
-}
-
-.model-viewer-empty h3 {
+.studio-field {
+  min-width: 0;
   margin: 0;
-  color: #FFFFFF;
-  font-size: 16px;
+  padding: 0;
+  border: 0;
 }
 
-.model-viewer-empty p {
-  max-width: 270px;
-  margin: 8px 0 0;
-  color: #CBD5E1;
+.studio-field legend,
+.studio-legend {
+  display: block;
+  margin-bottom: 8px;
+  padding: 0;
+  color: var(--jp-heading);
   font-size: 12px;
-  line-height: 1.6;
+  font-weight: 700;
 }
 
-/* =========================================
-   LOADING AND ERROR
-========================================= */
+.studio-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 8px;
+}
 
-.model-viewer-overlay {
-  position: absolute;
-  z-index: 6;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  color: #FFFFFF;
-  background: rgba(17, 24, 39, 0.93);
+.studio-choice {
+  display: grid;
+  gap: 2px;
+  min-height: 44px;
+  padding: 7px 8px;
+  border: 1px solid var(--jp-border);
+  border-radius: 10px;
+  background: var(--jp-surface);
+  color: var(--jp-heading);
+  font-family: inherit;
   text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
 }
 
-.model-viewer-overlay h3 {
-  margin: 12px 0 0;
-  font-size: 16px;
+.studio-choice strong {
+  font-size: 13px;
 }
 
-.model-viewer-overlay p {
-  margin: 6px 0 0;
-  color: #CBD5E1;
-  font-size: 12px;
+.studio-choice span {
+  color: var(--jp-muted);
+  font-size: 11px;
 }
 
-.model-viewer-loader {
-  width: 34px;
-  height: 34px;
-  border: 3px solid rgba(var(--jp-surface-rgb), 0.2);
-  border-top-color: var(--jp-primary);
+.studio-choice:hover {
+  border-color: rgba(var(--jp-primary-rgb), 0.55);
+}
+
+.studio-choice.active {
+  border-color: var(--jp-primary);
+  background: rgba(var(--jp-primary-rgb), 0.1);
+  box-shadow: inset 0 0 0 1px var(--jp-primary);
+}
+
+.studio-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.studio-swatch {
+  width: 30px;
+  height: 30px;
+  border: 2px solid var(--jp-surface);
   border-radius: 50%;
-  animation: viewer-spin 0.8s linear infinite;
+  background: var(--swatch);
+  box-shadow: 0 0 0 1px var(--jp-border);
+  cursor: pointer;
 }
 
-@keyframes viewer-spin {
-  to {
-    transform: rotate(360deg);
-  }
+.studio-swatch.active {
+  box-shadow: 0 0 0 2px var(--jp-primary);
 }
 
-.model-viewer-error-icon {
+.studio-quantity {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.studio-quantity .studio-legend {
+  margin: 0;
+}
+
+.studio-stepper {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--jp-border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.studio-stepper button {
   width: 36px;
   height: 36px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #FFFFFF;
-  background: #DC2626;
-  border-radius: 50%;
+  border: 0;
+  background: var(--jp-surface-soft);
+  color: var(--jp-heading);
+  font-size: 16px;
+  cursor: pointer;
 }
 
-/* =========================================
-   VIEWER HINT
-========================================= */
+.studio-stepper button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
 
-.model-viewer-hint {
+.studio .studio-stepper input {
+  width: 56px;
+  height: 36px;
+  border: 0;
+  border-inline: 1px solid var(--jp-border);
+  background: var(--jp-surface);
+  color: var(--jp-heading);
+  font: inherit;
+  font-weight: 700;
+  text-align: center;
+  appearance: textfield;
+}
+
+.studio-stepper input::-webkit-inner-spin-button,
+.studio-stepper input::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+.studio-notice {
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(22, 163, 74, 0.12);
+  color: var(--jp-success);
+  font-size: 12px;
+}
+
+.studio-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.studio-total span {
+  color: var(--jp-muted);
+  font-size: 12px;
+}
+
+.studio-total strong {
+  color: var(--jp-heading);
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+
+.studio-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* ---------- files ---------- */
+
+/* Chips wrap onto a second line; more than that scrolls without a bar. */
+.studio-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 84px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--jp-border);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.studio-files::-webkit-scrollbar {
+  display: none;
+}
+
+.studio-file {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  max-width: 220px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--jp-border);
+  border-radius: 999px;
+  background: var(--jp-surface);
+  color: var(--jp-heading);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+div.studio-file {
+  padding: 0 4px 0 10px;
+  cursor: default;
+}
+
+.studio-file.active {
+  border-color: var(--jp-primary);
+  background: rgba(var(--jp-primary-rgb), 0.1);
+}
+
+.studio-file-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.studio-file-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.studio-file-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--jp-muted);
+  cursor: pointer;
+}
+
+.studio-file-remove:hover {
+  background: rgba(var(--jp-primary-rgb), 0.15);
+  color: var(--jp-primary);
+}
+
+.studio-count {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--jp-surface-soft);
+  font-size: 11px;
+}
+
+.studio-dot {
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
+}
+
+/* ---------- stage ---------- */
+
+.studio-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: #16181c;
+}
+
+.studio-viewer,
+.studio-viewer-canvas {
   position: absolute;
-  z-index: 4;
+  inset: 0;
+}
+
+.studio-viewer-canvas canvas {
+  display: block;
+  touch-action: none;
+}
+
+.studio-viewer-zoom {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  gap: 6px;
+}
+
+.studio-viewer-zoom button {
+  width: 34px;
+  height: 34px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 9px;
+  background: rgba(22, 24, 28, 0.75);
+  color: #f2f2f2;
+  font-size: 16px;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+}
+
+.studio-viewer-zoom button:hover {
+  border-color: var(--jp-primary);
+}
+
+.studio-viewer-hint {
+  position: absolute;
   bottom: 10px;
   left: 50%;
-  width: max-content;
-  max-width: calc(100% - 20px);
-  padding: 7px 12px;
-  color: #CBD5E1;
-  background: rgba(17, 24, 39, 0.75);
-  border-radius: 20px;
-  font-size: 10px;
-  text-align: center;
+  margin: 0;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(22, 24, 28, 0.7);
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 11px;
   white-space: nowrap;
   transform: translateX(-50%);
   pointer-events: none;
 }
 
-/* =========================================
-   MODEL GEOMETRY DETAILS
-========================================= */
+.studio-viewer-error {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  margin: 0;
+  color: #ffb4a8;
+  font-size: 12px;
+}
 
-.model-viewer-info {
-  flex: 0 0 auto;
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+.studio-drop,
+.studio-empty {
+  position: absolute;
+  inset: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
   gap: 8px;
-  padding: 11px;
-  background: var(--jp-surface-muted);
-  border: 1px solid var(--jp-border);
+  border: 1.5px dashed rgba(255, 255, 255, 0.22);
   border-radius: 12px;
-}
-
-.model-viewer-info-heading {
-  display: none;
-}
-
-.model-viewer-dimensions {
-  display: contents;
-}
-
-.model-viewer-dimension,
-.model-viewer-volume,
-.model-viewer-triangles {
-  min-width: 0;
-  padding: 3px;
-}
-
-.model-viewer-dimension span,
-.model-viewer-volume span,
-.model-viewer-triangles span {
-  display: block;
-  color: var(--jp-muted);
-  font-size: 9px;
-  font-weight: 700;
-}
-
-.model-viewer-dimension strong,
-.model-viewer-volume strong,
-.model-viewer-triangles strong {
-  display: block;
-  margin-top: 5px;
-  color: var(--jp-heading);
-  font-size: 11px;
-  overflow-wrap: anywhere;
-}
-
-.model-viewer-volume small {
-  font-size: 9px;
-}
-
-.model-viewer-info-empty {
-  grid-column: 1 / -1;
-  padding: 8px;
-  color: var(--jp-muted);
-  font-size: 11px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.7);
+  font-family: inherit;
+  font-size: 13px;
   text-align: center;
 }
 
-/* =========================================
-   PRICE MODAL
-========================================= */
+.studio-drop {
+  cursor: pointer;
+}
 
-.price-modal-backdrop {
-  position: fixed;
-  z-index: 9999;
+.studio-drop:hover,
+.studio-card--sim.is-dragging .studio-drop {
+  border-color: var(--jp-primary);
+  background: rgba(var(--jp-primary-rgb), 0.08);
+}
+
+.studio-drop strong {
+  color: #ffffff;
+  font-size: 16px;
+}
+
+.studio-empty {
+  border: 0;
+}
+
+.studio-drop-icon {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: rgba(var(--jp-primary-rgb), 0.16);
+  color: var(--jp-primary);
+}
+
+.studio-drop-over {
+  position: absolute;
   inset: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px;
-  background: rgba(var(--jp-tint-rgb), 0.62);
-  backdrop-filter: blur(5px);
+  gap: 10px;
+  border: 2px dashed var(--jp-primary);
+  background: rgba(var(--jp-primary-rgb), 0.18);
+  color: #ffffff;
+  font-weight: 700;
+  pointer-events: none;
 }
 
-.price-modal {
-  width: min(480px, 100%);
-  max-height: min(85vh, 760px);
-  padding: 24px;
-  overflow-y: auto;
-  background: var(--jp-surface);
-  border: 1px solid var(--jp-border);
-  border-radius: 20px;
-  box-shadow: 0 20px 70px rgba(0, 0, 0, 0.2);
-  animation: price-modal-enter 0.22s ease;
+/* ---------- details ---------- */
+
+.studio-details {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 12px 16px;
+  border-top: 1px solid var(--jp-border);
 }
 
-@keyframes price-modal-enter {
-  from {
-    opacity: 0;
-    transform: translateY(12px) scale(0.98);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
+.studio-details div {
+  min-width: 0;
 }
 
-.price-modal-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 18px;
+.studio-details dt {
+  color: var(--jp-muted);
+  font-size: 11px;
 }
 
-.price-modal-header h3 {
-  margin: 5px 0 0;
+.studio-details dd {
+  margin: 3px 0 0;
+  overflow: hidden;
   color: var(--jp-heading);
-  font-size: 22px;
-  font-weight: 850;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.price-modal-close {
-  width: 34px;
-  height: 34px;
-  flex: 0 0 34px;
+.studio-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--jp-surface-soft);
+  color: var(--jp-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.studio-status.done {
+  background: rgba(22, 163, 74, 0.12);
+  color: var(--jp-success);
+}
+
+.studio-status.busy {
+  background: rgba(var(--jp-primary-rgb), 0.12);
+  color: var(--jp-primary);
+}
+
+.studio-status.warn {
+  background: rgba(245, 158, 11, 0.14);
+  color: var(--jp-warning, #b45309);
+}
+
+.studio-error {
+  margin: 0;
+  padding: 8px 16px;
+  border-top: 1px solid var(--jp-border);
+  color: var(--jp-danger);
+  font-size: 12px;
+}
+
+.studio-error--soft {
+  color: var(--jp-muted);
+}
+
+.studio-spin {
+  animation: studio-spin 1s linear infinite;
+}
+
+@keyframes studio-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------- modals ---------- */
+
+.studio-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--jp-heading);
-  background: var(--jp-surface-muted);
+  padding: 16px;
+  background: rgba(8, 10, 14, 0.6);
+  backdrop-filter: blur(4px);
+}
+
+.studio-modal {
+  width: min(560px, 100%);
+  max-height: calc(100dvh - 32px);
+  padding: 20px;
+  overflow-y: auto;
   border: 1px solid var(--jp-border);
-  border-radius: 50%;
-  font-size: 24px;
-  cursor: pointer;
-}
-
-.price-modal-close:hover {
-  color: #FFFFFF;
-  background: var(--jp-ink);
-}
-
-.price-modal-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  margin-top: 18px;
-}
-
-.price-modal-actions button {
-  min-height: 44px;
-  padding: 10px;
-  border-radius: 25px;
-  font-size: 12px;
-  font-weight: 800;
-  cursor: pointer;
-  transition: 0.2s ease;
-}
-
-.price-modal-secondary {
-  color: var(--jp-heading);
+  border-radius: var(--studio-radius, 16px);
   background: var(--jp-surface);
+  color: var(--jp-text);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.35);
+}
+
+.studio-modal--quote {
+  width: min(680px, 100%);
+}
+
+.studio-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.studio-modal-head h3 {
+  margin: 0;
+  color: var(--jp-heading);
+  font-size: 19px;
+}
+
+.studio-modal-lead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  color: var(--jp-muted);
+  font-size: 13px;
+}
+
+.studio-price-files {
+  display: grid;
+  gap: 10px;
+}
+
+.studio-price-file {
+  padding: 12px;
   border: 1px solid var(--jp-border);
+  border-radius: 12px;
 }
 
-.price-modal-cart {
-  color: #FFFFFF;
-  background: var(--jp-ink);
-  border: 1px solid var(--jp-blue);
+.studio-price-file-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
-.price-modal-actions button:hover:not(:disabled) {
-  transform: translateY(-2px);
+.studio-price-file-head strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--jp-heading);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.price-modal-actions button:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
+.studio-price-spec {
+  margin: 4px 0 8px;
+  color: var(--jp-muted);
+  font-size: 12px;
 }
 
-/* =========================================
-   TABLET
-========================================= */
-
-@media (max-width: 1000px) {
-  .customization-section {
-    padding: 22px 16px;
-  }
-
-  .customization-workspace {
-    grid-template-columns: minmax(280px, 0.9fr) minmax(0, 1.1fr);
-    gap: 14px;
-  }
-
-  .customization-left-column {
-    gap: 12px;
-  }
-
-  .customization-upload-panel,
-  .customization-options-panel {
-    padding: 15px;
-  }
-
-  .customization-viewer-panel {
-    padding: 14px;
-  }
-
-  .model-viewer-info {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+.studio-price-file dl,
+.studio-price-summary {
+  display: grid;
+  gap: 6px;
+  margin: 0;
 }
 
-/* =========================================
-   MOBILE AND SMALL TABLETS
-========================================= */
+.studio-price-file dl div,
+.studio-price-summary div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+}
 
-@media (max-width: 760px) {
-  .customization-section {
-    min-height: 0;
-    padding: 18px 12px 28px;
+.studio-price-file dt,
+.studio-price-summary dt {
+  color: var(--jp-muted);
+}
+
+.studio-price-file dd,
+.studio-price-summary dd {
+  margin: 0;
+  color: var(--jp-heading);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.studio-discount dd {
+  color: var(--jp-success);
+}
+
+.studio-line-total {
+  padding-top: 6px;
+  border-top: 1px dashed var(--jp-border);
+}
+
+.studio-line-total dd {
+  font-weight: 800;
+}
+
+.studio-price-summary {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--jp-border);
+}
+
+.studio-grand-total dt {
+  color: var(--jp-heading);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.studio-grand-total dd {
+  color: var(--jp-primary);
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.studio-price-note {
+  margin: 10px 0 0;
+  color: var(--jp-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.studio-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+/* ---------- fit to the window (/customize, desktop) ---------- */
+
+@media (min-width: 1025px) and (min-height: 480px) {
+  .studio--fit {
+    display: flex;
+    flex-direction: column;
+    /* The 36px top bar sits above this section; the 77px header is
+       fixed and overlaps its top. */
+    height: calc(100vh - 36px);
+    height: calc(100dvh - 36px);
+    min-height: 480px;
+    padding: calc(77px + 12px) clamp(16px, 3vw, 40px) 14px;
   }
 
-  .customization-title-panel {
-    margin-bottom: 16px;
-  }
-
-  .customization-title-panel h1,
-.customization-title-panel h2 {
-    font-size: 27px;
-  }
-
-  .customization-title-panel p {
-    max-width: 330px;
-    margin: 7px auto 0;
-    font-size: 11px;
-    line-height: 1.5;
-  }
-
-  .customization-workspace {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      "viewer"
-      "controls";
-    align-items: stretch;
-    gap: 12px;
-  }
-
-  .customization-left-column {
-    grid-template-rows: auto auto;
-    gap: 12px;
-  }
-
-  .customization-upload-panel,
-  .customization-options-panel {
-    padding: 15px;
-  }
-
-  .customization-viewer-panel {
-    min-height: 0;
-    height: auto;
-    padding: 14px;
-  }
-
-  .model-viewer-container,
-  .model-viewer-layout {
-    flex: 0 0 auto;
-  }
-
-  .model-viewer-viewport {
-    flex: 0 0 auto;
+  .studio--fit .studio-head {
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
     width: 100%;
-    height: clamp(250px, 65vw, 380px);
-    min-height: 250px;
+    margin-bottom: 12px;
   }
 
-  .model-viewer-info {
+  .studio--fit .studio-head p {
+    margin: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .studio--fit .studio-grid {
+    flex: 1;
+    width: 100%;
+    height: auto;
+    min-height: 0;
+  }
+
+  .studio--fit .studio-head h1 {
+    font-size: clamp(22px, 2vw, 28px);
+  }
+}
+
+/* ---------- tablets and phones: stacked, simulation first ---------- */
+
+@media (max-width: 1024px) {
+  .studio-grid {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+
+  .studio-card--sim {
+    order: -1;
+  }
+
+  .studio-stage {
+    flex: none;
+    height: min(62vh, 460px);
+  }
+
+  .studio-card-body {
+    overflow: visible;
+  }
+
+  .studio-card--options .studio-card-foot {
+    position: sticky;
+    bottom: 0;
+  }
+
+  .studio-card--options {
+    overflow: visible;
+  }
+}
+
+@media (max-width: 640px) {
+  .studio-details {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .model-viewer-info-heading {
-    display: flex;
-    grid-column: 1 / -1;
-    color: var(--jp-heading);
-    font-size: 11px;
-    font-weight: 800;
+  .studio-card-head {
+    flex-wrap: wrap;
   }
 
-  .model-viewer-dimensions {
-    display: grid;
-    grid-column: 1 / -1;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .studio-viewer-hint {
+    display: none;
   }
 
-  .price-modal {
-    padding: 19px;
+  .studio-modal-actions {
+    flex-direction: column-reverse;
   }
 }
-
-/* =========================================
-   SMALL MOBILE
-========================================= */
-
-@media (max-width: 380px) {
-  .customization-section {
-    padding: 15px 10px 24px;
-  }
-
-  .customization-title-panel h1,
-.customization-title-panel h2 {
-    font-size: 23px;
-  }
-
-  .model-viewer-viewport {
-    height: 240px;
-    min-height: 240px;
-  }
-
-  .model-viewer-controls button {
-    width: 29px;
-    height: 29px;
-  }
-
-  .price-modal-actions {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* =========================================
-   ACCESSIBILITY
-========================================= */
 
 @media (prefers-reduced-motion: reduce) {
-  .model-viewer-loader {
-    animation-duration: 2s;
-  }
-
-  .price-modal {
-    animation: none;
-  }
-
-  .customization-section *,
-  .customization-section *::before,
-  .customization-section *::after {
-    scroll-behavior: auto;
-    transition-duration: 0.01ms !important;
-  }
-}
-
-/* =========================================
-   INCREASE GEOMETRY DETAILS HEIGHT ONLY
-   Keep 3D simulation unchanged
-========================================= */
-
-.model-viewer-info {
-  min-height: 125px;
-  padding: 24px 16px;
-  align-items: center;
-}
-
-.model-viewer-dimension,
-.model-viewer-volume,
-.model-viewer-triangles {
-  padding: 10px 6px;
-}
-
-.model-viewer-dimension span,
-.model-viewer-volume span,
-.model-viewer-triangles span {
-  font-size: 10px;
-}
-
-.model-viewer-dimension strong,
-.model-viewer-volume strong,
-.model-viewer-triangles strong {
-  margin-top: 9px;
-  font-size: 12px;
-}
-
-/* Mobile */
-@media (max-width: 760px) {
-  .model-viewer-info {
-    min-height: 140px;
-    padding: 20px 12px;
-  }
-}
-
-/* INCREASE SPACE BELOW NAVBAR */
-.customization-title-panel{margin-top:25px!important}
-
-
-/* Brand system: plain alabaster section, compact preview height */
-.customization-section {
-  background-image: none !important;
-  background-color: var(--jp-bg) !important;
-}
-
-.customization-title-panel h1,
-.customization-title-panel h2 {
-  font-size: var(--jp-text-2xl) !important;
-}
-
-.model-viewer-viewport {
-  min-height: 420px;
-}
-
-/* =========================================
-   FIT TO SCREEN (/customize page only)
-   On laptops and desktops the studio fills the window below the fixed
-   header: a one-line title, then settings on the left (scrolling on
-   their own, price buttons pinned to the bottom) and the 3D preview
-   filling the right. Phones and tablets keep the stacked layout.
-========================================= */
-
-@media (min-width: 1025px) and (min-height: 600px) {
-  .customization-section--fit {
-    display: flex;
-    /* 36px top bar sits above this section in the page flow; the 77px
-       header is fixed and overlaps the top of it. */
-    height: calc(100vh - 36px);
-    height: calc(100dvh - 36px);
-    min-height: 560px;
-    padding: calc(77px + 16px) clamp(16px, 3vw, 40px) 16px;
-  }
-
-  .customization-section--fit .customization-container {
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-  }
-
-  .customization-section--fit .customization-title-panel {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    column-gap: 18px;
-    row-gap: 2px;
-    flex: 0 0 auto;
-    margin: 0 0 12px !important;
-  }
-
-  .customization-section--fit .customization-title-panel h1 {
-    font-size: var(--jp-text-xl) !important;
-    line-height: 1.2;
-  }
-
-  .customization-section--fit .customization-title-panel p {
-    max-width: none;
-    margin: 0;
-    font-size: var(--jp-text-sm);
-    line-height: 1.4;
-  }
-
-  .customization-section--fit .customization-workspace {
-    flex: 1 1 auto;
-    min-height: 0;
-    grid-template-columns: minmax(360px, 0.8fr) minmax(0, 1.6fr);
-    grid-template-rows: minmax(0, 1fr);
-    gap: 14px;
-  }
-
-  .customization-section--fit .customization-left-column {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-width: thin;
-    border-radius: 18px;
-  }
-
-  .customization-section--fit .customization-left-column > * {
-    flex-shrink: 0;
-  }
-
-  .customization-section--fit .customization-upload-panel {
-    padding: 14px 16px;
-  }
-
-  .customization-section--fit .customization-upload-panel .customization-panel-heading {
-    margin-bottom: 10px;
-  }
-
-  .customization-section--fit .customization-upload-panel .stl-upload-area {
-    min-height: 0;
-    padding: 12px;
-  }
-
-  .customization-section--fit .customization-options-panel {
-    padding: 16px 16px 0;
-  }
-
-  /* The price buttons stay in view while the settings scroll. */
-  .customization-section--fit .print-options-actions {
-    position: sticky;
-    bottom: 0;
-    z-index: 2;
-    margin-left: -16px;
-    margin-right: -16px;
-    padding: 12px 16px 14px;
-    background: var(--jp-surface);
-    border-top: 1px solid var(--jp-border);
-    border-radius: 0 0 18px 18px;
-  }
-
-  .customization-section--fit .customization-viewer-panel {
-    min-height: 0;
-    height: 100%;
-    padding: 14px;
-  }
-
-  .customization-section--fit .model-viewer-viewport {
-    min-height: 0;
-  }
-
-  .customization-section--fit .model-viewer-info {
-    min-height: 0;
-    padding: 12px 14px;
+  .studio-spin {
+    animation-duration: 3s;
   }
 }

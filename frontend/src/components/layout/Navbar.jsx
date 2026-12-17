@@ -12,9 +12,6 @@ import "./Navbar.css";
 // Pages that need a signed-in account; logging out there returns home.
 const PROTECTED_PREFIXES = ["/customer-account", "/cart", "/wishlist", "/seller", "/checkout"];
 
-// After logging in from these pages, go to the account home instead.
-const AUTH_PAGES = ["/login", "/register", "/forgot-password", "/reset-password"];
-
 // Profile menu links for each signed-in role.
 const accountLinks = {
   customer: [
@@ -387,13 +384,11 @@ function Navbar() {
                       <p>Log in to manage your account and orders</p>
                     </div>
 
+                    {/* The navbar's Log in always leads to the account page.
+                        Pages that need an account (cart, checkout, wishlist,
+                        reviews, quotes) send their own return address. */}
                     <Link
                       to="/login"
-                      state={
-                        AUTH_PAGES.includes(location.pathname)
-                          ? undefined
-                          : { from: { pathname: location.pathname, search: location.search } }
-                      }
                       className="profile-menu-item"
                       role="menuitem"
                       onClick={closeMenus}

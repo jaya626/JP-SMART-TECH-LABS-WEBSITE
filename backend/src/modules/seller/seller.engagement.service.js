@@ -300,22 +300,27 @@ const updateCustomRequest = async (supabase, userId, requestId, input) => {
     return requireRow(data, "Custom request not found");
 };
 
-// Short-lived download link for the customer's uploaded file.
-const getRequestAttachmentUrl = async (supabase, requestId) => {
+// Short-lived download link for one of the customer's uploaded files
+// (fileIndex counts from 0; requests from the customise page can hold several).
+const getRequestAttachmentUrl = async (supabase, requestId, fileIndex = 0) => {
     const { data, error } = await supabase
         .from("service_requests")
-        .select("attachment_path")
+        .select("attachment_path, requirements")
         .eq("id", requestId)
         .maybeSingle();
 
     if (error) fail(error, "Unable to load custom request");
     const request = requireRow(data, "Custom request not found");
 
-    if (!request.attachment_path) throw new ApiError(404, "This request has no attached file");
+    const files = Array.isArray(request.requirements?.files) ? request.requirements.files : [];
+    const index = Number.isInteger(fileIndex) && fileIndex >= 0 ? fileIndex : 0;
+    const filePath = files.length ? files[index]?.path : index === 0 ? request.attachment_path : null;
+
+    if (!filePath) throw new ApiError(404, "This request has no attached file");
 
     const { data: signed, error: signError } = await supabaseAdmin.storage
         .from(ATTACHMENT_BUCKET)
-        .createSignedUrl(request.attachment_path, 300, { download: true });
+        .createSignedUrl(filePath, 300, { download: true });
 
     if (signError) fail(signError, "Unable to create a download link");
 

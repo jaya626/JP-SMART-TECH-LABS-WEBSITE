@@ -2,6 +2,7 @@ const crypto = require("crypto");
 const { supabaseAdmin } = require("../../database/supabase");
 const ApiError = require("../../utils/ApiError");
 const { fail, requireRow, isMissingTable } = require("./seller.helpers");
+const customPrintPricing = require("../customPrint/customPrint.pricing");
 
 // ==========================================
 // STORE SETTINGS
@@ -195,6 +196,13 @@ const SETTINGS = {
             chargePaise: paise(v.chargePaise, "Shipping charge"),
             freeAbovePaise: paise(v.freeAbovePaise, "Free shipping amount")
         })
+    },
+
+    // Rates and visible price lines for the customise page (STL quotes).
+    custom_print_pricing: {
+        defaults: customPrintPricing.DEFAULTS,
+        normalize: customPrintPricing.normalize,
+        sanitize: (v) => customPrintPricing.sanitize(v)
     },
 
     filaments: {

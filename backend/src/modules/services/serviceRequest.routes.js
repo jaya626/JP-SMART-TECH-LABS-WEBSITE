@@ -33,7 +33,7 @@ router.get("/", async (req, res, next) => {
     }
 });
 
-// POST /api/v1/service-requests (multipart/form-data, optional "file")
+// POST /api/v1/service-requests (multipart/form-data, optional "file" or "files")
 router.post(
     "/",
     submitLimiter,
@@ -52,7 +52,7 @@ router.post(
                 req.supabase,
                 { id: req.user.id, email: profile?.email || req.user.email, name: profile?.full_name },
                 req.body,
-                req.file
+                req.uploadedFiles || []
             );
 
             res.status(201).json({ success: true, message: "Request sent", data });

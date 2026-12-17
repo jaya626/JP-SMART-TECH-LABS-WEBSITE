@@ -13,7 +13,8 @@ export const QUOTE_FILE_EXTENSIONS = [
 ];
 
 // fields: { title, description, service, material, color, quantity, infill,
-// layerHeight, notes, requiredDate, budgetRupees, estimatePaise }
+// layerHeight, notes, requiredDate, budgetRupees, estimatePaise, parts }
+// file: one File, or a list of Files (sent as "files", up to 10).
 export const submitQuoteRequest = async (fields, file = null, onProgress) => {
   const form = new FormData();
 
@@ -23,7 +24,8 @@ export const submitQuoteRequest = async (fields, file = null, onProgress) => {
     }
   });
 
-  if (file) form.append("file", file);
+  if (Array.isArray(file)) file.forEach((item) => form.append("files", item));
+  else if (file) form.append("file", file);
 
   const response = await api.post("/service-requests", form, {
     // Axios replaces this with the browser's multipart header and boundary.

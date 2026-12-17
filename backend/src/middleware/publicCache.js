@@ -45,9 +45,14 @@ const publicCache = ({ ttlMs = DEFAULT_TTL_MS } = {}) => (req, res, next) => {
     next();
 };
 
+// Writes that never change catalogue data (slicing an STL for a price).
+const READ_ONLY_POSTS = [/\/custom-print\/slice$/];
+
 // Clears the cache after any successful write anywhere in the API.
 const clearCacheOnWrite = (req, res, next) => {
-    if (req.method !== "GET" && req.method !== "HEAD" && req.method !== "OPTIONS") {
+    const readOnly = READ_ONLY_POSTS.some((pattern) => pattern.test(req.path));
+
+    if (!readOnly && req.method !== "GET" && req.method !== "HEAD" && req.method !== "OPTIONS") {
         res.on("finish", () => {
             if (res.statusCode < 400) clearPublicCache();
         });

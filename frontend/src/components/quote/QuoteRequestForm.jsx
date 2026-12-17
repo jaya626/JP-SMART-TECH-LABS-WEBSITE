@@ -28,11 +28,14 @@ const todayIso = () => new Date().toISOString().slice(0, 10);
 /**
  * Sends a custom print request to the seller's Custom Studio.
  *
- * attachedFile: a File already chosen elsewhere (the 3D customizer).
- * defaults: prefilled fields (material, colour, quantity, print settings...).
+ * attachedFile: a File already chosen elsewhere.
+ * attachedFiles: several Files (the customise page), sent together.
+ * defaults: prefilled fields (material, colour, quantity, print settings,
+ *   and "parts": JSON with each file's settings and Bambu figures).
  */
 export default function QuoteRequestForm({
   attachedFile = null,
+  attachedFiles = null,
   allowFileUpload = true,
   defaults = {},
   onSubmitted,
@@ -125,8 +128,9 @@ export default function QuoteRequestForm({
           infill: defaults.infill,
           layerHeight: defaults.layerHeight,
           estimatePaise: defaults.estimatePaise,
+          parts: defaults.parts,
         },
-        file,
+        attachedFiles?.length ? attachedFiles : file,
         setProgress
       );
 
@@ -288,7 +292,15 @@ export default function QuoteRequestForm({
       </div>
 
       <div className="quote-file">
-        {file ? (
+        {attachedFiles?.length ? (
+          <ul className="quote-file-list">
+            {attachedFiles.map((item, index) => (
+              <li key={`${item.name}-${index}`}>
+                <FileUp size={16} /> <strong>{item.name}</strong> ({formatSize(item.size)})
+              </li>
+            ))}
+          </ul>
+        ) : file ? (
           <p>
             <FileUp size={16} /> <strong>{file.name}</strong> ({formatSize(file.size)})
             {allowFileUpload && !attachedFile && (
@@ -322,7 +334,7 @@ export default function QuoteRequestForm({
         )}
         <button type="submit" className="quote-primary" disabled={isSending}>
           <Send size={16} />
-          {isSending ? (file && progress < 100 ? `Uploading ${progress}%` : "Sending...") : "Send request"}
+          {isSending ? ((file || attachedFiles?.length) && progress < 100 ? `Uploading ${progress}%` : "Sending...") : "Send request"}
         </button>
       </div>
     </form>

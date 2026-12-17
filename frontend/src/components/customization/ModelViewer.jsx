@@ -1,481 +1,294 @@
-
 import { useEffect, useRef, useState } from "react";
 
 import * as THREE from "three";
 import { STLLoader } from "three/addons/loaders/STLLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
-const MODEL_COLORS = {
-  red: "#E53935",
-  white: "#FFFFFF",
-  blue: "#2563EB",
-  black: "#171717",
-};
+// Build plate drawn under the models (mm), the size of a common Bambu plate.
+const PLATE_MM = 256;
+const GAP_MM = 12;
 
-function calculateVolume(geometry) {
-  const positions = geometry.attributes.position;
-  let signedVolume = 0;
-
-  for (let i = 0; i < positions.count; i += 3) {
-    const ax = positions.getX(i);
-    const ay = positions.getY(i);
-    const az = positions.getZ(i);
-
-    const bx = positions.getX(i + 1);
-    const by = positions.getY(i + 1);
-    const bz = positions.getZ(i + 1);
-
-    const cx = positions.getX(i + 2);
-    const cy = positions.getY(i + 2);
-    const cz = positions.getZ(i + 2);
-
-    signedVolume +=
-      ax * (by * cz - bz * cy) +
-      ay * (bz * cx - bx * cz) +
-      az * (bx * cy - by * cx);
-  }
-
-  // STL dimensions are assumed to be millimetres.
-  return Math.abs(signedVolume / 6) / 1000;
-}
-
-function ModelViewer({ file, color = "red", onModelInfo }) {
+/**
+ * 3D simulation of the uploaded models.
+ *
+ * models:     [{ id, name, buffer, color }]  colour is a hex string
+ * selectedId: "all" shows every model laid out on the plate; an id shows
+ *             that model on its own
+ * onSelect:   called with a model id when a model is clicked in "all"
+ * autoRotate: turn the view slowly
+ */
+function ModelViewer({ models, selectedId = "all", onSelect, autoRotate = false }) {
   const mountRef = useRef(null);
-  const sceneRef = useRef(null);
-  const rendererRef = useRef(null);
-  const cameraRef = useRef(null);
-  const controlsRef = useRef(null);
-  const meshRef = useRef(null);
-  const initialCameraRef = useRef(null);
-
-  const [modelInfo, setModelInfo] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const stateRef = useRef(null);
+  const onSelectRef = useRef(onSelect);
   const [error, setError] = useState("");
 
-  // Initialize the Three.js scene.
+  useEffect(() => {
+    onSelectRef.current = onSelect;
+  }, [onSelect]);
+
+  // ---------- scene (once) ----------
   useEffect(() => {
     const mount = mountRef.current;
-    if (!mount) return;
+    if (!mount) return undefined;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color("#1b1c1f");
+    scene.background = new THREE.Color("#16181c");
 
-    const camera = new THREE.PerspectiveCamera(
-      45,
-      1,
-      0.1,
-      10000
-    );
+    const camera = new THREE.PerspectiveCamera(40, 1, 1, 10000);
+    camera.position.set(220, 200, 260);
 
-    camera.position.set(65, 55, 75);
-
-    const renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      alpha: false,
-    });
-
-    renderer.setPixelRatio(
-      Math.min(window.devicePixelRatio || 1, 2)
-    );
-
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.setSize(
-      mount.clientWidth,
-      mount.clientHeight
-    );
-
+    renderer.toneMapping = THREE.NeutralToneMapping;
+    renderer.setSize(mount.clientWidth || 1, mount.clientHeight || 1);
     mount.appendChild(renderer.domElement);
 
-    const controls = new OrbitControls(
-      camera,
-      renderer.domElement
-    );
-
+    const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
-    controls.dampingFactor = 0.06;
-    controls.screenSpacePanning = true;
+    controls.dampingFactor = 0.07;
+    controls.autoRotateSpeed = 1.2;
 
-    const ambientLight = new THREE.AmbientLight(
-      "#FFFFFF",
-      1.8
+    scene.add(new THREE.HemisphereLight("#ffffff", "#30343c", 1.6));
+    const key = new THREE.DirectionalLight("#ffffff", 2.4);
+    key.position.set(150, 260, 180);
+    const rim = new THREE.DirectionalLight("#ffb38a", 0.9);
+    rim.position.set(-200, 120, -160);
+    scene.add(key, rim);
+
+    // Textured-PEI-like plate with a fine grid.
+    const plate = new THREE.Mesh(
+      new THREE.BoxGeometry(PLATE_MM, 2, PLATE_MM),
+      new THREE.MeshStandardMaterial({ color: "#2a2d33", roughness: 0.85, metalness: 0.1 }),
     );
+    plate.position.y = -1;
+    const grid = new THREE.GridHelper(PLATE_MM, 16, "#4a4f58", "#353941");
+    grid.position.y = 0.05;
+    scene.add(plate, grid);
 
-    const directionalLight = new THREE.DirectionalLight(
-      "#FFFFFF",
-      2.2
-    );
+    const group = new THREE.Group();
+    scene.add(group);
 
-    directionalLight.position.set(50, 80, 60);
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let downAt = null;
 
-    const fillLight = new THREE.DirectionalLight(
-      "#B9C9FF",
-      0.8
-    );
+    const onPointerDown = (event) => {
+      downAt = { x: event.clientX, y: event.clientY };
+    };
+    // A click (not a drag) on a model selects it.
+    const onPointerUp = (event) => {
+      if (!downAt || Math.hypot(event.clientX - downAt.x, event.clientY - downAt.y) > 5) return;
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
+      raycaster.setFromCamera(pointer, camera);
+      const hit = raycaster.intersectObjects(group.children.filter((mesh) => mesh.visible), false)[0];
+      if (hit) onSelectRef.current?.(hit.object.userData.id);
+    };
+    renderer.domElement.addEventListener("pointerdown", onPointerDown);
+    renderer.domElement.addEventListener("pointerup", onPointerUp);
 
-    fillLight.position.set(-50, 20, -40);
-
-    scene.add(
-      ambientLight,
-      directionalLight,
-      fillLight
-    );
-
-    const grid = new THREE.GridHelper(
-      200,
-      40,
-      "#475569",
-      "#293548"
-    );
-
-    grid.position.y = -0.02;
-    scene.add(grid);
-
-    sceneRef.current = scene;
-    rendererRef.current = renderer;
-    cameraRef.current = camera;
-    controlsRef.current = controls;
-
-    let animationFrame;
-
+    let frame = 0;
     const animate = () => {
-      animationFrame = requestAnimationFrame(animate);
+      frame = requestAnimationFrame(animate);
       controls.update();
       renderer.render(scene, camera);
     };
-
     animate();
 
-    const resizeObserver = new ResizeObserver(() => {
+    const resize = new ResizeObserver(() => {
       if (!mount.clientWidth || !mount.clientHeight) return;
-
-      camera.aspect =
-        mount.clientWidth / mount.clientHeight;
-
+      camera.aspect = mount.clientWidth / mount.clientHeight;
       camera.updateProjectionMatrix();
-
-      renderer.setSize(
-        mount.clientWidth,
-        mount.clientHeight
-      );
+      renderer.setSize(mount.clientWidth, mount.clientHeight);
     });
+    resize.observe(mount);
 
-    resizeObserver.observe(mount);
+    stateRef.current = { scene, camera, renderer, controls, group, meshes: new Map(), home: null };
 
     return () => {
-      cancelAnimationFrame(animationFrame);
-      resizeObserver.disconnect();
-
+      cancelAnimationFrame(frame);
+      resize.disconnect();
+      renderer.domElement.removeEventListener("pointerdown", onPointerDown);
+      renderer.domElement.removeEventListener("pointerup", onPointerUp);
       controls.dispose();
-
-      if (meshRef.current) {
-        scene.remove(meshRef.current);
-        meshRef.current.geometry.dispose();
-        meshRef.current.material.dispose();
-        meshRef.current = null;
+      for (const mesh of stateRef.current.meshes.values()) {
+        mesh.geometry.dispose();
+        mesh.material.dispose();
       }
-
+      plate.geometry.dispose();
+      plate.material.dispose();
+      grid.dispose();
       renderer.dispose();
-
-      if (renderer.domElement.parentNode === mount) {
-        mount.removeChild(renderer.domElement);
-      }
-
-      scene.clear();
-
-      sceneRef.current = null;
-      rendererRef.current = null;
-      cameraRef.current = null;
-      controlsRef.current = null;
+      if (renderer.domElement.parentNode === mount) mount.removeChild(renderer.domElement);
+      stateRef.current = null;
     };
   }, []);
 
-  // Load the uploaded STL.
+  // ---------- meshes: add new models, drop removed ones ----------
   useEffect(() => {
-    const scene = sceneRef.current;
+    const state = stateRef.current;
+    if (!state) return;
 
-    if (!scene) return;
-
-    if (meshRef.current) {
-      scene.remove(meshRef.current);
-      meshRef.current.geometry.dispose();
-      meshRef.current.material.dispose();
-      meshRef.current = null;
+    const ids = new Set(models.map((model) => model.id));
+    for (const [id, mesh] of state.meshes) {
+      if (!ids.has(id)) {
+        state.group.remove(mesh);
+        mesh.geometry.dispose();
+        mesh.material.dispose();
+        state.meshes.delete(id);
+      }
     }
 
-    setModelInfo(null);
-    onModelInfo?.(null);
-    setError("");
-
-    if (!file?.buffer) {
-      setLoading(false);
-      return;
-    }
-
-    let cancelled = false;
-
-    const loadModel = async () => {
+    const loader = new STLLoader();
+    let failed = "";
+    for (const model of models) {
+      if (state.meshes.has(model.id)) continue;
       try {
-        setLoading(true);
-
-        const loader = new STLLoader();
-        const geometry = loader.parse(file.buffer);
-
-        if (cancelled) {
-          geometry.dispose();
-          return;
-        }
-
+        const geometry = loader.parse(model.buffer);
+        // STL is Z-up; three.js is Y-up.
+        geometry.rotateX(-Math.PI / 2);
         geometry.computeVertexNormals();
         geometry.computeBoundingBox();
-        geometry.center();
-
+        // Centre on X/Z and stand it on the plate.
         const box = geometry.boundingBox;
+        geometry.translate(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);
+        geometry.computeBoundingBox();
 
-        const dimensions = new THREE.Vector3();
-        box.getSize(dimensions);
-
-        const volume = calculateVolume(geometry);
-
-        const info = {
-          x: dimensions.x,
-          y: dimensions.y,
-          z: dimensions.z,
-          volume,
-          triangles: geometry.attributes.position.count / 3,
-        };
-
-        const material = new THREE.MeshStandardMaterial({
-          color: MODEL_COLORS[color] || MODEL_COLORS.red,
-          metalness: 0.12,
-          roughness: 0.55,
-          side: THREE.DoubleSide,
-        });
-
-        const mesh = new THREE.Mesh(geometry, material);
-
-        // Fit the model into the camera view.
-        const maxDimension = Math.max(
-          dimensions.x,
-          dimensions.y,
-          dimensions.z,
-          1
+        const mesh = new THREE.Mesh(
+          geometry,
+          new THREE.MeshStandardMaterial({ color: model.color, roughness: 0.5, metalness: 0.05, side: THREE.DoubleSide }),
         );
-
-        const camera = cameraRef.current;
-        const controls = controlsRef.current;
-
-        if (camera && controls) {
-          const distance = maxDimension * 2.3;
-
-          camera.position.set(
-            distance,
-            distance * 0.8,
-            distance
-          );
-
-          camera.near = Math.max(0.01, maxDimension / 1000);
-          camera.far = maxDimension * 100;
-          camera.updateProjectionMatrix();
-
-          controls.target.set(0, 0, 0);
-          controls.update();
-
-          initialCameraRef.current = {
-            position: camera.position.clone(),
-            target: controls.target.clone(),
-          };
-        }
-
-        scene.add(mesh);
-        meshRef.current = mesh;
-
-        setModelInfo(info);
-        onModelInfo?.(info);
-      } catch (err) {
-        console.error("3D model loading error:", err);
-        setError("Unable to display this STL model.");
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
+        mesh.userData.id = model.id;
+        state.group.add(mesh);
+        state.meshes.set(model.id, mesh);
+      } catch {
+        failed = `${model.name} could not be shown in 3D.`;
       }
-    };
+    }
+    setError(failed);
+  }, [models]);
 
-    loadModel();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [file, onModelInfo]);
-
-  // Update the model color without reloading the STL.
+  // ---------- colours (no camera move) ----------
   useEffect(() => {
-    if (!meshRef.current) return;
+    const state = stateRef.current;
+    if (!state) return;
+    for (const model of models) state.meshes.get(model.id)?.material.color.set(model.color);
+  }, [models]);
 
-    const nextColor =
-      MODEL_COLORS[color] || MODEL_COLORS.red;
+  // Changes only when files are added or removed.
+  const layoutKey = models.map((model) => model.id).join("|");
 
-    meshRef.current.material.color.set(nextColor);
-    meshRef.current.material.needsUpdate = true;
-  }, [color]);
+  // ---------- visibility, layout and camera ----------
+  useEffect(() => {
+    const state = stateRef.current;
+    if (!state) return;
 
-  const zoomIn = () => {
-    const camera = cameraRef.current;
-    if (!camera) return;
+    const ids = layoutKey ? layoutKey.split("|") : [];
+    const showAll = selectedId === "all" || !state.meshes.has(selectedId);
+    const visible = [];
 
-    camera.position.multiplyScalar(0.8);
-  };
+    for (const id of ids) {
+      const mesh = state.meshes.get(id);
+      if (!mesh) continue;
+      mesh.visible = showAll || id === selectedId;
+      mesh.position.set(0, 0, 0);
+      if (mesh.visible) visible.push(mesh);
+    }
 
-  const zoomOut = () => {
-    const camera = cameraRef.current;
-    if (!camera) return;
+    // Lay the models out in rows on the plate (or in the middle when alone).
+    if (visible.length > 1) {
+      const sizes = visible.map((mesh) => {
+        const size = new THREE.Vector3();
+        mesh.geometry.boundingBox.getSize(size);
+        return size;
+      });
+      const totalArea = sizes.reduce((sum, size) => sum + (size.x + GAP_MM) * (size.z + GAP_MM), 0);
+      const rowWidth = Math.max(Math.sqrt(totalArea) * 1.2, ...sizes.map((size) => size.x));
+      let x = 0;
+      let z = 0;
+      let rowDepth = 0;
+      const placed = [];
 
-    camera.position.multiplyScalar(1.2);
+      visible.forEach((mesh, index) => {
+        const size = sizes[index];
+        if (x > 0 && x + size.x > rowWidth) {
+          x = 0;
+          z += rowDepth + GAP_MM;
+          rowDepth = 0;
+        }
+        placed.push([mesh, x + size.x / 2, z + size.z / 2]);
+        x += size.x + GAP_MM;
+        rowDepth = Math.max(rowDepth, size.z);
+      });
+
+      const bounds = new THREE.Box3();
+      placed.forEach(([mesh, px, pz]) => {
+        mesh.position.set(px, 0, pz);
+        bounds.expandByObject(mesh);
+      });
+      const centre = bounds.getCenter(new THREE.Vector3());
+      placed.forEach(([mesh]) => {
+        mesh.position.x -= centre.x;
+        mesh.position.z -= centre.z;
+      });
+    }
+
+    // Fit the camera to what is shown.
+    const bounds = new THREE.Box3();
+    visible.forEach((mesh) => bounds.expandByObject(mesh));
+    if (bounds.isEmpty()) return;
+
+    const size = bounds.getSize(new THREE.Vector3());
+    const centre = bounds.getCenter(new THREE.Vector3());
+    const radius = Math.max(size.length() / 2, 20);
+    const distance = radius / Math.sin(THREE.MathUtils.degToRad(state.camera.fov / 2)) * 1.05;
+
+    state.camera.near = Math.max(0.5, distance / 500);
+    state.camera.far = distance * 50;
+    state.camera.position.copy(centre).add(new THREE.Vector3(0.62, 0.5, 0.78).normalize().multiplyScalar(distance));
+    state.camera.updateProjectionMatrix();
+    state.controls.target.copy(centre);
+    state.controls.update();
+    state.home = { position: state.camera.position.clone(), target: centre.clone() };
+  }, [layoutKey, selectedId]);
+
+  useEffect(() => {
+    if (stateRef.current) stateRef.current.controls.autoRotate = autoRotate;
+  }, [autoRotate]);
+
+  const zoom = (factor) => {
+    const state = stateRef.current;
+    if (!state) return;
+    const offset = state.camera.position.clone().sub(state.controls.target).multiplyScalar(factor);
+    state.camera.position.copy(state.controls.target).add(offset);
   };
 
   const resetView = () => {
-    const camera = cameraRef.current;
-    const controls = controlsRef.current;
-    const initial = initialCameraRef.current;
-
-    if (!camera || !controls || !initial) return;
-
-    camera.position.copy(initial.position);
-    controls.target.copy(initial.target);
-    controls.update();
+    const state = stateRef.current;
+    if (!state?.home) return;
+    state.camera.position.copy(state.home.position);
+    state.controls.target.copy(state.home.target);
+    state.controls.update();
   };
 
   return (
-    <div className="model-viewer-container">
-      <div className="model-viewer-layout">
+    <div className="studio-viewer">
+      <div ref={mountRef} className="studio-viewer-canvas" />
 
-        <div className="model-viewer-viewport">
-
-          <div
-            ref={mountRef}
-            className="model-viewer-canvas"
-          />
-
-          <div className="model-viewer-toolbar">
-            <div className="model-viewer-status">
-              <span className="model-viewer-status-dot" />
-              3D SIMULATION
-            </div>
-
-            <div className="model-viewer-controls">
-              <button
-                type="button"
-                onClick={zoomIn}
-                aria-label="Zoom in"
-                title="Zoom in"
-              >
-                +
-              </button>
-
-              <button
-                type="button"
-                onClick={zoomOut}
-                aria-label="Zoom out"
-                title="Zoom out"
-              >
-                −
-              </button>
-
-              <button
-                type="button"
-                onClick={resetView}
-                aria-label="Reset view"
-                title="Reset view"
-              >
-                ↻
-              </button>
-            </div>
-          </div>
-
-          {!file && (
-            <div className="model-viewer-empty">
-              <div className="model-viewer-empty-icon">
-                ◇
-              </div>
-              <h3>Your 3D model will appear here</h3>
-              <p>
-                Upload an STL file to preview and inspect
-                your design.
-              </p>
-            </div>
-          )}
-
-          {loading && (
-            <div className="model-viewer-overlay">
-              <div className="model-viewer-loader" />
-              <h3>Loading 3D Model</h3>
-              <p>Please wait while your STL is processed.</p>
-            </div>
-          )}
-
-          {error && (
-            <div className="model-viewer-overlay">
-              <div className="model-viewer-error-icon">!</div>
-              <h3>Unable to load model</h3>
-              <p>{error}</p>
-            </div>
-          )}
-
-          {file && !loading && !error && (
-            <div className="model-viewer-hint">
-              Drag to rotate · Scroll to zoom · Right-click to pan
-            </div>
-          )}
-
-        </div>
-
-        {/* GEOMETRY DETAILS */}
-        <div className="model-viewer-info">
-
-          <div className="model-viewer-info-heading">
-            <strong>Geometry Details</strong>
-          </div>
-
-          {modelInfo ? (
-            <>
-              <div className="model-viewer-dimension">
-                <span>X AXIS</span>
-                <strong>{modelInfo.x.toFixed(2)} mm</strong>
-              </div>
-
-              <div className="model-viewer-dimension">
-                <span>Y AXIS</span>
-                <strong>{modelInfo.y.toFixed(2)} mm</strong>
-              </div>
-
-              <div className="model-viewer-dimension">
-                <span>Z AXIS</span>
-                <strong>{modelInfo.z.toFixed(2)} mm</strong>
-              </div>
-
-              <div className="model-viewer-volume">
-                <span>Calculated Volume</span>
-                <strong>
-                  {modelInfo.volume.toFixed(4)}
-                  <small> cm³</small>
-                </strong>
-              </div>
-
-              <div className="model-viewer-triangles">
-                <span>Triangle Count</span>
-                <strong>
-                  {modelInfo.triangles.toLocaleString()}
-                </strong>
-              </div>
-            </>
-          ) : (
-            <div className="model-viewer-info-empty">
-              Geometry measurements will appear after upload.
-            </div>
-          )}
-
-        </div>
+      <div className="studio-viewer-zoom">
+        <button type="button" onClick={() => zoom(0.8)} aria-label="Zoom in" title="Zoom in">+</button>
+        <button type="button" onClick={() => zoom(1.25)} aria-label="Zoom out" title="Zoom out">−</button>
+        <button type="button" onClick={resetView} aria-label="Reset view" title="Reset view">⌂</button>
       </div>
+
+      {error && <p className="studio-viewer-error" role="alert">{error}</p>}
+
+      <p className="studio-viewer-hint">
+        Drag to rotate · Scroll to zoom · Right-drag to pan
+        {selectedId === "all" && models.length > 1 ? " · Click a model to open it" : ""}
+      </p>
     </div>
   );
 }

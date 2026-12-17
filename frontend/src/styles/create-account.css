@@ -849,3 +849,158 @@ a.create-account-button {
   text-transform: none !important;
 }
 
+
+/* ==========================================
+   SINGLE-COLUMN GLASS CARD (keep last)
+   Same look as the login page: soft orange and blue light behind a
+   frosted card, no side banner.
+   ========================================== */
+
+.create-account-page {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: 110px 20px 40px !important;
+  background-color: var(--jp-bg);
+  background-image:
+    radial-gradient(circle at 18% 22%, rgba(var(--jp-primary-rgb), 0.22), transparent 38%),
+    radial-gradient(circle at 84% 78%, rgba(56, 132, 255, 0.18), transparent 40%),
+    radial-gradient(circle at 70% 12%, rgba(var(--jp-gold-rgb), 0.12), transparent 30%);
+  font-family: var(--jp-font);
+}
+
+.create-account-page::before,
+.create-account-page::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  border-radius: 50%;
+  filter: blur(70px);
+  pointer-events: none;
+}
+
+.create-account-page::before {
+  width: 340px;
+  height: 340px;
+  top: 14%;
+  left: calc(50% - 360px);
+  background: rgba(var(--jp-primary-rgb), 0.38);
+}
+
+.create-account-page::after {
+  width: 300px;
+  height: 300px;
+  bottom: 10%;
+  left: calc(50% + 60px);
+  background: rgba(56, 132, 255, 0.3);
+}
+
+.account-shell {
+  display: block;
+  width: 100%;
+  max-width: 460px !important;
+  min-height: 0;
+  margin: 0 auto;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 19px;
+  background: rgba(var(--jp-surface-rgb), 0.55);
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  backdrop-filter: blur(22px) saturate(160%);
+}
+
+:root[data-theme="dark"] .account-shell {
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .account-shell {
+    background: rgba(var(--jp-surface-rgb), 0.96);
+  }
+}
+
+.account-form-panel {
+  padding: 26px 34px 22px !important;
+  background: transparent;
+}
+
+.account-form-container {
+  max-width: none;
+  margin: 0;
+}
+
+.account-heading {
+  text-align: center;
+}
+
+.account-logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  margin: 0 auto 9px;
+  border-radius: 12px;
+  background: var(--jp-ink);
+}
+
+.account-logo img {
+  width: 76%;
+  height: auto;
+}
+
+/* Fields: solid like the login page, so Chrome's autofill can be matched. */
+.account-form {
+  gap: 16px;
+}
+
+.account-input-wrap {
+  height: 44px;
+  border: 1px solid var(--jp-border);
+  border-radius: 9px;
+  background: var(--jp-surface);
+}
+
+.account-input-wrap:hover,
+.account-input-wrap:focus-within {
+  border-color: var(--jp-blue);
+}
+
+.create-account-page .account-input-wrap input {
+  border: none;
+  background-color: transparent;
+  color: var(--jp-heading);
+  caret-color: var(--jp-primary);
+}
+
+.account-input-wrap input:-webkit-autofill,
+.account-input-wrap input:-webkit-autofill:hover,
+.account-input-wrap input:-webkit-autofill:focus,
+.account-input-wrap input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px rgba(var(--jp-surface-rgb), 1) inset;
+  box-shadow: 0 0 0 1000px rgba(var(--jp-surface-rgb), 1) inset;
+  -webkit-text-fill-color: var(--jp-heading);
+  caret-color: var(--jp-primary);
+  transition: background-color 600000s 0s, color 600000s 0s;
+}
+
+.google-register-button {
+  background: var(--jp-surface);
+}
+
+@media (max-width: 520px) {
+  .create-account-page {
+    padding: 92px 12px 28px !important;
+  }
+
+  .account-form-panel {
+    padding: 22px 18px 18px !important;
+  }
+}

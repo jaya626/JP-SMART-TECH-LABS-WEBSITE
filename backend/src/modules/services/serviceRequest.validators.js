@@ -87,6 +87,18 @@ const createServiceRequestValidator = [
         .withMessage("Invalid price estimate")
         .toInt(),
 
+    // Per-file settings from the customise page (JSON text, checked again in the service).
+    body("parts")
+        .optional({ values: "falsy" })
+        .isString()
+        .withMessage("Invalid file settings")
+        .bail()
+        .isLength({ max: 20000 })
+        .withMessage("Invalid file settings")
+        .bail()
+        .isJSON()
+        .withMessage("Invalid file settings"),
+
     body("requiredDate")
         .optional({ values: "falsy" })
         .isISO8601({ strict: true })

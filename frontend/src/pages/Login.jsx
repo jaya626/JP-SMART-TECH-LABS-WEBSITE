@@ -28,6 +28,19 @@ const getSafeRedirectPath = (from) =>
     ? `${from.pathname}${from.search || ""}${from.hash || ""}`
     : null;
 
+// Where to go after logging in: back to the page that sent the visitor here
+// (cart, checkout, wishlist...), or the account home when they used the
+// navbar's Log in button. Sellers only return to seller pages and customers
+// never to them.
+const getPostLoginPath = (from, role) => {
+  const requestedPath = getSafeRedirectPath(from);
+  const isSellerPath = requestedPath?.startsWith("/seller");
+
+  return requestedPath && isSellerPath === (role === "seller")
+    ? requestedPath
+    : getHomePathForRole(role);
+};
+
 export default function Login() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -200,16 +213,7 @@ export default function Login() {
 
       setPassword("");
 
-      // Return customers to the page they came from; sellers only to seller pages.
-      const requestedPath = getSafeRedirectPath(location.state?.from);
-      const isSellerPath = requestedPath?.startsWith("/seller");
-
-      const destination =
-        requestedPath && isSellerPath === (profile.role === "seller")
-          ? requestedPath
-          : getHomePathForRole(profile.role);
-
-      navigate(destination, { replace: true });
+      navigate(getPostLoginPath(location.state?.from, profile.role), { replace: true });
     } catch (error) {
       clearAuthSession();
       resetCaptcha();
@@ -279,8 +283,11 @@ export default function Login() {
     !isSessionExpired(existingSession)
   ) {
     return (
+      // Same destination as after a fresh login: this also runs on the
+      // re-render right after logging in, so it must not send everyone
+      // to the account page.
       <Navigate
-        to={getHomePathForRole(existingSession.profile.role)}
+        to={getPostLoginPath(location.state?.from, existingSession.profile.role)}
         replace
       />
     );
