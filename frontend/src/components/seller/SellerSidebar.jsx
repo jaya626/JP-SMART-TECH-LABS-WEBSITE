@@ -1,4 +1,5 @@
 
+import { useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -20,16 +21,30 @@ import {
 
 import { logoutUser } from "../../services/authService";
 import useSellerIdentity from "../../hooks/useSellerIdentity";
+import LogoutConfirm from "../common/LogoutConfirm";
 
 const SellerSidebar = ({ isOpen, closeSidebar }) => {
   const navigate = useNavigate();
   const seller = useSellerIdentity();
 
-  // Previously only linked to /login and left the session in storage.
-  const handleLogout = async (event) => {
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  // Ask first, the same as the customer logout.
+  const askLogout = (event) => {
     event.preventDefault();
-    await logoutUser();
-    navigate("/login", { replace: true });
+    setConfirmOpen(true);
+  };
+
+  const handleLogout = async () => {
+    setLoggingOut(true);
+    try {
+      await logoutUser();
+    } finally {
+      setLoggingOut(false);
+      setConfirmOpen(false);
+      navigate("/login", { replace: true });
+    }
   };
 
   const menuItems = [
@@ -203,7 +218,7 @@ const SellerSidebar = ({ isOpen, closeSidebar }) => {
           <NavLink
             to="/login"
             className="seller-logout"
-            onClick={handleLogout}
+            onClick={askLogout}
           >
             <LogOut size={18} />
             <span>Logout</span>
@@ -211,6 +226,14 @@ const SellerSidebar = ({ isOpen, closeSidebar }) => {
         </div>
 
       </aside>
+
+      <LogoutConfirm
+        open={confirmOpen}
+        busy={loggingOut}
+        accountLabel="the seller panel"
+        onCancel={() => setConfirmOpen(false)}
+        onConfirm={handleLogout}
+      />
     </>
   );
 };

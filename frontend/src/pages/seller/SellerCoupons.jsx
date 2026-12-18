@@ -53,7 +53,7 @@ const STATE_LABELS = {
 const formatDate = (date) => {
   if (!date) return "No expiry";
 
-  return new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", {
+  return new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata",
     day: "2-digit",
     month: "short",
     year: "numeric",
@@ -528,7 +528,7 @@ export default function SellerCoupons() {
                       <div className="coupon-usage">
                         <strong>
                           {coupon.usedCount} /{" "}
-                          {coupon.usageLimit || "âˆž"}
+                          {coupon.usageLimit || "∞"}
                         </strong>
                         <div className="coupon-usage-track">
                           <span

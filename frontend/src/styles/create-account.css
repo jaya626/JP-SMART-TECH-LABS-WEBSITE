@@ -152,6 +152,7 @@
   letter-spacing: 2px;
 }
 
+.account-heading h1,
 .account-heading h2 {
   margin: 10px 0 8px;
   color: var(--jp-heading);
@@ -366,7 +367,8 @@
     padding: 32px 21px;
   }
 
-  .account-heading h2 {
+  .account-heading h1,
+.account-heading h2 {
     font-size: 27px;
   }
 
@@ -1003,4 +1005,17 @@ a.create-account-button {
   .account-form-panel {
     padding: 22px 18px 18px !important;
   }
+}
+
+/* Cloudflare Turnstile bot check (only rendered when configured) */
+.create-account-page .turnstile-container {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  min-height: 65px;
+  margin: 4px 0 12px;
+}
+
+.create-account-page .turnstile-container > div {
+  max-width: 100%;
 }

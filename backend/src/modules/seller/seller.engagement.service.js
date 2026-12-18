@@ -1,7 +1,8 @@
 const { supabaseAdmin } = require("../../database/supabase");
 const ApiError = require("../../utils/ApiError");
-const { fail, requireRow, getProfilesByIds } = require("./seller.helpers");
+const { fail, requireRow, getProfilesByIds, customerName } = require("./seller.helpers");
 const { withMediaUrls } = require("../products/review-media");
+const { describeRequest } = require("../contact/contact.service");
 
 // ==========================================
 // COUPONS
@@ -104,7 +105,7 @@ const updateCoupon = async (supabase, couponId, input) => {
 // INBOX (contact form messages)
 // ==========================================
 
-const listMessages = async (supabase) => {
+const loadMessages = async (supabase) => {
     const { data, error } = await supabase
         .from("contact_messages")
         .select("*")
@@ -112,8 +113,73 @@ const listMessages = async (supabase) => {
         .limit(500);
 
     if (error) fail(error, "Unable to load messages");
-
     return data || [];
+};
+
+// Quote and bulk requests sent before requests were copied to the inbox
+// (or whose copy failed) get their inbox message now, dated when they were
+// sent, so the inbox really holds every enquiry. A request counts as filed
+// when a message links to it, or (before migration 038) when the same
+// customer has a message whose subject ends with the request's title.
+const fileMissingRequests = async (messages) => {
+    const since = new Date(Date.now() - 180 * 24 * 60 * 60 * 1000).toISOString();
+    const { data: requests, error } = await supabaseAdmin
+        .from("service_requests")
+        .select("id, request_number, user_id, title, description, requirements, submitted_at, created_at")
+        .gte("created_at", since)
+        .limit(200);
+
+    if (error || !requests?.length) return 0;
+
+    const filed = (request) => messages.some((message) =>
+        message.service_request_id === request.id ||
+        (message.user_id === request.user_id && String(message.subject || "").endsWith(`: ${request.title}`.slice(0, 200)))
+    );
+
+    const missing = requests.filter((request) => !filed(request));
+    if (!missing.length) return 0;
+
+    const profiles = await getProfilesByIds(missing.map((request) => request.user_id));
+    let added = 0;
+
+    for (const request of missing) {
+        const profile = profiles[request.user_id];
+        if (!profile?.email) continue;
+
+        const input = { ...(request.requirements || {}), description: request.description };
+        const isBulk = input.service === "bulk-order";
+        const row = {
+            name: customerName(profile, input.bulk?.companyName).slice(0, 120),
+            email: profile.email.toLowerCase(),
+            phone: profile.phone || null,
+            subject: `${isBulk ? "Bulk order" : "Quote request"}: ${request.title}`.slice(0, 200),
+            message: describeRequest(request, { ...input, ...(input.bulk || {}) }, isBulk),
+            user_id: request.user_id,
+            created_at: request.submitted_at || request.created_at
+        };
+
+        let { error: insertError } = await supabaseAdmin
+            .from("contact_messages")
+            .insert({ ...row, source: isBulk ? "bulk" : "quote", service_request_id: request.id });
+
+        if (insertError && ["PGRST204", "42703"].includes(insertError.code)) {
+            ({ error: insertError } = await supabaseAdmin.from("contact_messages").insert(row));
+        }
+
+        if (insertError) console.error("[INBOX] Request not filed:", insertError.code, insertError.message);
+        else added += 1;
+    }
+
+    return added;
+};
+
+const listMessages = async (supabase) => {
+    const messages = await loadMessages(supabase);
+    const added = await fileMissingRequests(messages).catch((error) => {
+        console.error("[INBOX] Back-filling requests failed:", error?.message);
+        return 0;
+    });
+    return added ? loadMessages(supabase) : messages;
 };
 
 const updateMessage = async (supabase, userId, messageId, { status, adminNotes }) => {
@@ -169,7 +235,7 @@ const listReviews = async (supabase) => {
         ...review,
         media: withMediaUrls(review.media),
         customer: {
-            name: profiles[review.user_id]?.full_name || "Customer",
+            name: customerName(profiles[review.user_id]),
             email: profiles[review.user_id]?.email || null
         }
     }));
@@ -225,7 +291,7 @@ const listCustomRequests = async (supabase) => {
     return (data || []).map((request) => ({
         ...request,
         customer: {
-            name: profiles[request.user_id]?.full_name || "Customer",
+            name: customerName(profiles[request.user_id]),
             email: profiles[request.user_id]?.email || null,
             phone: profiles[request.user_id]?.phone || null
         }

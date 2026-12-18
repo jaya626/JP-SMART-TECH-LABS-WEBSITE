@@ -23,6 +23,7 @@ import ProductReviews from "../components/shop/ProductReviews";
 import "../styles/product-details.css";
 import RelatedProducts from "../components/product/RelatedProducts";
 import LoginPrompt from "../components/common/LoginPrompt";
+import { formatRupeeAmount } from "../utils/money";
 
 const tabs = [
   "Description",
@@ -75,9 +76,7 @@ function CartIcon() {
 ========================================= */
 
 const formatRupees = (paise) =>
-  `₹${(Number(paise || 0) / 100).toLocaleString("en-IN", {
-    maximumFractionDigits: 2,
-  })}`;
+  `₹${formatRupeeAmount(Number(paise || 0) / 100)}`;
 
 const normalizeProduct = (product) => {
   const salePaise = product.sale_price_paise;
@@ -145,6 +144,8 @@ export default function ProductDetailsPage() {
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [selectedMaterialId, setSelectedMaterialId] = useState(null);
   const [pendingAction, setPendingAction] = useState("");
+  // How many to add when the product is not in the cart yet.
+  const [addQuantity, setAddQuantity] = useState(1);
   const [notice, setNotice] = useState("");
 
   // Action name shown in the "Log in to ..." pop-up for signed-out visitors.
@@ -359,7 +360,7 @@ export default function ProductDetailsPage() {
         addCartItem({
           productId: product.id,
           materialId: selectedMaterialId,
-          quantity: 1,
+          quantity: addQuantity,
         }),
       `${product.name} added to your cart.`
     );
@@ -399,7 +400,7 @@ export default function ProductDetailsPage() {
       addCartItem({
         productId: product.id,
         materialId: selectedMaterialId,
-        quantity: 1,
+        quantity: addQuantity,
       })
     );
 
@@ -835,15 +836,44 @@ export default function ProductDetailsPage() {
               <div className="product-purchase-actions">
 
                 {cartQuantity === 0 ? (
-                  <button
-                    type="button"
-                    className="details-add-cart"
-                    onClick={handleAddToCart}
-                    disabled={isBusy}
-                  >
-                    <CartIcon />
-                    {pendingAction === "cart" ? "Adding…" : "Add to cart"}
-                  </button>
+                  <>
+                    <div className="details-quantity-control is-picker" role="group" aria-label="Quantity">
+                      <button
+                        type="button"
+                        onClick={() => setAddQuantity((value) => Math.max(1, value - 1))}
+                        disabled={isBusy || addQuantity <= 1}
+                        aria-label="Decrease quantity"
+                      >
+                        −
+                      </button>
+
+                      <span aria-live="polite">
+                        <span className="sr-only">Quantity: </span>
+                        {addQuantity}
+                      </span>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setAddQuantity((value) => Math.min(MAX_CART_QUANTITY, value + 1))
+                        }
+                        disabled={isBusy || addQuantity >= MAX_CART_QUANTITY}
+                        aria-label="Increase quantity"
+                      >
+                        +
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      className="details-add-cart"
+                      onClick={handleAddToCart}
+                      disabled={isBusy}
+                    >
+                      <CartIcon />
+                      {pendingAction === "cart" ? "Adding…" : "Add to cart"}
+                    </button>
+                  </>
                 ) : (
                   <div
                     className="details-quantity-control"

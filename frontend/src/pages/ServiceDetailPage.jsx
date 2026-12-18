@@ -198,7 +198,7 @@ function ServiceDetailPage() {
             <div className="service-detail-hero-content">
               <div className="service-detail-hero-copy">
                 <span className="services-eyebrow">
-                  JP SMART TECH LABS / SERVICE {service.number}
+                  JP SMART TECH LABS / SERVICES
                 </span>
 
                 <h1>{service.title}</h1>
@@ -216,7 +216,6 @@ function ServiceDetailPage() {
                   <Icon size={88} strokeWidth={1.2} />
                 </div>
                 <span>JP SMART TECH LABS</span>
-                <strong>{service.number} / 04</strong>
               </div>
             </div>
           </div>
@@ -270,7 +269,10 @@ function ServiceDetailPage() {
                   ))}
                 </div>
 
-                <p className="detail-material-note">{service.note}</p>
+                <p className="detail-material-note">
+                  {service.note}{" "}
+                  <Link to="/materials">Compare all our materials</Link>
+                </p>
               </section>
             )}
 

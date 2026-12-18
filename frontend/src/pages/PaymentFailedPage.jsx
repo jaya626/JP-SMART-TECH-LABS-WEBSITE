@@ -3,9 +3,10 @@ import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 import "../styles/payment-failed.css";
 import { CONTACT_WHATSAPP } from "../data/contact";
+import { formatRupeeAmount } from "../utils/money";
 
 const formatPaise = (paise) =>
-  `₹${(Number(paise || 0) / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+  `₹${formatRupeeAmount(Number(paise || 0) / 100)}`;
 
 const SUPPORT_WHATSAPP = CONTACT_WHATSAPP;
 

@@ -910,7 +910,12 @@ const SellerProducts = () => {
           <div>
             <h3>Product Catalogue</h3>
             <p>
-              Showing {filteredProducts.length} of {products.length} products
+              Showing {filteredProducts.length} of{" "}
+              {statusFilter === "Archived" ? products.length - totalProducts : totalProducts}{" "}
+              {statusFilter === "Archived" ? "archived " : ""}products
+              {statusFilter !== "Archived" && products.length > totalProducts && (
+                <> ({products.length - totalProducts} archived hidden)</>
+              )}
             </p>
           </div>
         </div>

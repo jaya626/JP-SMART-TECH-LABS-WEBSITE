@@ -72,7 +72,13 @@ const CustomerAccountPage = () => {
   const cartCount = useShopCountsStore((state) => state.cartCount);
   const wishlistCount = useShopCountsStore((state) => state.wishlistCount);
 
-  const displayName = profile?.full_name?.trim() || "Customer";
+  // Accounts without a saved name use the name on their latest delivery
+  // address, then the start of their email, before "Customer".
+  const displayName =
+    profile?.full_name?.trim() ||
+    orders.find((order) => order.shipping_address?.full_name)?.shipping_address.full_name.trim() ||
+    profile?.email?.split("@")[0] ||
+    "Customer";
   const initial = displayName.charAt(0).toUpperCase();
 
   useEffect(() => {
@@ -365,6 +371,7 @@ const CustomerAccountPage = () => {
           {activeSection === "overview" && (
             <AccountOverview
               profile={profile}
+              displayName={displayName}
               orders={orders}
               ordersLoading={ordersLoading}
               ordersError={ordersError}

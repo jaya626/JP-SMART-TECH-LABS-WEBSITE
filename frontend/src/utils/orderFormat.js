@@ -1,3 +1,5 @@
+import { formatRupeeAmount } from "./money";
+
 // Display helpers shared by the customer account's order views.
 
 export const ORDER_STATUS_LABELS = {
@@ -12,16 +14,11 @@ export const ORDER_STATUS_LABELS = {
 // Orders that are still moving toward delivery.
 export const ACTIVE_ORDER_STATUSES = ["pending", "confirmed", "processing", "shipped"];
 
-export const formatPaise = (paise) =>
-  "₹" +
-  (Number(paise || 0) / 100).toLocaleString("en-IN", {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  });
+export const formatPaise = (paise) => "₹" + formatRupeeAmount(Number(paise || 0) / 100);
 
 export const formatOrderDate = (value, withTime = false) =>
   value
-    ? new Date(value).toLocaleString("en-IN", {
+    ? new Date(value).toLocaleString("en-IN", { timeZone: "Asia/Kolkata",
         day: "numeric",
         month: "short",
         year: "numeric",

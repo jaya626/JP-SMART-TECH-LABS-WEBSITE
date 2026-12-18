@@ -345,14 +345,31 @@ select:focus {
   }
 }
 
-/* Route loading indicator (shown while a page chunk downloads) */
+/* Route loading indicator (shown while a slow page chunk downloads):
+   a thin bar along the top edge instead of a blank screen */
 .route-loader {
-  min-height: 60vh;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 12px;
-  color: var(--jp-heading);
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2000;
+  height: 3px;
+  overflow: hidden;
+  background: rgba(var(--jp-primary-rgb), 0.15);
+}
+.route-loader-bar {
+  display: block;
+  width: 40%;
+  height: 100%;
+  background: var(--jp-primary);
+  animation: route-loader-slide 1.1s ease-in-out infinite;
+}
+@keyframes route-loader-slide {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .route-loader-bar { width: 100%; animation: none; opacity: 0.6; }
 }
 .route-loader-spinner {
   width: 36px;

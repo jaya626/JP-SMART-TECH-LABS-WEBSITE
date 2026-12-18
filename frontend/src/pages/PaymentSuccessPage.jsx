@@ -2,9 +2,10 @@ import { Link, Navigate, useLocation } from "react-router-dom";
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 import "../styles/payment-success.css";
+import { formatRupeeAmount } from "../utils/money";
 
 const formatPaise = (paise) =>
-  `₹${(Number(paise || 0) / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+  `₹${formatRupeeAmount(Number(paise || 0) / 100)}`;
 
 // Shown after checkout places an order. The order comes from checkout in the
 // page's navigation state; opened directly, it goes to the customer's orders.
@@ -63,7 +64,7 @@ function PaymentSuccessPage() {
 
             <div className="order-detail-row">
               <span>Order Date</span>
-              <strong>{new Date().toLocaleDateString("en-IN")}</strong>
+              <strong>{new Date().toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}</strong>
             </div>
 
             <div className="order-total-row">

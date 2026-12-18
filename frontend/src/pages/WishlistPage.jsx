@@ -16,6 +16,7 @@ import useShopCountsStore from "../store/shopCountsStore";
 
 import "../styles/products.css";
 import "../styles/wishlist.css";
+import { formatRupeeAmount } from "../utils/money";
 
 const NOTICE_DURATION_MS = 3500;
 const LOGIN_REDIRECT_DELAY_MS = 900;
@@ -47,7 +48,14 @@ function CartIcon() {
 
 function SearchIcon() {
   return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.7"
+      strokeLinecap="round"
+    >
       <circle cx="11" cy="11" r="7" />
       <path d="m16 16 4 4" />
     </svg>
@@ -89,7 +97,7 @@ function normalizeWishlistItem(item) {
 }
 
 const formatRupees = (value) =>
-  value.toLocaleString("en-IN", { maximumFractionDigits: 2 });
+  formatRupeeAmount(value);
 
 /* =========================================
    WISHLIST PAGE
@@ -529,7 +537,7 @@ export default function WishlistPage() {
             <div>
               <h3>
                 Saved Products{" "}
-                <span>({savedCount})</span>
+                {!loading && <span>({savedCount})</span>}
               </h3>
 
               <p>
@@ -638,11 +646,11 @@ export default function WishlistPage() {
                           )}
                         </Link>
 
-                        <span className="product-stock">
-                          {product.available
-                            ? "Availability on request"
-                            : "No longer available"}
-                        </span>
+                        {!product.available && (
+                          <span className="product-stock">
+                            No longer available
+                          </span>
+                        )}
 
                         <button
                           type="button"

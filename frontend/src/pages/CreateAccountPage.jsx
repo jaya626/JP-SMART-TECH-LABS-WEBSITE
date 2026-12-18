@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 
 import Navbar from "../components/layout/Navbar";
+import TurnstileWidget, { TURNSTILE_SITE_KEY } from "../components/common/TurnstileWidget";
 import Footer from "../components/layout/Footer";
 import "../styles/create-account.css";
 
@@ -121,6 +122,8 @@ export default function CreateAccountPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("");
+  const [captchaToken, setCaptchaToken] = useState("");
+  const captchaRef = useRef(null);
   const [emailAction, setEmailAction] = useState(null);
 
   // After registering: the "check your inbox" screen.
@@ -214,12 +217,18 @@ export default function CreateAccountPage() {
       return;
     }
 
+    if (TURNSTILE_SITE_KEY && !captchaToken) {
+      showMessage("Please complete the security verification.");
+      return;
+    }
+
     const payload = {
       fullName: cleanName(form.fullName),
       email: form.email.trim().toLowerCase(),
       phone: normalizePhone(form.phone),
       password: form.password,
       confirmPassword: form.confirmPassword,
+      captchaToken,
     };
 
     setIsLoading(true);
@@ -267,6 +276,7 @@ export default function CreateAccountPage() {
       });
 
       setServerErrors(fieldErrors);
+      captchaRef.current?.reset();
 
       const code = error?.data?.details?.code;
 
@@ -440,7 +450,7 @@ export default function CreateAccountPage() {
                       <img src="/brand/jp-mark.webp" alt="JP Smart Tech Labs" width="32" height="23" />
                     </div>
 
-                    <h2>Create your account</h2>
+                    <h1>Create your account</h1>
 
                     <p>
                       Enter your details to join our community.
@@ -666,6 +676,10 @@ export default function CreateAccountPage() {
 
                       {renderError("acceptedTerms")}
                     </div>
+
+                    {/* BOT CHECK (shown only when a site key is configured) */}
+
+                    <TurnstileWidget ref={captchaRef} onToken={setCaptchaToken} />
 
                     {/* API FEEDBACK */}
 

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { LockKeyhole, Mail } from "lucide-react";
 import { Link, Navigate, useNavigate, useLocation } from "react-router-dom";
 import "../styles/Login.css";
 
@@ -16,8 +17,8 @@ import {
   loginUser,
   resendVerificationEmail,
 } from "../services/authService";
+import TurnstileWidget, { TURNSTILE_SITE_KEY } from "../components/common/TurnstileWidget";
 
-const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY;
 
 // Only same-site paths are allowed as a post-login destination.
 const getSafeRedirectPath = (from) =>
@@ -65,72 +66,11 @@ export default function Login() {
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
   const captchaRef = useRef(null);
-  const widgetId = useRef(null);
 
   const isSeller = role === "seller";
 
-  // ==========================================
-  // CLOUDFLARE TURNSTILE
-  // ==========================================
-
-  useEffect(() => {
-    if (!TURNSTILE_SITE_KEY || !captchaRef.current) return;
-
-    let script;
-
-    const renderCaptcha = () => {
-      if (!window.turnstile || widgetId.current !== null) return;
-
-      widgetId.current = window.turnstile.render(
-        captchaRef.current,
-        {
-          sitekey: TURNSTILE_SITE_KEY,
-          callback: (token) => setCaptchaToken(token),
-          "expired-callback": () => setCaptchaToken(""),
-          "error-callback": () => setCaptchaToken(""),
-          theme: "light",
-        }
-      );
-    };
-
-    if (window.turnstile) {
-      renderCaptcha();
-    } else {
-      script = document.getElementById("turnstile-script");
-
-      if (!script) {
-        script = document.createElement("script");
-        script.id = "turnstile-script";
-        script.src =
-          "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
-        script.async = true;
-        script.defer = true;
-        document.head.appendChild(script);
-      }
-
-      script.addEventListener("load", renderCaptcha);
-    }
-
-    return () => {
-      script?.removeEventListener("load", renderCaptcha);
-
-      if (widgetId.current !== null && window.turnstile) {
-        window.turnstile.remove(widgetId.current);
-        widgetId.current = null;
-      }
-    };
-  }, []);
-
-  // ==========================================
-  // TURNSTILE TOKENS ARE SINGLE USE
-  // ==========================================
-
   const resetCaptcha = () => {
-    setCaptchaToken("");
-
-    if (widgetId.current !== null && window.turnstile) {
-      window.turnstile.reset(widgetId.current);
-    }
+    captchaRef.current?.reset();
   };
 
   const showError = (text) => {
@@ -375,7 +315,7 @@ export default function Login() {
             </label>
 
             <div className="login-input-wrap">
-              <span className="input-icon" aria-hidden="true">✉</span>
+              <Mail className="input-icon" size={18} strokeWidth={1.8} aria-hidden="true" />
 
               <input
                 id="login-email"
@@ -400,7 +340,7 @@ export default function Login() {
             <label htmlFor="login-password">Password</label>
 
             <div className="login-input-wrap">
-              <span className="input-icon" aria-hidden="true">♙</span>
+              <LockKeyhole className="input-icon" size={18} strokeWidth={1.8} aria-hidden="true" />
 
               <input
                 id="login-password"
@@ -443,24 +383,9 @@ export default function Login() {
             <Link to="/forgot-password">Forgot password?</Link>
           </div>
 
-          {/* Turnstile */}
+          {/* Turnstile (shown only when a site key is configured) */}
 
-          <div className="turnstile-container">
-            {TURNSTILE_SITE_KEY ? (
-              <div ref={captchaRef}></div>
-            ) : (
-              <div className="turnstile-placeholder">
-                <span className="captcha-symbol" aria-hidden="true">◈</span>
-                <div>
-                  <strong>Bot Protection</strong>
-                  <small>
-                    Cloudflare Turnstile will appear here
-                  </small>
-                </div>
-                <span className="security-icon" aria-hidden="true">✓</span>
-              </div>
-            )}
-          </div>
+          <TurnstileWidget ref={captchaRef} onToken={setCaptchaToken} />
 
           {/* Feedback */}
 

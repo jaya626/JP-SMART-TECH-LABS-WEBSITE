@@ -228,10 +228,32 @@ api.interceptors.request.use(
 // CENTRALIZED ERROR HANDLING
 // ==========================================
 
+// Read-only requests are retried when the server is waking up or briefly
+// unreachable (timeout, network error, 502/503/504). Writes are never
+// retried, so an order or message can't be sent twice.
+const RETRYABLE_STATUS = new Set([502, 503, 504]);
+const MAX_GET_RETRIES = 2;
+const RETRY_TIMEOUT_MS = 45000;
+
+export const shouldRetryRead = (error) => {
+  const config = error.config;
+  if (!config || (config.method || "get").toLowerCase() !== "get") return false;
+  if ((config._readRetries || 0) >= MAX_GET_RETRIES) return false;
+  if (axios.isCancel?.(error) || error.code === "ERR_CANCELED") return false;
+  return !error.response || RETRYABLE_STATUS.has(error.response.status);
+};
+
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const config = error.config;
+
+    if (shouldRetryRead(error)) {
+      config._readRetries = (config._readRetries || 0) + 1;
+      config.timeout = Math.max(config.timeout || 0, RETRY_TIMEOUT_MS);
+      await new Promise((resolve) => setTimeout(resolve, 1500 * config._readRetries));
+      return api(config);
+    }
 
     // Access token rejected: refresh once and retry the request.
     if (

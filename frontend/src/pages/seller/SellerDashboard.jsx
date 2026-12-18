@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import {
@@ -153,8 +153,8 @@ const SellerDashboard = () => {
     },
     {
       title: "Orders This Month",
-      value: String(thisMonth.orders),
-      change: percentChange(thisMonth.orders, lastMonth.orders),
+      value: String(dashboard.orders.this_month ?? thisMonth.orders),
+      change: percentChange(dashboard.orders.this_month ?? thisMonth.orders, dashboard.orders.last_month ?? lastMonth.orders),
       icon: ShoppingBag,
       color: "orange"
     },
@@ -205,7 +205,7 @@ const SellerDashboard = () => {
     }
   ];
 
-  const monthLabel = new Date().toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+  const monthLabel = new Date().toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", month: "long", year: "numeric" });
 
   return (
     <div className="seller-dashboard">
@@ -484,7 +484,7 @@ const SellerDashboard = () => {
                       stroke: "#FFFFFF",
                       strokeWidth: 3
                     }}
-                    dot={false}
+                    dot={{ r: 3, fill: "#1E6BFF", stroke: "#1E6BFF", strokeWidth: 1 }}
                     animationDuration={900}
                   />
 

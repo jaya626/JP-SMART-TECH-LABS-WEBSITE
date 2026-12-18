@@ -133,8 +133,7 @@ app.get("/", (req, res) => {
     res.status(200).json({
         success: true,
         message: "Welcome to JP SMART TECH LABS API",
-        version: env.API_VERSION,
-        environment: env.NODE_ENV
+        version: env.API_VERSION
     });
 });
 

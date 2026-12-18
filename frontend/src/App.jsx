@@ -1,5 +1,5 @@
 ﻿
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Routes, Route } from "react-router-dom";
 
 // Layouts
@@ -8,15 +8,34 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import ScrollToTop from "./components/common/ScrollToTop";
 import RouteMeta from "./components/common/RouteMeta";
 
+// Pages most visitors open next; preloaded in the background once the
+// first page has rendered, so moving between them shows no loading state.
+const loadHome = () => import("./pages/HomePage");
+const loadProducts = () => import("./pages/ProductsPage");
+const loadProductDetails = () => import("./pages/ProductDetailsPage");
+const loadServices = () => import("./pages/ServicesPage");
+const loadCustomization = () => import("./pages/CustomizationPage");
+const loadContact = () => import("./pages/ContactPage");
+const loadCart = () => import("./pages/CartPage");
+const PRELOAD_PAGES = [
+  loadHome,
+  loadProducts,
+  loadProductDetails,
+  loadServices,
+  loadCustomization,
+  loadContact,
+  loadCart,
+];
+
 // Customer Pages
-const HomePage = lazy(() => import("./pages/HomePage"));
+const HomePage = lazy(loadHome);
 const AboutPage = lazy(() => import("./pages/AboutPage"));
-const ProductsPage = lazy(() => import("./pages/ProductsPage"));
-const ServicesPage = lazy(() => import("./pages/ServicesPage"));
+const ProductsPage = lazy(loadProducts);
+const ServicesPage = lazy(loadServices);
 const ServiceDetailPage = lazy(() => import("./pages/ServiceDetailPage"));
-const ContactPage = lazy(() => import("./pages/ContactPage"));
-const ProductDetailsPage = lazy(() => import("./pages/ProductDetailsPage"));
-const CartPage = lazy(() => import("./pages/CartPage"));
+const ContactPage = lazy(loadContact);
+const ProductDetailsPage = lazy(loadProductDetails);
+const CartPage = lazy(loadCart);
 const WishlistPage = lazy(() => import("./pages/WishlistPage"));
 const CheckoutPage = lazy(() => import("./pages/CheckoutPage"));
 const Login = lazy(() => import("./pages/Login"));
@@ -25,7 +44,7 @@ const ResetPasswordPage = lazy(() => import("./pages/ResetPasswordPage"));
 const MaterialsPage = lazy(() => import("./pages/MaterialsPage"));
 const TermsConditionsPage = lazy(() => import("./pages/TermsConditionsPage"));
 const QuotePage = lazy(() => import("./pages/QuotePage"));
-const CustomizationPage = lazy(() => import("./pages/CustomizationPage"));
+const CustomizationPage = lazy(loadCustomization);
 const GalleryPage = lazy(() => import("./pages/GalleryPage"));
 const BulkOrderPage = lazy(() => import("./pages/BulkOrderPage"));
 const PrivacyPolicyPage = lazy(() => import("./pages/PrivacyPolicyPage"));
@@ -62,16 +81,43 @@ const VerifyEmailPage = lazy(() => import("./pages/VerifyEmailPage"));
 const AuthCallbackPage = lazy(() => import("./pages/AuthCallbackPage"));
 
 // Each page is its own chunk, so visitors only download the pages they open.
+// Fast loads show nothing; a slow one shows a thin bar at the top, not a
+// blank "Loading" screen.
+const LOADER_DELAY_MS = 400;
+
 function PageLoader() {
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setVisible(true), LOADER_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
+  if (!visible) return null;
+
   return (
     <div className="route-loader" role="status" aria-live="polite">
-      <span className="route-loader-spinner" aria-hidden="true" />
-      <span className="route-loader-text">Loading...</span>
+      <span className="route-loader-bar" aria-hidden="true" />
+      <span className="sr-only">Loading page</span>
     </div>
   );
 }
 
+function usePreloadPages() {
+  useEffect(() => {
+    const preload = () => PRELOAD_PAGES.forEach((load) => load().catch(() => {}));
+    if ("requestIdleCallback" in window) {
+      const id = window.requestIdleCallback(preload, { timeout: 4000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const timer = setTimeout(preload, 2500);
+    return () => clearTimeout(timer);
+  }, []);
+}
+
 function App() {
+  usePreloadPages();
+
   return (
     <Suspense fallback={<PageLoader />}>
     <ScrollToTop />

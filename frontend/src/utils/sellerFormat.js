@@ -18,7 +18,7 @@ export const formatRupees = (paise, { decimals = false } = {}) =>
 
 export const formatDate = (value, withTime = false) =>
   value
-    ? new Date(value).toLocaleString("en-IN", {
+    ? new Date(value).toLocaleString("en-IN", { timeZone: "Asia/Kolkata",
         day: "numeric",
         month: "short",
         year: "numeric",

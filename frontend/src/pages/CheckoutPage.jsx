@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
 import {
@@ -38,16 +38,14 @@ import { getApiErrorMessage } from "../services/api";
 import useShopCountsStore from "../store/shopCountsStore";
 
 import "../styles/checkout.css";
+import { formatRupeeAmount } from "../utils/money";
 
 /* =========================================
    HELPERS
 ========================================= */
 
 const formatPaise = (paise) =>
-  `₹${(Number(paise || 0) / 100).toLocaleString("en-IN", {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  })}`;
+  `₹${formatRupeeAmount(Number(paise || 0) / 100)}`;
 
 const emptyAddress = {
   fullName: "",

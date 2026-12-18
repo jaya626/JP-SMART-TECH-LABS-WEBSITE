@@ -129,6 +129,26 @@ const chartPalette = [
   "#D8894A",
 ];
 
+// Donut legend drawn below the chart, so long names wrap instead of
+// overlapping the ring.
+const DonutLegend = ({ items, nameKey, valueKey }) => (
+  <ul className="analytics-donut-legend">
+    {items.map((item, index) => (
+      <li key={`${item[nameKey]}-${index}`}>
+        <span
+          className="analytics-donut-swatch"
+          style={{ background: chartPalette[index % chartPalette.length] }}
+          aria-hidden="true"
+        />
+        <span className="analytics-donut-name" title={item[nameKey]}>
+          {item[nameKey]}
+        </span>
+        <strong>{money(item[valueKey])}</strong>
+      </li>
+    ))}
+  </ul>
+);
+
 const formatPeriod = (period) => {
   if (period === "Weekly") return "Last 12 weeks";
   if (period === "Yearly") return "Last 5 years";
@@ -1291,9 +1311,9 @@ export default function SellerAnalytics() {
                     dataKey="grossRevenue"
                     nameKey="product"
                     cx="50%"
-                    cy="45%"
-                    outerRadius={85}
-                    innerRadius={48}
+                    cy="50%"
+                    outerRadius="88%"
+                    innerRadius="52%"
                     paddingAngle={3}
                   >
                     {productReport.map((item, index) => (
@@ -1305,10 +1325,15 @@ export default function SellerAnalytics() {
                   </Pie>
 
                   <Tooltip formatter={(value) => money(value)} />
-                  <Legend />
                 </PieChart>
               </ResponsiveContainer>
             </div>
+
+            <DonutLegend
+              items={productReport}
+              nameKey="product"
+              valueKey="grossRevenue"
+            />
           </div>
         </div>
 
@@ -1628,7 +1653,7 @@ export default function SellerAnalytics() {
 
           <div className="analytics-breakdown-content">
             <div className="analytics-breakdown-chart">
-              <ResponsiveContainer width="100%" height="100%">
+              <ResponsiveContainer width="100%" height={240}>
                 <PieChart>
                   <Pie
                     data={expenseBreakdown}
@@ -1636,8 +1661,8 @@ export default function SellerAnalytics() {
                     nameKey="name"
                     cx="50%"
                     cy="50%"
-                    outerRadius={100}
-                    innerRadius={55}
+                    outerRadius="88%"
+                    innerRadius="52%"
                     paddingAngle={3}
                   >
                     {expenseBreakdown.map((item, index) => (
@@ -1649,9 +1674,9 @@ export default function SellerAnalytics() {
                   </Pie>
 
                   <Tooltip formatter={(value) => money(value)} />
-                  <Legend />
                 </PieChart>
               </ResponsiveContainer>
+              <DonutLegend items={expenseBreakdown} nameKey="name" valueKey="value" />
             </div>
 
             <div className="analytics-breakdown-note">

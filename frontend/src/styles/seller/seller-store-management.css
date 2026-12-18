@@ -986,3 +986,8 @@
     grid-template-columns: 1fr 1fr auto;
   }
 }
+
+/* Four counters fit in one row on wide screens */
+.store-stats-grid {
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+}

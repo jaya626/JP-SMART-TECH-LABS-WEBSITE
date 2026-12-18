@@ -1,10 +1,17 @@
 import { useEffect, useRef } from "react";
-import { Heart, LogIn, X } from "lucide-react";
+import { Heart, LogIn, ShoppingCart, X } from "lucide-react";
 import "./LoginPrompt.css";
 
 // Small dialog shown when a signed-out visitor tries something that needs an
 // account (wishlist, cart). Nothing happens until they choose "Log in".
 function LoginPrompt({ open, action = "continue", onClose, onLogin }) {
+  // Wording and icon follow what the visitor was trying to do.
+  const isWishlist = /wishlist/i.test(action);
+  const Icon = isWishlist ? Heart : ShoppingCart;
+  const reason = isWishlist
+    ? "Sign in to your customer account to save favourites to your wishlist."
+    : "Sign in to your customer account to add products to your cart and keep it across devices.";
+
   const loginRef = useRef(null);
   const previousFocusRef = useRef(null);
   const onCloseRef = useRef(onClose);
@@ -39,10 +46,10 @@ function LoginPrompt({ open, action = "continue", onClose, onLogin }) {
           <X size={18} />
         </button>
         <span className="login-prompt-icon" aria-hidden="true">
-          <Heart size={22} />
+          <Icon size={22} />
         </span>
         <h2 id="login-prompt-title">Log in to {action}</h2>
-        <p>Sign in to your customer account to save favourites and keep your cart across devices.</p>
+        <p>{reason}</p>
         <div className="login-prompt-actions">
           <button type="button" className="login-prompt-secondary" onClick={onClose}>
             Not now

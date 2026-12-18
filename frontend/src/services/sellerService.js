@@ -66,7 +66,8 @@ export const updateSellerReview = (reviewId, changes) => patch(`/seller/reviews/
 // Custom Studio
 export const getCustomRequests = () => get("/seller/custom-requests");
 export const updateCustomRequest = (requestId, changes) => patch(`/seller/custom-requests/${requestId}`, changes);
-export const getCustomRequestFileUrl = (requestId) => get(`/seller/custom-requests/${requestId}/attachment`);
+export const getCustomRequestFileUrl = (requestId, fileIndex = 0) =>
+  get(`/seller/custom-requests/${requestId}/attachment${fileIndex ? `?file=${fileIndex}` : ""}`);
 
 // Home page offer banners (shown on the Coupons page)
 const bannerForm = (banner, image) => {

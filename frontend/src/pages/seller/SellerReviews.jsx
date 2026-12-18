@@ -12,7 +12,7 @@ import {
   CheckCircle,
   Clock,
   Flag,
-  TrendingUp,
+  Download,
   Package,
   ChevronDown,
   Edit3,
@@ -317,7 +317,7 @@ function SellerReviews() {
           className="reviews-export-btn"
           onClick={exportReviews}
         >
-          <TrendingUp size={16} />
+          <Download size={16} />
           Export Reviews
         </button>
       </div>
@@ -346,7 +346,7 @@ function SellerReviews() {
             <RatingStars rating={Math.round(averageRating)} size={13} />
           </div>
 
-          <p>Based on {totalReviews} sample reviews</p>
+          <p>Based on {totalReviews} {totalReviews === 1 ? "review" : "reviews"}</p>
         </div>
 
         <div className="reviews-stat-card">

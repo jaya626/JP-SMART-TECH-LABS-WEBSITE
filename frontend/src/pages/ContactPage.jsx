@@ -64,7 +64,12 @@ function ContactPage() {
   const [isSending, setIsSending] = useState(false);
 
   const handleChange = (e) => {
-    const { name, value } = e.target;
+    const { name } = e.target;
+    // Phone accepts digits, a leading +, spaces, brackets and hyphens only.
+    const value =
+      name === "phone"
+        ? e.target.value.replace(/[^\d+\s()-]/g, "").replace(/(?!^)\+/g, "")
+        : e.target.value;
 
     setFormData((current) => ({
       ...current,
@@ -279,6 +284,7 @@ function ContactPage() {
                       value={formData.phone}
                       onChange={handleChange}
                       autoComplete="tel"
+                      inputMode="tel"
                       maxLength={20}
                       disabled={isSending}
                     />

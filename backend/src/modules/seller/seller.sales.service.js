@@ -2,7 +2,7 @@ const { supabaseAdmin } = require("../../database/supabase");
 const ApiError = require("../../utils/ApiError");
 const { notifyOrderStatus, notifyRefund } = require("../../services/orderEmails");
 const rpcError = require("../../utils/rpcError");
-const { fail, requireRow, getProfilesByIds, isMissingTable } = require("./seller.helpers");
+const { fail, requireRow, getProfilesByIds, isMissingTable, customerName } = require("./seller.helpers");
 
 // Orders count as revenue once paid, unless cancelled.
 const PAID_STATUSES = ["paid", "partially_refunded"];
@@ -31,7 +31,7 @@ const withCustomers = async (orders) => {
     return orders.map((order) => ({
         ...order,
         customer: {
-            name: profiles[order.user_id]?.full_name || order.shipping_address?.full_name || "Customer",
+            name: customerName(profiles[order.user_id], order.shipping_address?.full_name),
             email: profiles[order.user_id]?.email || null,
             phone: profiles[order.user_id]?.phone || order.shipping_address?.phone || null
         }
@@ -239,7 +239,7 @@ const listPayments = async (supabase) => {
             id, order_id, payment_provider, razorpay_order_id, razorpay_payment_id,
             amount_paise, currency, payment_status, payment_method, gateway_metadata,
             failure_reason, paid_at, created_at,
-            orders ( id, order_number, user_id, total_paise ),
+            orders ( id, order_number, user_id, total_paise, shipping_address ),
             refunds ( id, amount_paise, refund_status, refund_reason, requested_at, processed_at )
         `)
         .order("created_at", { ascending: false })
@@ -257,7 +257,10 @@ const listPayments = async (supabase) => {
             ...payment,
             fee_paise: Number(metadata.fee || 0),
             tax_on_fee_paise: Number(metadata.tax || 0),
-            customer: { name: profile.full_name || "Customer", email: profile.email || null }
+            customer: {
+                name: customerName(profile, payment.orders?.shipping_address?.full_name),
+                email: profile.email || null
+            }
         };
     });
 
@@ -621,7 +624,7 @@ const getDashboard = async (supabase) => {
     const [{ data: orders, error: orderError }, inventory, catalogue] = await Promise.all([
         supabase
             .from("orders")
-            .select("id, order_number, user_id, status, payment_status, subtotal_paise, discount_paise, shipping_paise, total_paise, placed_at, order_items ( quantity )")
+            .select("id, order_number, user_id, status, payment_status, subtotal_paise, discount_paise, shipping_paise, total_paise, shipping_address, placed_at, order_items ( quantity )")
             .gte("placed_at", yearAgo.toISOString())
             .order("placed_at", { ascending: false })
             .limit(5000),
@@ -666,9 +669,14 @@ const getDashboard = async (supabase) => {
 
     // Monthly revenue for the last 12 months.
     const months = buildBuckets("monthly", now);
-    const revenueByMonth = months.map((month) => ({ label: month.label, revenue_paise: 0, orders: 0 }));
+    // orders = paid orders (revenue); placed = every order placed, paid or not.
+    const revenueByMonth = months.map((month) => ({ label: month.label, revenue_paise: 0, orders: 0, placed: 0 }));
 
     for (const order of orders || []) {
+        if (order.status !== "cancelled") {
+            const placedIndex = months.indexOf(findBucket(months, new Date(order.placed_at)));
+            if (placedIndex >= 0) revenueByMonth[placedIndex].placed += 1;
+        }
         if (!isRevenueOrder(order)) continue;
         const index = months.indexOf(findBucket(months, new Date(order.placed_at)));
         if (index >= 0) {
@@ -698,7 +706,10 @@ const getDashboard = async (supabase) => {
         },
         orders: {
             total: (orders || []).length,
-            this_month: thisMonth.orders,
+            // Every order placed this month (cash on delivery ones are not paid yet).
+            this_month: thisMonth.placed,
+            last_month: lastMonth.placed,
+            paid_this_month: thisMonth.orders,
             by_status: statusCounts,
             awaiting_action: (statusCounts.pending || 0) + (statusCounts.confirmed || 0) + (statusCounts.processing || 0)
         },

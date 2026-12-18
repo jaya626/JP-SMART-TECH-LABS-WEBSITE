@@ -332,7 +332,7 @@ function SellerPayments() {
                 <p>Review payments received from your customers.</p>
               </div>
               <span className="payments-record-count">
-                {filteredTransactions.length} records
+                {filteredTransactions.length} {filteredTransactions.length === 1 ? "record" : "records"}
               </span>
             </div>
 

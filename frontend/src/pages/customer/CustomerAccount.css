@@ -3939,3 +3939,24 @@ a.account-nav-item {
 .account-welcome-button.secondary:hover {
   background: rgba(255, 255, 255, 0.14);
 }
+
+/* Wide tables scroll inside their card instead of stretching the page */
+.customer-account-main {
+  min-width: 0;
+}
+
+.orders-table-scroll {
+  max-width: 100%;
+}
+
+.customer-orders-table th:last-child,
+.customer-orders-table td:last-child {
+  position: sticky;
+  right: 0;
+  background: var(--jp-surface);
+  box-shadow: -8px 0 12px -10px rgba(var(--jp-shadow-rgb), 0.35);
+}
+
+.customer-orders-table thead th:last-child {
+  background: var(--jp-surface-soft);
+}

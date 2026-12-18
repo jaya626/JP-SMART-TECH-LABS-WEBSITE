@@ -842,3 +842,18 @@
     height: 8px;
   }
 }
+
+/* Link from a service card to its own page */
+.svc-detail-link {
+  align-self: center;
+  margin-left: 4px;
+  color: var(--jp-heading);
+  font-size: var(--jp-text-sm);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.svc-detail-link:hover {
+  color: var(--jp-primary);
+}

@@ -1093,3 +1093,43 @@
   color: var(--jp-heading) !important;
   background: var(--jp-surface-muted) !important;
 }
+
+/* =====================================================
+   QUANTITY PICKER BEFORE ADDING (keep last)
+   Neutral outline so it reads as a choice, not as "in cart";
+   Buy now takes the full row below.
+===================================================== */
+.product-details-page {
+  /* fixed navbar (77px) sits under the in-flow top bar, plus breathing room */
+  padding-top: calc(77px + 28px);
+}
+
+/* Older rules pushed the breadcrumb down another ~55px */
+.product-details-page .product-details-topbar {
+  margin-top: 0 !important;
+  padding-top: 0 !important;
+}
+
+.product-purchase-actions .details-quantity-control.is-picker {
+  background: var(--jp-surface);
+  border-color: var(--jp-border);
+  color: var(--jp-heading);
+}
+
+.details-quantity-control.is-picker button {
+  background: var(--jp-surface-soft);
+}
+
+.details-quantity-control.is-picker span {
+  color: var(--jp-heading);
+}
+
+.product-purchase-actions:has(.is-picker) .details-buy-now {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 700px) {
+  .product-details-page {
+    padding-top: 96px;
+  }
+}

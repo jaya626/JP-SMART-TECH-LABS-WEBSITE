@@ -4,11 +4,13 @@ import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 import HowItWorks from "../components/home/HowItWorks";
 import { CONTACT_WHATSAPP, WHATSAPP_NUMBER } from "../data/contact";
+import { PRINT_MATERIALS } from "../data/printMaterials";
 
 import "../styles/sections.css";
 import "../styles/pages.css";
 
 // The five services, as cards with what is included and where to go next.
+// `detail` names the service page under /services/ where there is one.
 const SERVICES = [
   {
     icon: Box,
@@ -19,6 +21,7 @@ const SERVICES = [
     points: ["Layer resolution down to 0.12 mm", "Materials: PLA, PETG, ABS, TPU, Nylon, Resin", "Instant pricing in our 3D customizer"],
     primary: { label: "Price your model", to: "/customize" },
     secondary: { label: "Request custom quote", to: "/quote" },
+    detail: "3d-model-printing",
   },
   {
     icon: Cog,
@@ -29,6 +32,7 @@ const SERVICES = [
     points: ["Functional mechanical parts and gear assemblies", "High-strength infill for structural parts", "Fast design revisions"],
     primary: { label: "Discuss prototype", to: "/quote" },
     secondary: { label: "View materials", to: "/materials" },
+    detail: "engineering-prototyping",
   },
   {
     icon: Package,
@@ -47,6 +51,7 @@ const SERVICES = [
     text: "Our own catalogue of ready-to-order functional goods: desk organisers, lithophane lamps, custom keychains, home decor and educational items.",
     points: ["Personalised engraving and colour options", "Zero minimum order quantity", "Tested, durable designs for everyday use"],
     primary: { label: "Browse product shop", to: "/shop" },
+    detail: "3d-printed-products",
   },
   {
     icon: Settings2,
@@ -57,6 +62,7 @@ const SERVICES = [
     points: ["Design for additive manufacturing (DfAM) advice", "Strength and infill optimisation", "Application-specific material advice"],
     primary: { label: "Consult our team", to: "/contact" },
     secondary: { label: "Compare materials", to: "/materials" },
+    detail: "materials",
   },
 ];
 
@@ -77,9 +83,9 @@ function ServicesPage() {
               post-process high-precision components in our Coimbatore workshop.
             </p>
             <ul className="page-facts">
-              <li>FDM printing</li>
+              <li>FDM and resin printing</li>
               <li>Layers down to 0.12 mm</li>
-              <li>6 technical materials</li>
+              <li>{PRINT_MATERIALS.length} technical materials</li>
               <li>GST tax invoices</li>
             </ul>
           </div>
@@ -113,6 +119,11 @@ function ServicesPage() {
                     {service.secondary && (
                       <Link to={service.secondary.to} className="jp-btn jp-btn-secondary">
                         {service.secondary.label}
+                      </Link>
+                    )}
+                    {service.detail && (
+                      <Link to={`/services/${service.detail}`} className="svc-detail-link">
+                        Service details
                       </Link>
                     )}
                   </div>

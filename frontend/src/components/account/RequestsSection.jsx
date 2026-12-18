@@ -4,6 +4,7 @@ import { FileUp, Loader2, PenTool, RefreshCw } from "lucide-react";
 
 import { getApiErrorMessage } from "../../services/api";
 import { getMyQuoteRequests } from "../../services/quoteService";
+import { formatRupeeAmount } from "../../utils/money";
 
 // ==========================================
 // MY CUSTOM PRINT REQUESTS
@@ -25,11 +26,11 @@ const STATUS_LABELS = {
 const formatRupees = (paise) =>
   paise === null || paise === undefined
     ? "—"
-    : `₹${(Number(paise) / 100).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+    : `₹${formatRupeeAmount(Number(paise) / 100)}`;
 
 const formatDate = (value) =>
   value
-    ? new Date(value).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
+    ? new Date(value).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric" })
     : "—";
 
 export default function RequestsSection() {

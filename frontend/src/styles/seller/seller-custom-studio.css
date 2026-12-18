@@ -1169,3 +1169,66 @@
   background: rgba(var(--jp-primary-rgb), 0.08);
 }
 .custom-bulk-details a { color: var(--jp-heading); }
+
+/* =========================================
+   TABLE FITS THE PAGE (keep last)
+========================================= */
+
+.custom-table {
+  min-width: 900px;
+}
+
+.custom-table td {
+  white-space: normal;
+}
+
+.custom-table th:last-child,
+.custom-table td:last-child {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  background: var(--jp-surface);
+  box-shadow: -8px 0 12px -10px rgba(var(--jp-shadow-rgb), 0.35);
+}
+
+.custom-table thead th:last-child {
+  background: var(--jp-surface-soft);
+}
+
+/* Every uploaded model in a multi-file request, each with its own download */
+.custom-file-list {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.custom-file-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--jp-border);
+  border-radius: 10px;
+  background: var(--jp-surface);
+}
+
+.custom-file-list li > div {
+  display: grid;
+  min-width: 0;
+}
+
+.custom-file-list strong {
+  overflow: hidden;
+  color: var(--jp-heading);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.custom-file-list span {
+  color: var(--jp-muted);
+  font-size: 12px;
+}

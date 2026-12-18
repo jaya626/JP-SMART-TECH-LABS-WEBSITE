@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { LockKeyhole } from "lucide-react";
 import "../styles/Login.css";
 
 import { clearAuthSession, getApiErrorMessage } from "../services/api";
@@ -134,7 +135,7 @@ export default function ResetPasswordPage() {
               <label htmlFor="reset-password">New Password</label>
 
               <div className="login-input-wrap">
-                <span className="input-icon" aria-hidden="true">♙</span>
+                <LockKeyhole className="input-icon" size={18} strokeWidth={1.8} aria-hidden="true" />
 
                 <input
                   id="reset-password"
@@ -170,7 +171,7 @@ export default function ResetPasswordPage() {
               <label htmlFor="reset-confirm-password">Confirm Password</label>
 
               <div className="login-input-wrap">
-                <span className="input-icon" aria-hidden="true">♙</span>
+                <LockKeyhole className="input-icon" size={18} strokeWidth={1.8} aria-hidden="true" />
 
                 <input
                   id="reset-confirm-password"

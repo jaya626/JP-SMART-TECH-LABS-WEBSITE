@@ -97,6 +97,15 @@ const QUOTABLE = ["submitted", "under_review", "quoted"];
    VIEW MODEL
 ========================================= */
 
+// Bytes as "284 KB" / "1.4 MB"; text values (older requests) pass through.
+const formatFileSize = (value) => {
+  const bytes = Number(value);
+  if (!Number.isFinite(bytes) || bytes <= 0) return value ? String(value) : "";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+};
+
 // Customer forms may nest print settings; read them defensively.
 const pick = (source, ...keys) => {
   for (const key of keys) {
@@ -132,6 +141,16 @@ const toViewRequest = (request) => {
     customerNotes: pick(requirements, "notes"),
     requiredDate: pick(requirements, "requiredDate", "required_date", "deadline"),
     hasFile: Boolean(request.attachment_path),
+    // Requests with several models list every file (with that part's settings).
+    files: Array.isArray(requirements.files)
+      ? requirements.files.map((file, index) => ({
+          index,
+          name: file.name || file.path?.split("/").pop() || `File ${index + 1}`,
+          size: file.size || null,
+          material: file.material || null,
+          quantity: file.quantity || null,
+        }))
+      : [],
     fileName,
     fileType: extension,
     fileSize: pick(requirements, "fileSize", "file_size"),
@@ -283,10 +302,10 @@ export default function SellerCustomStudio() {
     setRejecting(false);
   };
 
-  const downloadFile = async (request) => {
+  const downloadFile = async (request, fileIndex = 0) => {
     setBusy(true);
     try {
-      const { url } = await getCustomRequestFileUrl(request.id);
+      const { url } = await getCustomRequestFileUrl(request.id, fileIndex);
       window.open(url, "_blank", "noopener");
     } catch (error) {
       showNotice(getApiErrorMessage(error, "Unable to download the file."), "error");
@@ -530,7 +549,7 @@ export default function SellerCustomStudio() {
           </div>
 
           <span className="custom-result-count">
-            {filteredRequests.length} requests
+            {filteredRequests.length} {filteredRequests.length === 1 ? "request" : "requests"}
           </span>
 
         </div>
@@ -600,7 +619,7 @@ export default function SellerCustomStudio() {
                         {request.fileType && (
                           <small>
                             {request.fileType}
-                            {request.fileSize ? ` · ${request.fileSize}` : ""}
+                            {request.fileSize ? ` · ${formatFileSize(request.fileSize)}` : ""}
                           </small>
                         )}
                       </div>
@@ -752,7 +771,7 @@ export default function SellerCustomStudio() {
                     <strong>{selectedRequest.fileName || "No model uploaded"}</strong>
                     <span>
                       {selectedRequest.fileType || "N/A"}
-                      {selectedRequest.fileSize ? ` · ${selectedRequest.fileSize}` : ""}
+                      {selectedRequest.fileSize ? ` · ${formatFileSize(selectedRequest.fileSize)}` : ""}
                     </span>
                   </div>
 
@@ -769,6 +788,35 @@ export default function SellerCustomStudio() {
                     <span className="custom-model-label">3D MODEL</span>
                   )}
                 </div>
+
+                {selectedRequest.files.length > 1 && (
+                  <ul className="custom-file-list" aria-label="Uploaded models">
+                    {selectedRequest.files.map((file) => (
+                      <li key={file.index}>
+                        <div>
+                          <strong>{file.name}</strong>
+                          <span>
+                            {[
+                              file.size ? formatFileSize(file.size) : null,
+                              file.material,
+                              file.quantity ? `Qty ${file.quantity}` : null,
+                            ].filter(Boolean).join(" · ") || "—"}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          className="custom-secondary-button"
+                          onClick={() => downloadFile(selectedRequest, file.index)}
+                          disabled={busy}
+                          aria-label={`Download ${file.name}`}
+                        >
+                          <Download size={15} />
+                          Download
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
 
                 <p className="custom-description">
                   {selectedRequest.description || "No description provided."}

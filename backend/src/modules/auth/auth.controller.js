@@ -16,6 +16,8 @@ const getBearerToken = (req) => {
 
 const register = async (req, res, next) => {
     try {
+        await verifyTurnstileToken(req.body.captchaToken, req.ip);
+
         const result = await authService.registerCustomer({
             fullName: req.body.fullName,
             email: req.body.email,

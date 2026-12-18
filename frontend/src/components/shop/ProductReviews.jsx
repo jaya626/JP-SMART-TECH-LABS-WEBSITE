@@ -17,7 +17,7 @@ import ReviewForm from "./ReviewForm";
 const PAGE_SIZE = 10;
 
 const formatDate = (value) =>
-  new Date(value).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  new Date(value).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric" });
 
 function Stars({ value, size = 16 }) {
   return (

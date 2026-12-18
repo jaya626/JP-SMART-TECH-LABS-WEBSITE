@@ -30,6 +30,7 @@ import {
 import { getApiErrorMessage } from "../../services/api";
 import { SellerError, SellerLoading } from "../../components/seller/SellerState";
 import CustomPrintPricing from "../../components/seller/CustomPrintPricing";
+import { DEFAULT_PRICING } from "../../services/customPrintService";
 
 const ZONE_TYPES = [
   { value: "pincode", label: "PIN Code" },
@@ -387,7 +388,7 @@ export default function SellerStoreManagement() {
   const tabs = [
     { id: "payments", label: "Payment Methods", icon: CreditCard },
     { id: "shipping", label: "Shipping Charge", icon: Package },
-    { id: "filaments", label: "Filament Settings", icon: Layers },
+    { id: "filaments", label: "Filament Spools", icon: Layers },
     { id: "print-pricing", label: "Custom Print Pricing", icon: Calculator },
     { id: "delivery", label: "Delivery Locations", icon: MapPin },
   ];
@@ -395,6 +396,8 @@ export default function SellerStoreManagement() {
   const enabledPayments = payments.filter((item) => item.enabled).length;
   const enabledFilaments = filaments.filter((item) => item.enabled).length;
   const enabledLocations = locations.filter((item) => item.enabled).length;
+  // Materials the customise page prices (Custom Print Pricing tab).
+  const printMaterials = printPricing?.materials || DEFAULT_PRICING.materials;
 
   if (loading) {
     return (
@@ -441,12 +444,25 @@ export default function SellerStoreManagement() {
           <div><span>Active Payment Methods</span><strong>{enabledPayments}/{payments.length}</strong></div>
         </div>
         <div className="store-stat-card">
+          <span className="store-stat-icon orange"><Calculator /></span>
+          <div>
+            <span>Custom Print Materials</span>
+            <strong>{printMaterials.filter((item) => item.enabled).length}/{printMaterials.length}</strong>
+          </div>
+        </div>
+        <div className="store-stat-card">
           <span className="store-stat-icon orange"><Layers /></span>
-          <div><span>Active Filament Options</span><strong>{enabledFilaments}/{filaments.length}</strong></div>
+          <div>
+            <span>Filament Spools for Sale</span>
+            <strong>{filaments.length ? `${enabledFilaments}/${filaments.length}` : "None"}</strong>
+          </div>
         </div>
         <div className="store-stat-card">
           <span className="store-stat-icon blue"><Truck /></span>
-          <div><span>Active Delivery Rules</span><strong>{enabledLocations}/{locations.length}</strong></div>
+          <div>
+            <span>Delivery Rules</span>
+            <strong>{locations.length ? `${enabledLocations}/${locations.length}` : "All India"}</strong>
+          </div>
         </div>
       </div>
 
@@ -582,7 +598,7 @@ export default function SellerStoreManagement() {
               <Search size={17} />
               <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search filament or color..." />
             </div>
-            <span className="store-result-count">{filteredFilaments.length} options</span>
+            <span className="store-result-count">{filteredFilaments.length} {filteredFilaments.length === 1 ? "option" : "options"}</span>
           </div>
 
           <div className="store-table-wrap">
@@ -660,7 +676,7 @@ export default function SellerStoreManagement() {
               <Search size={17} />
               <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search PIN code, city or area..." />
             </div>
-            <span className="store-result-count">{filteredLocations.length} rules</span>
+            <span className="store-result-count">{filteredLocations.length} {filteredLocations.length === 1 ? "rule" : "rules"}</span>
           </div>
 
           <div className="store-table-wrap">

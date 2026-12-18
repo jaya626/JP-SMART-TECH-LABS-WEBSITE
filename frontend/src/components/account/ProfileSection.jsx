@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import SecuritySection from "./SecuritySection";
 import {
   UserRound,
@@ -22,7 +22,7 @@ const toForm = (profile) => ({
 
 const formatDate = (value) =>
   value
-    ? new Date(value).toLocaleDateString("en-IN", {
+    ? new Date(value).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata",
         day: "numeric",
         month: "long",
         year: "numeric",

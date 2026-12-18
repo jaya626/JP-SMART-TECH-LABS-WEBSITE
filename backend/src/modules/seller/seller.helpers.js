@@ -53,6 +53,10 @@ const getProfilesByIds = async (ids) => {
     return Object.fromEntries((data || []).map((profile) => [profile.id, profile]));
 };
 
+// A customer's name for seller pages: profile name, else the start of their email.
+const customerName = (profile, fallback = "") =>
+    profile?.full_name?.trim() || fallback?.trim?.() || profile?.email?.split("@")[0] || "Customer";
+
 const slugify = (value) =>
     String(value || "")
         .toLowerCase()
@@ -70,6 +74,7 @@ module.exports = {
     fail,
     requireRow,
     getProfilesByIds,
+    customerName,
     slugify,
     cleanSearch
 };

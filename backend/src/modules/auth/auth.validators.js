@@ -52,6 +52,16 @@ const normalizePhone = (value) => {
 // CUSTOMER REGISTRATION VALIDATION
 // ==========================================
 
+// Cloudflare Turnstile token (checked in the controller when configured)
+const captchaTokenRule = () =>
+    body("captchaToken")
+        .optional({ values: "falsy" })
+        .isString()
+        .withMessage("Invalid security verification token")
+        .bail()
+        .isLength({ max: 4096 })
+        .withMessage("Invalid security verification token");
+
 const registerValidationRules = [
     body("fullName")
         .isString()
@@ -78,7 +88,9 @@ const registerValidationRules = [
 
     newPasswordRule(),
 
-    confirmPasswordRule()
+    confirmPasswordRule(),
+
+    captchaTokenRule()
 ];
 
 // ==========================================
@@ -159,13 +171,7 @@ const loginValidationRules = [
         .isIn(["customer", "seller"])
         .withMessage("Account type must be customer or seller"),
 
-    body("captchaToken")
-        .optional({ values: "falsy" })
-        .isString()
-        .withMessage("Invalid security verification token")
-        .bail()
-        .isLength({ max: 4096 })
-        .withMessage("Invalid security verification token")
+    captchaTokenRule()
 ];
 
 // ==========================================

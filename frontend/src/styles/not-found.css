@@ -1,0 +1,92 @@
+/* 404 page: clears the fixed header, one centred card */
+
+.not-found-page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 70vh;
+  padding: 130px 20px 70px;
+  background:
+    radial-gradient(circle at 25% 30%, rgba(var(--jp-primary-rgb), 0.14), transparent 40%),
+    var(--jp-bg);
+  font-family: var(--jp-font);
+}
+
+.not-found-card {
+  width: 100%;
+  max-width: 560px;
+  padding: 36px 30px;
+  border: 1px solid var(--jp-border);
+  border-radius: 20px;
+  background: var(--jp-surface);
+  box-shadow: 0 20px 50px rgba(var(--jp-shadow-rgb), 0.1);
+  text-align: center;
+}
+
+.not-found-code {
+  margin: 0;
+  color: var(--jp-primary);
+  font-family: var(--jp-font-display);
+  font-size: clamp(64px, 12vw, 96px);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+.not-found-card h1 {
+  margin: 10px 0 8px;
+  color: var(--jp-heading);
+  font-size: clamp(22px, 3vw, 28px);
+}
+
+.not-found-text {
+  margin: 0 auto;
+  max-width: 42ch;
+  color: var(--jp-muted);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.not-found-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.not-found-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 0 16px;
+  border: 1px solid var(--jp-border);
+  border-radius: 10px;
+  background: var(--jp-surface);
+  color: var(--jp-heading);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.not-found-button:hover {
+  border-color: var(--jp-primary);
+  color: var(--jp-primary);
+}
+
+.not-found-button.primary {
+  border-color: var(--jp-primary);
+  background: var(--jp-primary);
+  color: var(--jp-on-primary);
+}
+
+.not-found-button.primary:hover {
+  background: var(--jp-primary-hover);
+  color: var(--jp-on-primary);
+}
+
+.not-found-button:focus-visible {
+  outline: 2px solid var(--jp-primary);
+  outline-offset: 2px;
+}

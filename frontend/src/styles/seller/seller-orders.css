@@ -1571,3 +1571,31 @@
   font-size: 13px;
   font-weight: 600;
 }
+
+/* =========================================
+   TABLE FITS THE PAGE (keep last)
+   Narrower minimum, wrapping text and a pinned Action column so the
+   last column is never cut off on laptop screens.
+========================================= */
+
+.orders-table,
+.seller-content .orders-table {
+  min-width: 860px;
+}
+
+.orders-table td {
+  white-space: normal;
+}
+
+.orders-table th:last-child,
+.orders-table td:last-child {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  background: var(--jp-surface);
+  box-shadow: -8px 0 12px -10px rgba(var(--jp-shadow-rgb), 0.35);
+}
+
+.orders-table thead th:last-child {
+  background: var(--jp-surface-soft);
+}

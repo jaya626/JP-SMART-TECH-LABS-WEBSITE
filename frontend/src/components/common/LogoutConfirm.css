@@ -1,0 +1,99 @@
+.logout-confirm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(var(--jp-tint-rgb), 0.58);
+  backdrop-filter: blur(5px);
+}
+
+.logout-confirm-modal {
+  width: 100%;
+  max-width: 380px;
+  padding: 30px 26px;
+  border: 1px solid var(--jp-border);
+  border-radius: 18px;
+  background: var(--jp-surface);
+  color: var(--jp-text);
+  text-align: center;
+  box-shadow: 0 20px 60px rgba(var(--jp-shadow-rgb), 0.2);
+}
+
+.logout-confirm-icon {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  margin: 0 auto 16px;
+  border-radius: 50%;
+  background: var(--jp-surface-soft);
+  color: var(--jp-heading);
+}
+
+.logout-confirm-modal h2 {
+  margin: 0;
+  color: var(--jp-heading);
+  font-size: 20px;
+}
+
+.logout-confirm-modal p {
+  margin: 10px 0 22px;
+  color: var(--jp-muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.logout-confirm-modal .logout-confirm-error {
+  margin-top: -10px;
+  color: var(--jp-danger);
+}
+
+.logout-confirm-actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+
+.logout-confirm-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 120px;
+  padding: 11px 16px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.logout-confirm-cancel {
+  border: 1px solid var(--jp-border);
+  background: var(--jp-surface);
+  color: var(--jp-heading);
+}
+
+.logout-confirm-ok {
+  border: 1px solid var(--jp-primary);
+  background: var(--jp-primary);
+  color: var(--jp-on-primary);
+}
+
+.logout-confirm-actions button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.logout-confirm-actions button:focus-visible {
+  outline: 2px solid var(--jp-blue);
+  outline-offset: 2px;
+}
+
+@media (max-width: 420px) {
+  .logout-confirm-actions {
+    flex-direction: column;
+  }
+}

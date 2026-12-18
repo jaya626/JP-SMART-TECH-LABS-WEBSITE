@@ -63,7 +63,7 @@ export async function downloadCartCatalogue(items, { subtotalPaise = 0 } = {}) {
   const M = 14;
   const right = W - M;
   const origin = window.location.origin;
-  const today = new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+  const today = new Date().toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric" });
   let page = 1;
 
   const text = (value, x, y, options = {}) => pdf.text(String(value ?? ""), x, y, options);

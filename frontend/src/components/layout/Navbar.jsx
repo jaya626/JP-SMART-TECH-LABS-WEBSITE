@@ -7,6 +7,7 @@ import { NavLink, Link, useLocation, useNavigate } from "react-router-dom";
 import ThemeToggle from "../common/ThemeToggle";
 import BrandLogo from "../common/BrandLogo";
 import TopBar from "./TopBar";
+import LogoutConfirm from "../common/LogoutConfirm";
 import "./Navbar.css";
 
 // Pages that need a signed-in account; logging out there returns home.
@@ -69,9 +70,18 @@ function MenuIcon({ open }) {
       className={open ? "menu-icon open" : "menu-icon"}
       aria-hidden="true"
     >
-      <path d="M4 7h16" />
-      <path d="M4 12h16" />
-      <path d="M4 17h16" />
+      {open ? (
+        <>
+          <path d="M6 6l12 12" />
+          <path d="M18 6L6 18" />
+        </>
+      ) : (
+        <>
+          <path d="M4 7h16" />
+          <path d="M4 12h16" />
+          <path d="M4 17h16" />
+        </>
+      )}
     </svg>
   );
 }
@@ -80,6 +90,7 @@ function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [confirmLogout, setConfirmLogout] = useState(false);
   const profileRef = useRef(null);
   const navigate = useNavigate();
   const location = useLocation();
@@ -166,6 +177,11 @@ function Navbar() {
     setProfileOpen(false);
   };
 
+  const askLogout = () => {
+    setConfirmLogout(true);
+    setProfileOpen(false);
+  };
+
   const handleLogout = async () => {
     if (isLoggingOut) return;
 
@@ -176,6 +192,7 @@ function Navbar() {
       await logoutUser();
     } finally {
       setIsLoggingOut(false);
+      setConfirmLogout(false);
       closeMenus();
 
       if (PROTECTED_PREFIXES.some((path) => location.pathname.startsWith(path))) {
@@ -220,6 +237,14 @@ function Navbar() {
           ))}
 
           {/* Shown inside the mobile menu only */}
+          <NavLink
+            to="/about"
+            className={({ isActive }) => `nav-link nav-link-about ${isActive ? "active" : ""}`}
+            onClick={closeMenus}
+          >
+            About us
+          </NavLink>
+
           <NavLink
             to="/bulk-order"
             className={({ isActive }) => `nav-link nav-link-bulk ${isActive ? "active" : ""}`}
@@ -370,7 +395,7 @@ function Navbar() {
                       type="button"
                       className="profile-menu-item profile-logout-item"
                       role="menuitem"
-                      onClick={handleLogout}
+                      onClick={askLogout}
                       disabled={isLoggingOut}
                     >
                       <span>{isLoggingOut ? "Logging out..." : "Log Out"}</span>
@@ -426,6 +451,12 @@ function Navbar() {
         </div>
       </div>
     </header>
+    <LogoutConfirm
+      open={confirmLogout}
+      busy={isLoggingOut}
+      onCancel={() => setConfirmLogout(false)}
+      onConfirm={handleLogout}
+    />
     </>
   );
 }

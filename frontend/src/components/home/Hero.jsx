@@ -50,7 +50,7 @@ function Hero() {
                 Upload STL / price print <span aria-hidden="true">→</span>
               </Link>
               <Link to="/about" className="hero-secondary-btn">
-                Meet our makers
+                About our workshop
               </Link>
             </div>
           </div>

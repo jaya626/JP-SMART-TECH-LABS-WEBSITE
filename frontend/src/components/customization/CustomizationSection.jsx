@@ -301,7 +301,7 @@ function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
   const applyToAll = () => {
     if (!selected) return;
     setModels((current) => current.map((model) => ({ ...model, settings: { ...selected.settings } })));
-    setNotice(`${selected.name}'s options now apply to all ${models.length} files.`);
+    setNotice(`${selected.name}'s options now apply to all ${models.length} ${models.length === 1 ? "file" : "files"}.`);
     window.setTimeout(() => setNotice(""), 3000);
   };
 
@@ -436,6 +436,7 @@ function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
             accept=".stl,model/stl"
             multiple
             hidden
+            aria-label="Upload STL files"
             onChange={(event) => {
               addFiles(event.target.files);
               event.target.value = "";

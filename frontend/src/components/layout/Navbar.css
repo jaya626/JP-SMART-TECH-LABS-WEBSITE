@@ -72,6 +72,7 @@
   border-color: var(--jp-primary);
 }
 
+.navbar-links .nav-link-about,
 .navbar-links .nav-link-bulk,
 .navbar-links .nav-link-wishlist {
   display: none !important;
@@ -364,7 +365,7 @@
 }
 
 .menu-toggle.active .menu-icon {
-  transform: rotate(90deg);
+  transform: none;
 }
 
 /* =========================================
@@ -441,6 +442,10 @@
 
   .navbar-links a.active::after {
     display: none;
+  }
+
+  .navbar-links .nav-link-about {
+    display: flex !important;
   }
 
   .navbar-links .nav-link-bulk {

@@ -1,4 +1,4 @@
-﻿import { Link } from "react-router-dom";
+import { Link } from "react-router-dom";
 import {
   Package,
   Truck,
@@ -26,6 +26,7 @@ const pad = (value) => String(value).padStart(2, "0");
 
 const AccountOverview = ({
   profile,
+  displayName: givenName,
   orders = [],
   ordersLoading,
   ordersError,
@@ -33,8 +34,10 @@ const AccountOverview = ({
   cartCount = 0,
   onNavigate,
 }) => {
-  const displayName = profile?.full_name?.trim() || "Customer";
-  const firstName = displayName.split(" ")[0];
+  const displayName = givenName || profile?.full_name?.trim() || "Customer";
+  // "MADHANRAJ V" -> "Madhanraj"
+  const first = displayName.split(" ")[0];
+  const firstName = first === first.toUpperCase() ? first.charAt(0) + first.slice(1).toLowerCase() : first;
 
   const activeOrders = orders.filter((order) =>
     ACTIVE_ORDER_STATUSES.includes(order.status)
@@ -268,7 +271,7 @@ const AccountOverview = ({
             <span>Member Since</span>
             <strong>
               {profile?.created_at
-                ? new Date(profile.created_at).toLocaleDateString("en-IN", {
+                ? new Date(profile.created_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata",
                     month: "short",
                     year: "numeric",
                   })

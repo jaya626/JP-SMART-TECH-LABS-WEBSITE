@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ShoppingBag,
@@ -24,17 +24,18 @@ import useShopCountsStore from "../store/shopCountsStore";
 import { downloadCartCatalogue } from "../utils/cartCatalogue";
 
 import "../styles/cart.css";
+import { formatRupeeAmount } from "../utils/money";
 
 const MAX_CART_QUANTITY = 99;
+// Fast taps on +/- are batched into one request after this pause.
+const QUANTITY_SAVE_DELAY_MS = 400;
 
 /* =========================================
    HELPERS
 ========================================= */
 
 const formatPaise = (paise) =>
-  `₹${(Number(paise || 0) / 100).toLocaleString("en-IN", {
-    maximumFractionDigits: 2,
-  })}`;
+  `₹${formatRupeeAmount(Number(paise || 0) / 100)}`;
 
 // The cart API returns live prices, images and material for each line.
 function normalizeCartItem(item) {
@@ -69,6 +70,10 @@ export default function CartPage() {
   const [pendingIds, setPendingIds] = useState(() => new Set());
   const [clearing, setClearing] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  // Items whose new quantity is shown already but not yet saved.
+  const [syncingIds, setSyncingIds] = useState(() => new Set());
+  const quantityTimers = useRef(new Map());
+  const wantedQuantity = useRef(new Map());
 
   /* ---------------------------------------
      FETCH CUSTOMER CART
@@ -142,12 +147,79 @@ export default function CartPage() {
     }
   };
 
-  const handleUpdateQuantity = (itemId, quantity) =>
-    runItemAction(
-      itemId,
-      () => updateCartItem(itemId, quantity),
-      "Unable to update cart quantity."
+  // Quantity changes show at once; the save runs in the background.
+  const setItemSyncing = (itemId, syncing) => {
+    setSyncingIds((current) => {
+      if (current.has(itemId) === syncing) return current;
+      const next = new Set(current);
+      if (syncing) next.add(itemId);
+      else next.delete(itemId);
+      return next;
+    });
+  };
+
+  const saveQuantity = async (itemId) => {
+    quantityTimers.current.delete(itemId);
+
+    try {
+      // Keep saving until the server has the latest tapped value.
+      let sent;
+      while (wantedQuantity.current.get(itemId) !== sent) {
+        sent = wantedQuantity.current.get(itemId);
+        await updateCartItem(itemId, sent);
+      }
+      wantedQuantity.current.delete(itemId);
+      if (quantityTimers.current.size === 0) {
+        await fetchCartData({ silent: true });
+      }
+    } catch (actionError) {
+      console.error("Cart action error:", actionError);
+      wantedQuantity.current.delete(itemId);
+      setError(getApiErrorMessage(actionError, "Unable to update cart quantity."));
+      await fetchCartData({ silent: true });
+    } finally {
+      if (!quantityTimers.current.has(itemId)) setItemSyncing(itemId, false);
+    }
+  };
+
+  const handleUpdateQuantity = (itemId, quantity) => {
+    if (clearing || pendingIds.has(itemId)) return;
+
+    const next = Math.min(MAX_CART_QUANTITY, Math.max(1, quantity));
+    setError("");
+
+    setCartProducts((items) =>
+      items.map((item) =>
+        item.id === itemId
+          ? {
+              ...item,
+              quantity: next,
+              linePaise:
+                item.unitPaise == null ? item.linePaise : item.unitPaise * next,
+            }
+          : item
+      )
     );
+
+    const alreadySaving = wantedQuantity.current.has(itemId) &&
+      !quantityTimers.current.has(itemId);
+    wantedQuantity.current.set(itemId, next);
+    setItemSyncing(itemId, true);
+
+    // A save already running picks up the new value when it finishes.
+    if (alreadySaving) return;
+
+    clearTimeout(quantityTimers.current.get(itemId));
+    quantityTimers.current.set(
+      itemId,
+      setTimeout(() => saveQuantity(itemId), QUANTITY_SAVE_DELAY_MS)
+    );
+  };
+
+  useEffect(() => {
+    const timers = quantityTimers.current;
+    return () => timers.forEach((timer) => clearTimeout(timer));
+  }, []);
 
   const handleRemoveItem = (itemId) =>
     runItemAction(
@@ -197,10 +269,22 @@ export default function CartPage() {
      CART CALCULATIONS (from the server summary)
   --------------------------------------- */
 
-  const subtotalPaise = summary?.subtotal_paise ?? 0;
-  const totalItems =
-    summary?.item_count ??
-    cartProducts.reduce((total, item) => total + item.quantity, 0);
+  const isSyncing = syncingIds.size > 0;
+  // While quantities are saving, total the visible lines locally.
+  const localSubtotalPaise = cartProducts.reduce(
+    (total, item) => total + (item.unavailable ? 0 : Number(item.linePaise || 0)),
+    0
+  );
+  const subtotalPaise = isSyncing
+    ? localSubtotalPaise
+    : summary?.subtotal_paise ?? 0;
+  const localItemCount = cartProducts.reduce(
+    (total, item) => total + item.quantity,
+    0
+  );
+  const totalItems = isSyncing
+    ? localItemCount
+    : summary?.item_count ?? localItemCount;
   const hasUnavailableProducts = cartProducts.some((item) => item.unavailable);
   const hasPriceChanges = cartProducts.some((item) => item.priceChanged);
   const isCartEmpty = cartProducts.length === 0;
@@ -411,7 +495,7 @@ export default function CartPage() {
                             <button
                               type="button"
                               className="jp-remove-item"
-                              disabled={pending}
+                              disabled={pending || syncingIds.has(item.id)}
                               onClick={() => handleRemoveItem(item.id)}
                               aria-label={`Remove ${item.name} from cart`}
                             >
@@ -425,6 +509,11 @@ export default function CartPage() {
 
                         <strong className="jp-cart-line-total">
                           {item.unavailable ? "—" : formatPaise(item.linePaise)}
+                          {syncingIds.has(item.id) && (
+                            <small className="jp-cart-saving" role="status">
+                              Saving…
+                            </small>
+                          )}
                         </strong>
                       </article>
                     );
@@ -442,7 +531,7 @@ export default function CartPage() {
                       type="button"
                       className="jp-remove-item"
                       onClick={handleClearCart}
-                      disabled={clearing || pendingIds.size > 0}
+                      disabled={clearing || pendingIds.size > 0 || isSyncing}
                     >
                       <Trash2 size={13} />
                       {clearing ? "Clearing..." : "Clear Cart"}
@@ -496,13 +585,15 @@ export default function CartPage() {
                     <Link
                       to="/checkout"
                       className="jp-cart-checkout"
-                      aria-disabled={pendingIds.size > 0 || clearing}
+                      aria-disabled={pendingIds.size > 0 || clearing || isSyncing}
                       onClick={(event) => {
                         // Wait for quantity changes to finish first.
-                        if (pendingIds.size > 0 || clearing) event.preventDefault();
+                        if (pendingIds.size > 0 || clearing || isSyncing) {
+                          event.preventDefault();
+                        }
                       }}
                     >
-                      Proceed to Checkout
+                      {isSyncing ? "Saving cart…" : "Proceed to Checkout"}
                     </Link>
                   )}
 

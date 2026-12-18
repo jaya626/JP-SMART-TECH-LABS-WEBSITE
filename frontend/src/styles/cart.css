@@ -929,3 +929,12 @@
     justify-content: flex-start;
   }
 }
+
+/* Quantity saving in the background */
+.jp-cart-saving {
+  display: block;
+  margin-top: 2px;
+  color: var(--jp-muted);
+  font-size: 11px;
+  font-weight: 500;
+}

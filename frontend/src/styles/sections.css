@@ -313,3 +313,11 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Contact details wrap instead of being cut off (e.g. the email address) */
+.home-contact-ways small {
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}

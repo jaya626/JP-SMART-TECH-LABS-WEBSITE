@@ -10,25 +10,37 @@ import { getProducts } from "../services/productService";
 import { getApiErrorMessage } from "../services/api";
 
 import ContactClose from "../components/home/ContactClose";
+import { PRINT_MATERIALS } from "../data/printMaterials";
 
 import "../styles/pages.css";
 import "../styles/gallery.css";
 
-// Photos of our printed work, taken from the products in the shop:
-// every image of every active product, so new uploads appear here too.
-const toGalleryItems = (products) =>
-  products.flatMap((product) =>
-    (product.product_images || [])
-      .filter((image) => image.image_url)
-      .map((image) => ({
-        id: image.id,
-        src: image.image_url,
-        alt: image.alt_text || product.name,
-        title: product.name,
-        caption: product.categories?.name || "",
-        link: `/product/${product.id}`,
-      }))
-  );
+const MATERIAL_NAMES = PRINT_MATERIALS.map((material) => material.name).join(", ");
+
+// One picture per product in the shop (its main image), so a product with
+// several photos is not repeated; new products appear here automatically.
+const toGalleryItems = (products) => {
+  const seenUrls = new Set();
+
+  return products.flatMap((product) => {
+    const image = [...(product.product_images || [])]
+      .filter((item) => item.image_url && !seenUrls.has(item.image_url))
+      .sort((a, b) => Number(b.is_primary) - Number(a.is_primary) ||
+        Number(a.sort_order || 0) - Number(b.sort_order || 0))[0];
+
+    if (!image) return [];
+    seenUrls.add(image.image_url);
+
+    return [{
+      id: image.id,
+      src: image.image_url,
+      alt: image.alt_text || product.name,
+      title: product.name,
+      caption: product.categories?.name || "",
+      link: `/product/${product.id}`,
+    }];
+  });
+};
 
 export default function GalleryPage() {
   const [items, setItems] = useState([]);
@@ -84,13 +96,13 @@ export default function GalleryPage() {
             </nav>
             <h1>Our work and print gallery</h1>
             <p>
-              Real parts and ready-made products printed in our Coimbatore workshop. Select
-              any photo to see it larger and open the product to order one.
+              Products from our shop, made to order in our Coimbatore workshop. Select
+              any picture to see it larger and open the product to order one.
             </p>
             <ul className="page-facts">
               <li>100% in-house printed</li>
-              <li>{items.length} photos</li>
-              <li>PLA, PETG, ABS, TPU</li>
+              {!isLoading && <li>{items.length} {items.length === 1 ? "product" : "products"}</li>}
+              <li>{MATERIAL_NAMES}</li>
             </ul>
           </div>
         </section>
@@ -113,7 +125,7 @@ export default function GalleryPage() {
                 </button>
               ))}
             </div>
-            <span className="shop-count">Showing {shown.length} photos</span>
+            <span className="shop-count">Showing {shown.length} of {items.length}</span>
           </div>
         )}
 

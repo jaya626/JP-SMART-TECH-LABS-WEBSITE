@@ -1,4 +1,4 @@
-﻿
+
 import {
   useCallback,
   useEffect,
@@ -38,6 +38,10 @@ import {
 } from "../services/wishlistService";
 
 import "../styles/products.css";
+import { formatRupeeAmount } from "../utils/money";
+import { PRINT_MATERIALS } from "../data/printMaterials";
+
+const PRINT_MATERIAL_NAMES = PRINT_MATERIALS.map((material) => material.name).join(", ");
 
 /* =========================================
    CONFIGURATION
@@ -204,9 +208,7 @@ const normalizeProduct = (product) => {
 };
 
 const formatPrice = (price) =>
-  Number(price || 0).toLocaleString("en-IN", {
-    maximumFractionDigits: 2,
-  });
+  formatRupeeAmount(Number(price || 0));
 
 /* =========================================
    PRODUCTS PAGE
@@ -905,7 +907,7 @@ export default function ProductsPage() {
             </p>
             <ul className="shop-header-facts">
               {pagination.total > 0 && <li>{pagination.total} products available</li>}
-              <li>Materials: PLA, PETG, ABS, TPU</li>
+              <li>Materials: {PRINT_MATERIAL_NAMES}</li>
               <li>GST invoices</li>
               <li>Made in Coimbatore</li>
             </ul>

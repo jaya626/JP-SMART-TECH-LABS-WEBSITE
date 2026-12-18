@@ -10,12 +10,47 @@ const countCartItems = (cart) =>
     0
   );
 
+// Last known counts are kept for the browser tab, so the badges show the
+// right number straight away instead of starting from 0 on every page.
+const CACHE_KEY = "jp-shop-counts";
+
+const readCachedCounts = () => {
+  try {
+    const cached = JSON.parse(sessionStorage.getItem(CACHE_KEY) || "null");
+    const userId = getAuthSession()?.user?.id;
+    if (cached && userId && cached.userId === userId) {
+      return {
+        cartCount: Number(cached.cartCount) || 0,
+        wishlistCount: Number(cached.wishlistCount) || 0,
+      };
+    }
+  } catch {
+    // Ignore unreadable cache.
+  }
+  return { cartCount: 0, wishlistCount: 0 };
+};
+
+const writeCachedCounts = ({ cartCount, wishlistCount }) => {
+  try {
+    const userId = getAuthSession()?.user?.id;
+    if (!userId) {
+      sessionStorage.removeItem(CACHE_KEY);
+      return;
+    }
+    sessionStorage.setItem(
+      CACHE_KEY,
+      JSON.stringify({ userId, cartCount, wishlistCount })
+    );
+  } catch {
+    // Storage may be unavailable (private mode); counts still work.
+  }
+};
+
 // Cart and wishlist badge counts for the Navbar.
 // Loaded once per signed-in customer; pages update the counts
 // directly after they change the cart or wishlist.
 const useShopCountsStore = create((set, get) => ({
-  cartCount: 0,
-  wishlistCount: 0,
+  ...readCachedCounts(),
   loadedForUserId: null,
 
   setCartFromResponse: (cart) => set({ cartCount: countCartItems(cart) }),
@@ -51,5 +86,7 @@ const useShopCountsStore = create((set, get) => ({
     });
   },
 }));
+
+useShopCountsStore.subscribe((state) => writeCachedCounts(state));
 
 export default useShopCountsStore;
