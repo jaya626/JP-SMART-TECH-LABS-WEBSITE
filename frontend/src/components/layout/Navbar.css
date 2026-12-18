@@ -68,7 +68,7 @@
 
 .navbar-bulk-btn:hover {
   color: var(--jp-on-primary);
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   border-color: var(--jp-primary);
 }
 
@@ -215,7 +215,7 @@
   border: 2px solid var(--jp-surface);
   border-radius: 999px;
 
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
 
   font-size: 9px;
@@ -569,7 +569,7 @@
   height: 30px;
   border-radius: 50%;
 
-  background: linear-gradient(135deg, var(--jp-primary), var(--jp-primary));
+  background: linear-gradient(135deg, var(--jp-primary-fill), var(--jp-primary-fill));
   color: var(--jp-on-primary);
   font-size: 13px;
   font-weight: 800;
@@ -609,7 +609,7 @@
   height: 38px;
   border-radius: 50%;
 
-  background: linear-gradient(135deg, var(--jp-primary), var(--jp-primary));
+  background: linear-gradient(135deg, var(--jp-primary-fill), var(--jp-primary-fill));
   color: var(--jp-on-primary);
   font-weight: 800;
 }
@@ -695,14 +695,14 @@ button.profile-menu-item {
 .topbar-whatsapp {
   padding: 3px 10px;
   color: #ffffff;
-  background: #16a34a;
+  background: var(--jp-whatsapp);
   border-radius: 999px;
   font-weight: 600;
   opacity: 1;
 }
 
 .topbar-whatsapp:hover {
-  background: #15803d;
+  background: #166534;
 }
 
 /* the navbar sits under the top bar, then moves to the top */

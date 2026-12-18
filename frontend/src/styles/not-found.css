@@ -77,12 +77,12 @@
 
 .not-found-button.primary {
   border-color: var(--jp-primary);
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
 }
 
 .not-found-button.primary:hover {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
   color: var(--jp-on-primary);
 }
 

@@ -137,13 +137,13 @@
   min-height: 42px;
   padding: 0 16px;
   border: 1px solid var(--jp-primary);
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
   font-size: 13px;
 }
 
 .studio-primary:hover:not(:disabled) {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
 }
 
 .studio-secondary {
@@ -183,7 +183,7 @@
 
 .studio-round.active {
   border-color: var(--jp-primary);
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
 }
 
@@ -932,5 +932,22 @@ div.studio-file {
 @media (prefers-reduced-motion: reduce) {
   .studio-spin {
     animation-duration: 3s;
+  }
+}
+
+/* ---------- Readability and focus (UI audit 2026-12-18) ---------- */
+.studio-choice span {
+  font-size: 12px;
+}
+
+.studio .studio-stepper input:focus-visible {
+  outline: 2px solid var(--jp-primary);
+  outline-offset: -2px;
+}
+
+@media (max-width: 600px) {
+  .studio-swatches .studio-swatch {
+    min-width: 36px;
+    min-height: 36px;
   }
 }

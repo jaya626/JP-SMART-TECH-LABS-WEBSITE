@@ -171,7 +171,7 @@
 
 .category-card:hover .category-card-arrow {
   color: var(--jp-on-primary);
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   border-color: var(--jp-primary);
 }
 

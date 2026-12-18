@@ -51,7 +51,7 @@
   padding: 0 16px;
   border: none;
   border-radius: 9px;
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
   font-size: 10px;
   font-weight: 750;
@@ -60,7 +60,7 @@
 }
 
 .reviews-export-btn:hover {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
   transform: translateY(-2px);
 }
 
@@ -1015,12 +1015,12 @@
 }
 
 .reviews-submit-reply {
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
 }
 
 .reviews-submit-reply:hover {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
 }
 
 /* REPORT MODAL */

@@ -136,6 +136,7 @@ function PrivacyPolicyPage() {
         </section>
 
         <section className="terms-content" id="policy-content">
+          <h2 className="sr-only">Policy sections</h2>
           <div className="terms-sections">
             {sections.map((section, index) => (
               <article className="terms-section-card" key={section.title}>

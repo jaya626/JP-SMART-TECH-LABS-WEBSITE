@@ -61,7 +61,7 @@
 }
 
 .inventory-refresh-btn:hover {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
   color: white;
   transform: translateY(-2px);
 }
@@ -659,12 +659,12 @@
 }
 
 .inventory-submit-btn {
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: white;
 }
 
 .inventory-submit-btn:hover {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
   box-shadow: 0 5px 14px rgba(var(--jp-shadow-rgb), 0.18);
 }
 

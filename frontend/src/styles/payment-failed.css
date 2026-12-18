@@ -91,12 +91,12 @@
 }
 
 .failed-primary-btn {
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
 }
 
 .failed-primary-btn:hover {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
   transform: translateY(-2px);
 }
 

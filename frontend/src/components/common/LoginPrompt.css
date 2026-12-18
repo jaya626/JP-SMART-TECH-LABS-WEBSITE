@@ -91,12 +91,12 @@
 
 .login-prompt-primary {
   border: 0;
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
 }
 
 .login-prompt-primary:hover {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
 }
 
 .login-prompt-actions button:focus-visible,

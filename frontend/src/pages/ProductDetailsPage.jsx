@@ -926,6 +926,7 @@ export default function ProductDetailsPage() {
           {/* PRODUCT INFORMATION TABS */}
 
           <section className="product-tabs-card">
+            <h2 className="sr-only">Product information</h2>
             <div
               className="product-tabs-navigation"
               role="tablist"

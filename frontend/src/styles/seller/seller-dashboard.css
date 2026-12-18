@@ -60,7 +60,7 @@
   padding: 11px 17px;
   border: none;
   border-radius: 9px;
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
   font-size: 11px;
   font-weight: 800;
@@ -69,7 +69,7 @@
 }
 
 .seller-welcome-btn:hover {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
   transform: translateY(-2px);
 }
 

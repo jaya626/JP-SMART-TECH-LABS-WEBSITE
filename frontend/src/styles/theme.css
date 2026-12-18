@@ -27,7 +27,7 @@
   /* Text */
   --jp-heading: #0f172a;          /* deep technical indigo */
   --jp-text: #334155;
-  --jp-muted: #64748b;
+  --jp-muted: #5b6b7f;            /* 4.9:1 or better on every light surface */
   --jp-light-text: #94a3b8;
 
   /* Brand */
@@ -36,6 +36,11 @@
   --jp-primary-hover: #e04800;
   --jp-on-primary: #ffffff;
   --jp-primary-rgb: 255, 85, 0;
+  /* Filled buttons and badges with white text: deeper orange so the
+     text reads at 4.8:1 (the bright orange stays for accents). */
+  --jp-primary-fill: #cc4400;
+  --jp-primary-fill-hover: #b33c00;
+  --jp-whatsapp: #15803d;
   --jp-indigo: #0f172a;           /* secondary buttons (Buy now) */
   --jp-on-indigo: #ffffff;
   --jp-accent-text: #c2410c;      /* prices, sale */
@@ -119,6 +124,9 @@
   --jp-primary-hover: #ff5500;
   --jp-on-primary: #ffffff;
   --jp-primary-rgb: 255, 106, 31;
+  --jp-primary-fill: #cc4400;
+  --jp-primary-fill-hover: #b33c00;
+  --jp-whatsapp: #15803d;
   --jp-indigo: #1e293b;
   --jp-on-indigo: #ffffff;
   --jp-accent-text: #ff8a4c;

@@ -1013,6 +1013,8 @@ export default function ProductsPage() {
 
           {/* PRODUCT RESULTS */}
 
+          <h2 className="sr-only">Products</h2>
+
           {showResults && (
             <>
               {products.length > 0 ? (

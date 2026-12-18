@@ -52,7 +52,7 @@
 
 .offers-arrows button:hover {
   color: var(--jp-on-primary);
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   border-color: var(--jp-primary);
 }
 
@@ -161,14 +161,14 @@
   min-height: 44px;
   padding: 0 20px;
   color: var(--jp-on-primary);
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   border-radius: var(--jp-radius-sm);
   font-weight: 600;
   white-space: nowrap;
 }
 
 .offer-button:hover {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
 }
 
 .offer-media {
@@ -194,7 +194,7 @@
   z-index: 1;
   padding: 5px 12px;
   color: #ffffff;
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   border-radius: 999px 0 0 999px;
   font-size: 12px;
   font-weight: 600;

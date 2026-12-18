@@ -52,7 +52,7 @@
   padding: 12px 19px;
   border: none;
   border-radius: 11px;
-  background: linear-gradient(135deg, var(--jp-primary), var(--jp-primary));
+  background: linear-gradient(135deg, var(--jp-primary-fill), var(--jp-primary-fill));
   color: var(--jp-on-primary);
   font-size: 13px;
   font-weight: 700;
@@ -659,7 +659,7 @@
 
 .category-save-btn {
   border: none;
-  background: linear-gradient(135deg, var(--jp-primary), var(--jp-primary));
+  background: linear-gradient(135deg, var(--jp-primary-fill), var(--jp-primary-fill));
   color: var(--jp-on-primary);
   box-shadow: 0 4px 12px rgba(var(--jp-shadow-rgb), 0.17);
 }

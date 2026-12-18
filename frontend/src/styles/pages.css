@@ -90,12 +90,12 @@
 
 .jp-btn-primary {
   color: var(--jp-on-primary);
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   border-color: var(--jp-primary);
 }
 
 .jp-btn-primary:hover {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
   border-color: var(--jp-primary-hover);
 }
 
@@ -187,7 +187,7 @@
   justify-self: start;
   padding: 6px 12px;
   color: var(--jp-on-primary);
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   border-radius: var(--jp-radius-sm);
   font-weight: 800;
 }
@@ -571,6 +571,10 @@
   font-weight: 600;
 }
 
+:root[data-theme="dark"] .cta-whatsapp-line {
+  color: #4ade80;
+}
+
 .cta-card-actions {
   display: flex;
   flex-wrap: wrap;
@@ -801,7 +805,7 @@
 
 .shop-chips button.active {
   color: var(--jp-on-primary);
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   border-color: var(--jp-primary);
 }
 

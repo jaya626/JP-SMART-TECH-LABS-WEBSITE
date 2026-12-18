@@ -54,7 +54,7 @@
   display: grid;
   place-items: center;
   border-radius: 13px;
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: white;
   font-size: 19px;
   font-weight: 800;
@@ -125,7 +125,7 @@
 
 .seller-nav-link.active {
   color: white;
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   box-shadow: 0 5px 15px rgba(var(--jp-shadow-rgb), 0.18);
 }
 
@@ -182,7 +182,7 @@
   flex-shrink: 0;
   place-items: center;
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--jp-primary), var(--jp-primary-2));
+  background: linear-gradient(135deg, var(--jp-primary-fill), var(--jp-primary-fill));
   color: white;
   font-weight: 800;
 }

@@ -299,7 +299,7 @@
   padding: 14px 22px;
   border: 1px solid var(--jp-primary);
   border-radius: var(--jp-radius-sm);
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
   font-size: 12px;
   font-weight: 800;
@@ -307,7 +307,7 @@
 }
 
 .services-cta-button:hover {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
   transform: translateY(-3px);
 }
 
@@ -1472,7 +1472,7 @@
 
 .service-shortcut-card:hover .shortcut-icon {
   color: var(--jp-on-primary);
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
   transform: rotate(-5deg);
 }
 
@@ -1583,6 +1583,6 @@
   color: var(--jp-heading);
 }
 .services-cta-button.secondary:hover {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
   color: var(--jp-on-primary);
 }

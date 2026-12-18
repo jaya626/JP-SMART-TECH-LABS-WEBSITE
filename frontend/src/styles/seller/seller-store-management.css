@@ -193,7 +193,7 @@
 
 .store-tabs button.active {
   color: var(--jp-on-primary);
-  background: linear-gradient(110deg, var(--jp-primary), var(--jp-primary));
+  background: linear-gradient(110deg, var(--jp-primary-fill), var(--jp-primary-fill));
   box-shadow: 0 5px 13px rgba(var(--jp-shadow-rgb), 0.2);
 }
 
@@ -401,7 +401,7 @@
 .store-primary-button {
   border: 0;
   color: var(--jp-on-primary);
-  background: linear-gradient(110deg, var(--jp-primary), var(--jp-primary));
+  background: linear-gradient(110deg, var(--jp-primary-fill), var(--jp-primary-fill));
   box-shadow: 0 5px 13px rgba(var(--jp-shadow-rgb), 0.14);
 }
 

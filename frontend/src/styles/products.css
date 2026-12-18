@@ -345,7 +345,7 @@
 
   border-radius: 8px;
 
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
 
   font-size: 11px;
@@ -507,7 +507,7 @@
   border: none;
   border-radius: 11px;
 
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
 
   font-size: 14px;
@@ -526,12 +526,12 @@
 }
 
 .add-cart-btn:hover {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
   color: var(--jp-on-primary);
 }
 
 .add-cart-btn.added {
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
 }
 
@@ -563,14 +563,14 @@
   border: none;
   border-radius: 9px;
 
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
 
   cursor: pointer;
 }
 
 .shop-empty button:hover {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
   color: var(--jp-on-primary);
 }
 
@@ -631,7 +631,7 @@
   border: none;
   border-radius: 9px;
 
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
 
   cursor: pointer;
@@ -657,7 +657,7 @@
 
   border-radius: 12px;
 
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
 
   text-align: center;
@@ -934,19 +934,19 @@ body:has(.shop-page) .navbar-container {
 
 /* Discount badge */
 .shop-page .product-discount-badge {
-  background: var(--jp-primary) !important;
+  background: var(--jp-primary-fill) !important;
   color: var(--jp-on-primary) !important;
 }
 
 /* Add to cart: orange as primary accent */
 .shop-page .add-cart-btn {
-  background: var(--jp-primary) !important;
+  background: var(--jp-primary-fill) !important;
   color: var(--jp-on-primary) !important;
   border-radius: 10px;
 }
 
 .shop-page .add-cart-btn:hover {
-  background: var(--jp-primary-hover) !important;
+  background: var(--jp-primary-fill-hover) !important;
   color: var(--jp-on-primary) !important;
 }
 
@@ -1092,7 +1092,7 @@ body:has(.shop-page) .navbar-container {
 }
 
 .shop-bulk-button:hover {
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   border-color: var(--jp-primary);
   color: var(--jp-on-primary);
 }
@@ -1184,7 +1184,7 @@ body:has(.shop-page) .navbar-container {
   margin-top: auto;
   padding: 10px 16px;
   color: #ffffff;
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   border-radius: 10px;
   font-size: 13px;
   font-weight: 700;
@@ -1383,7 +1383,7 @@ body:has(.shop-page) .navbar-container {
 
 .shop-page .add-cart-btn.added {
   color: var(--jp-on-primary) !important;
-  background: var(--jp-primary) !important;
+  background: var(--jp-primary-fill) !important;
   border-color: var(--jp-primary) !important;
 }
 
@@ -1533,7 +1533,7 @@ body:has(.shop-page) .navbar-container {
 
 .shop-chips button.active {
   color: var(--jp-on-primary);
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   border-color: var(--jp-primary);
 }
 
@@ -1596,7 +1596,7 @@ body:has(.shop-page) .navbar-container {
   left: auto !important;
   right: 12px;
   color: #ffffff !important;
-  background: var(--jp-primary) !important;
+  background: var(--jp-primary-fill) !important;
 }
 
 .shop-page .product-wishlist {
@@ -1613,7 +1613,7 @@ body:has(.shop-page) .navbar-container {
 
 .shop-page .add-cart-btn:hover:not(:disabled) {
   color: #ffffff !important;
-  background: var(--jp-primary) !important;
+  background: var(--jp-primary-fill) !important;
   border-color: var(--jp-primary) !important;
 }
 
@@ -1634,7 +1634,7 @@ body:has(.shop-page) .navbar-container {
   justify-self: start;
   padding: 3px 10px;
   color: #ffffff !important;
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   border-radius: 999px;
   font-size: 12px;
 }
@@ -1671,13 +1671,13 @@ body:has(.shop-page) .navbar-container {
   min-height: 44px;
   padding: 0 20px;
   color: #ffffff;
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   border-radius: var(--jp-radius-sm);
   font-weight: 600;
 }
 
 .shop-design-button:hover {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
 }
 
 @media (min-width: 1920px) {
@@ -1696,7 +1696,11 @@ body:has(.shop-page) .navbar-container {
     flex: 1 1 100%;
   }
 
+  /* Full row from the start, so the count never jumps down a line when
+     the categories arrive. */
   .shop-chips {
+    flex: 1 1 100%;
+    min-width: 0;
     flex-wrap: nowrap;
     overflow-x: auto;
     padding-bottom: 4px;
@@ -1782,4 +1786,19 @@ body:has(.shop-page) .navbar-container {
   font-size: 14px;
   font-weight: 700;
   text-align: center;
+}
+
+/* ---------- Product name clamp (UI audit 2026-12-18) ----------
+   The box is exactly two lines tall, so the top of a third line never
+   peeks out under the clamp. */
+.product-details .product-name {
+  line-height: 1.3;
+  min-height: 2.6em;
+  max-height: 2.6em;
+}
+
+/* The "Start customizing" button keeps white text on the orange fill
+   (the card's dark-text rule above would otherwise win). */
+.shop-page .shop-custom-body .shop-custom-cta {
+  color: #ffffff !important;
 }

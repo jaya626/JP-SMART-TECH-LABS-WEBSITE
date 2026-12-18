@@ -40,7 +40,7 @@
   align-items: center;
   justify-content: center;
   border-radius: 13px;
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: white;
   font-size: 19px;
   font-weight: 800;
@@ -316,7 +316,7 @@
   overflow: hidden;
   position: relative;
   border-radius: 17px;
-  background: linear-gradient(115deg, var(--jp-primary), var(--jp-primary));
+  background: linear-gradient(115deg, var(--jp-primary-fill), var(--jp-primary-fill));
   color: white;
   box-shadow: 0 12px 30px rgba(var(--jp-shadow-rgb), 0.12);
 }
@@ -513,7 +513,7 @@
 /* BRAND ACCENTS */
 
 .account-brand-logo {
-    background: var(--jp-primary);
+    background: var(--jp-primary-fill);
 }
 
 .account-nav-item.active {
@@ -522,7 +522,7 @@
 }
 
 .account-welcome-section {
-    background: linear-gradient(115deg, var(--jp-primary), var(--jp-primary));
+    background: linear-gradient(115deg, var(--jp-primary-fill), var(--jp-primary-fill));
 }
 
 .account-welcome-label,
@@ -564,7 +564,7 @@
   padding: 11px 18px;
   border: none;
   border-radius: 8px;
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
   font-size: 12px;
   font-weight: 700;
@@ -572,7 +572,7 @@
 }
 
 .account-welcome-button:hover {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
 }
 
 /* STATISTICS */
@@ -874,7 +874,7 @@
   margin-top: 8px;
   border: none;
   border-radius: 8px;
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
   font-size: 11px;
   font-weight: 700;
@@ -882,7 +882,7 @@
 }
 
 .account-edit-profile:hover {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
 }
 
 /* ACTIVITY */
@@ -930,7 +930,7 @@
   padding: 10px 15px;
   border: none;
   border-radius: 8px;
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
   font-size: 10px;
   font-weight: 700;
@@ -1051,7 +1051,7 @@
   padding: 11px 17px;
   border: none;
   border-radius: 8px;
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: white;
   font-size: 12px;
   font-weight: 700;
@@ -1101,7 +1101,7 @@
   display: flex;
   padding: 6px;
   border-radius: 50%;
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
 }
 
@@ -1229,7 +1229,7 @@
 
 .profile-save-button:hover,
 .profile-edit-button:hover {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
 }
 
 @media (max-width: 600px) {
@@ -1693,7 +1693,7 @@
   padding: 12px 16px;
   border: none;
   border-radius: 8px;
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: white;
   font-size: 12px;
   font-weight: 700;
@@ -1701,7 +1701,7 @@
 }
 
 .address-add-button:hover {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
 }
 
 .address-info-banner {
@@ -2011,7 +2011,7 @@
 
 .address-save-button {
   border: none;
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: white;
 }
 
@@ -2207,7 +2207,7 @@
   gap: 9px;
   border: none;
   border-radius: 8px;
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
   font-size: 11px;
   font-weight: 700;
@@ -2216,7 +2216,7 @@
 }
 
 .wishlist-cart-button:hover:not(:disabled) {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
 }
 
 .wishlist-cart-button:disabled {
@@ -2268,7 +2268,7 @@
   margin-top: 14px;
   padding: 12px 19px;
   border-radius: 8px;
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
   font-size: 11px;
   font-weight: 700;
@@ -2523,12 +2523,12 @@
 
 .security-save-button {
   border: none;
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: white;
 }
 
 .security-save-button:hover {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
 }
 
 /* SECURITY TIPS */
@@ -2666,12 +2666,12 @@
 
 .logout-confirm-button {
   border: none;
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
 }
 
 .logout-confirm-button:hover {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
 }
 
 @media (max-width: 450px) {
@@ -2971,7 +2971,7 @@
 }
 
 .order-track-button:hover {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
   color: var(--jp-on-primary);
   transform: translateY(-2px);
 }
@@ -3240,7 +3240,7 @@
   padding: 10px 16px;
   border: 1px solid var(--jp-primary);
   border-radius: 8px;
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
   font-size: 12px;
   font-weight: 700;
@@ -3380,7 +3380,7 @@ a.account-nav-item {
   min-width: 22px;
   padding: 2px 7px;
   border-radius: 999px;
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
   font-size: 10px;
   font-weight: 800;
@@ -3417,7 +3417,7 @@ a.account-nav-item {
   height: 39px;
   padding: 0 14px;
   border-radius: 11px;
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
   font-size: 12px;
   font-weight: 700;
@@ -3455,7 +3455,7 @@ a.account-nav-item {
   height: 18px;
   padding: 0 5px;
   border-radius: 999px;
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
   font-size: 10px;
   font-weight: 800;
@@ -3653,13 +3653,13 @@ a.account-nav-item {
   gap: 6px;
   padding: 8px 14px;
   border-radius: 10px;
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
   font-size: 0.85rem;
   font-weight: 600;
   text-decoration: none;
 }
-.account-request-new:hover { background: var(--jp-primary-hover); }
+.account-request-new:hover { background: var(--jp-primary-fill-hover); }
 
 .account-request-list {
   list-style: none;
@@ -3763,7 +3763,7 @@ a.account-nav-item {
 .order-row-cancel-button { background: rgba(220, 38, 38, 0.14); color: var(--jp-danger); }
 .order-row-cancel-button:hover { background: #b42318; color: #fff; }
 .order-row-review-button { background: rgba(var(--jp-primary-rgb), 0.08); color: var(--jp-accent-text); }
-.order-row-review-button:hover { background: var(--jp-primary-hover); color: var(--jp-on-primary); }
+.order-row-review-button:hover { background: var(--jp-primary-fill-hover); color: var(--jp-on-primary); }
 
 .order-item-review-button {
   margin-left: auto;
@@ -3780,7 +3780,7 @@ a.account-nav-item {
   font-weight: 600;
   cursor: pointer;
 }
-.order-item-review-button:hover { background: var(--jp-primary-hover); color: var(--jp-on-primary); border-color: var(--jp-primary); }
+.order-item-review-button:hover { background: var(--jp-primary-fill-hover); color: var(--jp-on-primary); border-color: var(--jp-primary); }
 
 .order-cancel-refund-note {
   margin: 0;
@@ -3800,7 +3800,7 @@ a.account-nav-item {
   margin-right: 6px;
   padding: 2px 8px;
   border-radius: 6px;
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
   font-size: 0.7rem;
   font-weight: 800;

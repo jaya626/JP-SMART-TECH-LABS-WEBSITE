@@ -139,7 +139,7 @@ export default function BulkOrderForm({ product = null }) {
   if (!session?.access_token) {
     return (
       <div className="quote-form quote-form-gate">
-        <h3>Log in to send a bulk order enquiry</h3>
+        <h2>Log in to send a bulk order enquiry</h2>
         <p>We&apos;ll keep your enquiry and quotation in your account.</p>
         <div className="quote-form-actions">
           <Link to="/login" state={{ from: location }} className="quote-primary">Log in</Link>
@@ -152,7 +152,7 @@ export default function BulkOrderForm({ product = null }) {
   if (role !== "customer") {
     return (
       <div className="quote-form quote-form-gate">
-        <h3>Customer account needed</h3>
+        <h2>Customer account needed</h2>
         <p>Bulk order enquiries are sent from a customer account.</p>
       </div>
     );
@@ -162,7 +162,7 @@ export default function BulkOrderForm({ product = null }) {
     return (
       <div className="quote-form quote-form-done" role="status">
         <CircleCheck size={34} />
-        <h3>Enquiry sent!</h3>
+        <h2>Enquiry sent!</h2>
         <p>
           Your bulk order enquiry <strong>{sent.request_number}</strong> is with our team. We&apos;ll
           send you a quotation with bulk pricing, usually within 1-2 working days.

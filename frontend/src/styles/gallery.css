@@ -61,7 +61,7 @@
   margin-top: 56px;
   padding: 36px 24px;
   border-radius: 20px;
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
   text-align: center;
 }
@@ -71,7 +71,7 @@
   display: inline-block;
   padding: 12px 22px;
   border-radius: 10px;
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
   font-weight: 800;
   text-decoration: none;

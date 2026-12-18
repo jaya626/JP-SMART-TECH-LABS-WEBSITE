@@ -160,7 +160,7 @@ ol {
   padding: 13px 24px;
 
   color: var(--jp-on-primary);
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
 
   border: 1px solid var(--jp-primary);
   border-radius: var(--jp-radius-sm);
@@ -173,7 +173,7 @@ ol {
 
 .jp-primary-btn:hover {
   color: var(--jp-on-primary);
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
   border-color: var(--jp-primary-hover);
 
   transform: translateY(-2px);
@@ -192,7 +192,7 @@ ol {
   padding: 13px 24px;
 
   color: var(--jp-on-primary);
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
 
   border: 1px solid var(--jp-primary);
   border-radius: var(--jp-radius-sm);
@@ -204,7 +204,7 @@ ol {
 }
 
 .jp-accent-btn:hover {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
   border-color: var(--jp-primary);
 
   transform: translateY(-2px);
@@ -236,7 +236,7 @@ ol {
 
 .jp-secondary-btn:hover {
   color: var(--jp-on-primary);
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
   border-color: var(--jp-primary-hover);
 
   transform: translateY(-2px);
@@ -306,7 +306,9 @@ textarea::placeholder {
   color: var(--jp-muted);
 }
 
-input:focus,
+/* Text fields show focus with their border. Checkboxes and radios keep the
+   keyboard focus ring from the rule above (:where keeps specificity low). */
+input:where(:not([type="checkbox"], [type="radio"])):focus,
 textarea:focus,
 select:focus {
   border-color: var(--jp-blue);
@@ -393,4 +395,9 @@ select:focus {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+/* <small> never drops below 12px (the browser default can give 11.7px). */
+small {
+  font-size: max(0.85em, 12px);
 }

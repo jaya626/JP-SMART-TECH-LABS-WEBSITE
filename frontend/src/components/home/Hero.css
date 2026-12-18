@@ -95,12 +95,12 @@
 
 .hero-primary-btn {
   color: var(--jp-on-primary);
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   box-shadow: 0 8px 20px rgba(var(--jp-primary-rgb), 0.28);
 }
 
 .hero-primary-btn:hover {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
 }
 
 .hero-secondary-btn {

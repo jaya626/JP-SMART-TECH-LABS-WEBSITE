@@ -239,7 +239,7 @@
 }
 
 .jp-quantity button:hover:not(:disabled) {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
 }
 
 .jp-quantity button:disabled {
@@ -438,7 +438,7 @@
   padding: 0 14px;
 
   color: var(--jp-on-primary);
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
 
   border: none;
   border-radius: 6px;
@@ -501,7 +501,7 @@
   padding: 12px;
 
   color: var(--jp-on-primary);
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
 
   border: none;
   border-radius: 8px;
@@ -517,7 +517,7 @@
 .jp-cart-checkout:hover {
   color: var(--jp-on-primary);
 
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
 
   transform: translateY(-2px);
 }
@@ -621,7 +621,7 @@
   padding: 12px 24px;
 
   color: var(--jp-on-primary);
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
 
   border: none;
   border-radius: 8px;
@@ -633,7 +633,7 @@
 }
 
 .jp-empty-cart-btn:hover {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
   transform: translateY(-2px);
 }
 

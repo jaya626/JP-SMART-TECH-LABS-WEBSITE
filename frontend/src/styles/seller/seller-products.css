@@ -38,7 +38,7 @@
   padding: 12px 18px;
   border: none;
   border-radius: 10px;
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: white;
   font-size: 11px;
   font-weight: 800;
@@ -48,7 +48,7 @@
 }
 
 .add-product-btn:hover {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
   transform: translateY(-2px);
 }
 
@@ -946,7 +946,7 @@
   gap: 4px;
   padding: 5px 7px;
   border-radius: 20px;
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: white;
   font-size: 8px;
   font-weight: 800;
@@ -1091,12 +1091,12 @@
 }
 
 .product-save-btn {
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: white;
 }
 
 .product-save-btn:hover {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
 }
 
 .product-cancel-btn:hover {

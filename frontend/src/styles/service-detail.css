@@ -335,3 +335,15 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- Readability (UI audit 2026-12-18) ---------- */
+.service-detail-page .services-eyebrow,
+.service-detail-page .service-back-link,
+.service-detail-visual > span {
+  font-size: 12px;
+}
+
+.service-detail-page .service-back-link {
+  display: inline-block;
+  padding-block: 8px;
+}

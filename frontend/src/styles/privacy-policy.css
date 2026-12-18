@@ -52,6 +52,7 @@
 
 .privacy-contact-card h2 {
   margin: 0 0 10px;
+  color: #fff;
   font-size: 22px;
 }
 
@@ -62,7 +63,7 @@
 }
 
 .privacy-contact-card a {
-  color: var(--jp-accent-text);
+  color: #ff8a4c;
   font-weight: 700;
 }
 

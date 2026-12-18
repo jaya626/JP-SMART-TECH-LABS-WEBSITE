@@ -122,7 +122,7 @@
   overflow: hidden;
   border: 3px solid var(--jp-border);
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--jp-primary), var(--jp-primary-2));
+  background: linear-gradient(135deg, var(--jp-primary-fill), var(--jp-primary-fill));
   color: var(--jp-on-primary);
 }
 
@@ -151,7 +151,7 @@
   height: 25px;
   border: 2px solid var(--jp-surface);
   border-radius: 50%;
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
   cursor: pointer;
 }
@@ -379,7 +379,7 @@
   overflow: hidden;
   border: 2px solid var(--jp-border);
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--jp-primary), var(--jp-primary-2));
+  background: linear-gradient(135deg, var(--jp-primary-fill), var(--jp-primary-fill));
   color: var(--jp-on-primary);
 }
 
@@ -716,7 +716,7 @@
   padding: 0 16px;
   border: none;
   border-radius: 8px;
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
   font-family: inherit;
   font-size: 10px;
@@ -726,7 +726,7 @@
 }
 
 .settings-save-footer button:hover {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
   transform: translateY(-1px);
 }
 

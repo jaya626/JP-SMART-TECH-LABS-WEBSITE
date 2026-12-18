@@ -113,7 +113,7 @@
 }
 
 .details-icon-btn:hover {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
   border-color: var(--jp-primary);
   color: var(--jp-on-primary);
   transform: translateY(-2px);
@@ -234,7 +234,7 @@
   margin: 0;
   border: 1px solid var(--jp-primary);
   border-radius: 11px;
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
   font-size: 13px;
   font-weight: 700;
@@ -243,7 +243,7 @@
 }
 
 .details-add-cart:hover:not(:disabled) {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
   transform: translateY(-2px);
 }
 
@@ -272,7 +272,7 @@
   margin: 0;
   border: 1px solid var(--jp-primary);
   border-radius: 11px;
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
 }
 
@@ -295,7 +295,7 @@
 }
 
 .details-quantity-control button:hover:not(:disabled) {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
   color: var(--jp-on-primary);
 }
 
@@ -325,7 +325,7 @@
   margin: 0;
   border: 1px solid var(--jp-primary);
   border-radius: 11px;
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
   font-size: 13px;
   font-weight: 700;
@@ -334,7 +334,7 @@
 }
 
 .details-buy-now:hover:not(:disabled) {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
   border-color: var(--jp-primary);
   transform: translateY(-2px);
 }
@@ -476,7 +476,7 @@
   height: 39px;
   flex: 0 0 39px;
   border-radius: 50%;
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
   font-size: 20px;
   font-weight: 800;
@@ -877,8 +877,8 @@
   font-weight: 600;
   cursor: pointer;
 }
-.review-write-button { background: var(--jp-primary); color: var(--jp-on-primary); border: none; }
-.review-write-button:hover { background: var(--jp-primary-hover); }
+.review-write-button { background: var(--jp-primary-fill); color: var(--jp-on-primary); border: none; }
+.review-write-button:hover { background: var(--jp-primary-fill-hover); }
 .review-cancel-button { background: var(--jp-surface); color: var(--jp-heading); border: 1px solid var(--jp-border); margin-top: 8px; }
 .review-write-button:disabled,
 .review-cancel-button:disabled { opacity: 0.6; cursor: not-allowed; }
@@ -1063,12 +1063,12 @@
 
 .details-add-cart {
   color: #ffffff !important;
-  background: var(--jp-primary) !important;
+  background: var(--jp-primary-fill) !important;
   border-color: var(--jp-primary) !important;
 }
 
 .details-add-cart:hover:not(:disabled) {
-  background: var(--jp-primary-hover) !important;
+  background: var(--jp-primary-fill-hover) !important;
 }
 
 .details-buy-now {
@@ -1131,5 +1131,16 @@
 @media (max-width: 700px) {
   .product-details-page {
     padding-top: 96px;
+  }
+}
+
+/* ---------- Readability (UI audit 2026-12-18) ---------- */
+.product-information .details-category {
+  font-size: 12px;
+}
+
+@media (max-width: 768px) {
+  .product-tabs-navigation button {
+    font-size: 13px;
   }
 }

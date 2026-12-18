@@ -400,7 +400,7 @@
 
 .inbox-view-btn:hover {
   color: var(--jp-on-primary);
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
 }
 
 .inbox-delete-btn {
@@ -661,13 +661,13 @@
 
 .inbox-reply-action {
   color: var(--jp-on-primary);
-  background: linear-gradient(110deg, var(--jp-primary), var(--jp-primary));
+  background: linear-gradient(110deg, var(--jp-primary-fill), var(--jp-primary-fill));
   border: 1px solid var(--jp-primary);
   box-shadow: 0 5px 13px rgba(var(--jp-shadow-rgb), 0.15);
 }
 
 .inbox-reply-action:hover {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
   transform: translateY(-1px);
 }
 

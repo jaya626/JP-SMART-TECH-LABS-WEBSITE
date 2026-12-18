@@ -96,7 +96,7 @@
   padding: 11px 17px;
   border: 1px solid var(--jp-primary);
   border-radius: 7px;
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
   font-size: 13px;
   font-weight: 800;
@@ -393,12 +393,12 @@
   gap: 12px;
   padding: 10px 18px 10px 14px;
   color: #ffffff;
-  background: #16a34a;
+  background: var(--jp-whatsapp);
   border-radius: var(--jp-radius-md);
 }
 
 .footer-join-whatsapp:hover {
-  background: #15803d;
+  background: #166534;
 }
 
 .footer-join-whatsapp span {
@@ -407,7 +407,7 @@
 }
 
 .footer-join-whatsapp small {
-  opacity: 0.9;
+  opacity: 1;
   font-size: 12px;
 }
 
@@ -443,4 +443,14 @@
     flex-direction: column;
     align-items: flex-start;
   }
+}
+
+/* ---------- Tap targets (UI audit 2026-12-18) ----------
+   Small text links get extra height to tap, without moving the text. */
+.footer-legal-links a,
+.footer-contact-list a,
+.footer-back-to-top {
+  display: inline-block;
+  padding-block: 6px;
+  margin-block: -2px;
 }

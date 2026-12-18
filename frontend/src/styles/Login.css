@@ -397,8 +397,8 @@
 
   background: linear-gradient(
     110deg,
-    var(--jp-primary),
-    var(--jp-primary)
+    var(--jp-primary-fill),
+    var(--jp-primary-fill)
   );
 
   color: var(--jp-on-primary);
@@ -415,8 +415,8 @@
 .login-submit:hover {
   background: linear-gradient(
     110deg,
-    var(--jp-primary-hover),
-    var(--jp-primary-hover)
+    var(--jp-primary-fill-hover),
+    var(--jp-primary-fill-hover)
   );
 
   box-shadow:
@@ -898,4 +898,30 @@ a.login-submit {
   .login-card {
     background: rgba(var(--jp-surface-rgb), 0.96);
   }
+}
+
+/* ---------- Readability (UI audit 2026-12-18) ----------
+   Small print on the login card was 9-11px; 12px is the floor. */
+.login-heading p,
+.remember-option,
+.login-options a,
+.register-text,
+.register-text a {
+  font-size: 13px;
+}
+
+.login-divider p,
+.login-security {
+  font-size: 12px;
+}
+
+.login-input-wrap .password-toggle {
+  min-width: 44px;
+  min-height: 32px;
+  font-size: 12px;
+}
+
+.login-options a {
+  display: inline-block;
+  padding-block: 6px;
 }

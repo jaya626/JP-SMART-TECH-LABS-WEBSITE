@@ -135,7 +135,7 @@
 
 .quote-primary {
   border: 0;
-  background: linear-gradient(100deg, var(--jp-primary), var(--jp-primary));
+  background: linear-gradient(100deg, var(--jp-primary-fill), var(--jp-primary-fill));
   color: var(--jp-on-primary);
 }
 
@@ -158,6 +158,8 @@
   padding: 10px 0;
 }
 
+.quote-form-gate h2,
+.quote-form-done h2,
 .quote-form-gate h3,
 .quote-form-done h3 {
   margin: 0;

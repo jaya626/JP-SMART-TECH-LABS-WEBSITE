@@ -214,7 +214,7 @@
 }
 
 .jp-live-location-btn:hover:not(:disabled) {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
   color: var(--jp-on-primary);
 }
 
@@ -409,7 +409,7 @@
   border: none;
   border-radius: 6px;
 
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
 
   font-family: inherit;
@@ -421,7 +421,7 @@
 }
 
 .jp-save-address-btn:hover {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
 }
 
 /* =========================================
@@ -514,7 +514,7 @@
   border: none;
   border-radius: 6px;
 
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
 
   font-size: 12px;
@@ -525,7 +525,7 @@
 }
 
 .jp-coupon-form button:hover:not(:disabled) {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
 }
 
 .jp-coupon-form button:disabled {
@@ -551,7 +551,7 @@
 
   border-radius: 12px;
 
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
 }
 
@@ -738,7 +738,7 @@
   border: none;
   border-radius: 7px;
 
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
 
   font-family: inherit;
@@ -753,7 +753,7 @@
 }
 
 .jp-place-order-btn:hover {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
   transform: translateY(-1px);
 }
 
@@ -863,7 +863,7 @@
 
   border-radius: 6px;
 
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
 
   font-size: 12px;
@@ -1298,7 +1298,7 @@
 }
 
 .jp-summary-coupon .jp-coupon-form button:hover:not(:disabled) {
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
 }
 

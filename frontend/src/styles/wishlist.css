@@ -68,7 +68,7 @@
 }
 
 .wishlist-page .add-cart-btn.added {
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
 }
 
@@ -114,7 +114,7 @@
 }
 
 .wishlist-page .wishlist-shop-link:hover {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
   color: var(--jp-on-primary);
 }
 

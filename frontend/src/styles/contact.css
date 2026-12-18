@@ -196,7 +196,7 @@
   gap: 8px;
   min-height: 50px;
   color: var(--jp-on-primary);
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   border: 1px solid var(--jp-primary);
   border-radius: var(--jp-radius-sm);
   font: inherit;
@@ -207,7 +207,7 @@
 }
 
 .contact-submit-button:hover:not(:disabled) {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
 }
 
 .contact-submit-button:disabled {

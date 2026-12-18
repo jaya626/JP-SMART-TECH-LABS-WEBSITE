@@ -39,7 +39,7 @@
   gap: 8px;
   padding: 10px 16px;
   color: var(--jp-on-primary);
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   border: none;
   border-radius: 10px;
   font-weight: 700;
@@ -48,7 +48,7 @@
 
 .banner-add-btn:hover,
 .banner-modal-actions .primary:hover:not(:disabled) {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
 }
 
 .banner-muted,

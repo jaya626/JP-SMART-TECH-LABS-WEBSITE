@@ -68,13 +68,13 @@
 
 .analytics-primary-btn {
   border: 1px solid var(--jp-primary);
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: white;
 }
 
 .analytics-primary-btn:hover {
   border-color: var(--jp-primary-hover);
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
   box-shadow: 0 5px 14px rgba(var(--jp-shadow-rgb), 0.16);
   transform: translateY(-2px);
 }
@@ -135,7 +135,7 @@
 }
 
 .analytics-period-options button.active {
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: white;
   box-shadow: 0 2px 7px rgba(var(--jp-shadow-rgb), 0.16);
 }
@@ -613,7 +613,7 @@
 }
 
 .analytics-icon-btn:hover {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
   color: white;
 }
 

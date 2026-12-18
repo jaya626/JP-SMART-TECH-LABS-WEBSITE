@@ -357,6 +357,8 @@ function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
         </p>
       </header>
 
+      <h2 className="sr-only">Print options and files</h2>
+
       <div className="studio-grid">
         {/* ============ LEFT: PRINT OPTIONS ============ */}
         <section className="studio-card studio-card--options" aria-labelledby="studio-options-title">

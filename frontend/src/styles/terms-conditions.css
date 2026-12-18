@@ -83,7 +83,7 @@
   margin-top: 27px;
   padding: 0 22px;
   border-radius: 9px;
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
   font-size: 12px;
   font-weight: 900;
@@ -92,7 +92,7 @@
 }
 
 .terms-explore-button:hover {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
   transform: translateY(-2px);
   box-shadow: var(--jp-shadow-md);
 }
@@ -226,7 +226,7 @@
   width: 34px;
   height: 34px;
   border-radius: 50%;
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
   font-size: 19px;
   font-weight: 900;
@@ -2169,3 +2169,14 @@
   max-width: 860px;
 }
 
+/* ---------- Readability (UI audit 2026-12-18) ---------- */
+.terms-banner-contact a,
+.terms-banner-location {
+  font-size: 13px !important;
+}
+
+/* Keep long legal paragraphs to a comfortable line length. */
+.terms-section-body > p,
+.terms-section-body > ul {
+  max-width: 75ch;
+}

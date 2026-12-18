@@ -153,7 +153,7 @@ export default function QuoteRequestForm({
   if (!session?.access_token) {
     return (
       <div className="quote-form quote-form-gate">
-        <h3>Log in to request a quote</h3>
+        <h2>Log in to request a quote</h2>
         <p>We'll keep your request and quotation in your account.</p>
         <div className="quote-form-actions">
           <Link to="/login" state={{ from: location }} className="quote-primary">Log in</Link>
@@ -166,7 +166,7 @@ export default function QuoteRequestForm({
   if (role !== "customer") {
     return (
       <div className="quote-form quote-form-gate">
-        <h3>Customer account needed</h3>
+        <h2>Customer account needed</h2>
         <p>Quote requests are sent from a customer account.</p>
         {onCancel && (
           <button type="button" className="quote-secondary" onClick={onCancel}>Close</button>
@@ -181,7 +181,7 @@ export default function QuoteRequestForm({
     return (
       <div className="quote-form quote-form-done" role="status">
         <CircleCheck size={34} />
-        <h3>Request sent!</h3>
+        <h2>Request sent!</h2>
         <p>
           Your request <strong>{sent.request_number}</strong> is with our team.
           We'll email you a quotation, usually within 1-2 working days.

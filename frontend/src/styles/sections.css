@@ -244,16 +244,16 @@
 
 .home-contact-ways li:last-child a {
   color: var(--jp-on-primary);
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   border-color: var(--jp-primary);
 }
 
 .home-contact-ways li:last-child a:hover {
-  background: var(--jp-primary-hover);
+  background: var(--jp-primary-fill-hover);
 }
 
 .home-contact-ways li:last-child small {
-  color: rgba(255, 255, 255, 0.82);
+  color: #ffffff;
 }
 
 /* ---------- responsive ---------- */

@@ -78,7 +78,7 @@
 
 .logout-confirm-ok {
   border: 1px solid var(--jp-primary);
-  background: var(--jp-primary);
+  background: var(--jp-primary-fill);
   color: var(--jp-on-primary);
 }
 
