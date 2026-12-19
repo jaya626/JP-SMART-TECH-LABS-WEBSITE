@@ -87,6 +87,7 @@ const loadIssuer = async () => {
         .in("key", ["business", "store_profile"]);
 
     if (error && !["42P01", "PGRST205"].includes(error.code)) {
+        console.error("[INVOICE] Store details not loaded:", error.code, error.message);
         throw new ApiError(500, "Unable to load the store details");
     }
 

@@ -18,6 +18,7 @@ import {
   resendVerificationEmail,
 } from "../services/authService";
 import TurnstileWidget, { TURNSTILE_SITE_KEY } from "../components/common/TurnstileWidget";
+import BrandMark from "../components/common/BrandMark";
 
 
 // Only same-site paths are allowed as a post-login destination.
@@ -111,7 +112,7 @@ export default function Login() {
     }
 
     if (TURNSTILE_SITE_KEY && !captchaToken) {
-      showError("Please complete the security verification.");
+      showError("Wait for the security check above the button to finish, then try again.");
       return;
     }
 
@@ -244,7 +245,7 @@ export default function Login() {
         {/* Heading */}
 
         <div className="login-heading">
-          <div className="login-logo"><img src="/brand/jp-mark.webp" alt="JP Smart Tech Labs" width="32" height="23" /></div>
+          <div className="login-logo"><BrandMark size={48} title="JP Smart Tech Labs" /></div>
           <h1>Welcome back</h1>
           <p>Login to your JP Smart Tech Labs account</p>
         </div>

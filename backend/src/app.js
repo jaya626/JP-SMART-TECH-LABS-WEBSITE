@@ -69,21 +69,20 @@ app.use(helmet());
 
 // FRONTEND_URL may list several sites, comma separated
 // (e.g. "https://example.com,https://www.example.com").
-// In development the Vite dev server (5173) and `vite preview` (4173)
-// are allowed too, so a local production build can be tested.
+// In development any local port is allowed too (Vite moves to 5174, 5175...
+// when 5173 is busy, and `vite preview` uses 4173). Never in production.
 const allowedOrigins = new Set(env.FRONTEND_ORIGINS);
-if (env.NODE_ENV !== "production") {
-    for (const port of [5173, 4173]) {
-        allowedOrigins.add(`http://localhost:${port}`);
-        allowedOrigins.add(`http://127.0.0.1:${port}`);
-    }
-}
+const LOCAL_DEV_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1):\d{2,5}$/;
+
+const isAllowedOrigin = (origin) =>
+    allowedOrigins.has(origin) ||
+    (env.NODE_ENV !== "production" && LOCAL_DEV_ORIGIN.test(origin));
 
 app.use(
     cors({
         // Requests without an Origin header (curl, server-to-server) carry
         // no CORS headers; browsers from other sites are refused.
-        origin: (origin, callback) => callback(null, !origin || allowedOrigins.has(origin)),
+        origin: (origin, callback) => callback(null, !origin || isAllowedOrigin(origin)),
         credentials: true,
         methods: [
             "GET",

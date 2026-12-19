@@ -54,7 +54,7 @@ export async function downloadCartCatalogue(items, { subtotalPaise = 0 } = {}) {
   const JsPdf = (await import("jspdf")).default;
   const pdf = new JsPdf({ unit: "mm", format: "a4" });
   const [logo, ...photos] = await Promise.all([
-    loadImageAsJpeg("/brand/jp-mark.png"),
+    loadImageAsJpeg("/brand/jp-mark-512.png"),
     ...items.map((item) => loadImageAsJpeg(item.image)),
   ]);
 

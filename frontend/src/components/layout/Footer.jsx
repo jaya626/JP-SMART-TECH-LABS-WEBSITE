@@ -14,6 +14,7 @@ import {
   WHATSAPP_NUMBER,
 } from "../../data/contact";
 import SocialIcon from "../common/SocialIcon";
+import BrandLogo from "../common/BrandLogo";
 
 
 const quickLinks = [
@@ -125,7 +126,7 @@ function Footer() {
           {/* BRAND AND CONTACT */}
           <div className="footer-brand">
             <Link to="/" className="footer-brand-link" aria-label="JP SMART TECH LABS home">
-              <img className="footer-brand-logo" src="/brand/jp-logo-full.webp" alt="JP SMART TECH LABS - Innovate, Build, Automate" width="240" height="139" loading="lazy" decoding="async" />
+              <BrandLogo tagline onDark />
             </Link>
 
             <p className="footer-description">

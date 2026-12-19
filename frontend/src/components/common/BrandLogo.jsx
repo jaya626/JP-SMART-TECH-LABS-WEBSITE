@@ -1,28 +1,29 @@
+import BrandMark from "./BrandMark";
 import "./BrandLogo.css";
 
-// The "JP" mark with the company name as text, so it stays sharp and
-// readable on both light and dark backgrounds (the full logo's white
-// tagline disappears on white).
-function BrandLogo({ compact = false, className = "" }) {
+// The mark with the company name as live text, so it stays sharp and
+// follows the light and dark themes. The tagline is shown only where there
+// is room to read it (the footer); `onDark` is for the always-dark footer.
+function BrandLogo({ compact = false, tagline = false, onDark = false, className = "" }) {
+  const classes = [
+    "brand-lockup",
+    compact && "compact",
+    onDark && "on-dark",
+    className,
+  ].filter(Boolean).join(" ");
+
   return (
-    <span className={`brand-lockup ${compact ? "compact" : ""} ${className}`.trim()}>
-      <img
-        className="brand-lockup-mark"
-        src="/brand/jp-mark.webp"
-        srcSet="/brand/jp-mark.webp 160w, /brand/jp-mark@2x.webp 320w"
-        sizes="64px"
-        width="64"
-        height="46"
-        alt=""
-        decoding="async"
-      />
+    <span className={classes}>
+      <BrandMark className="brand-lockup-mark" size={44} />
       {!compact && (
         <span className="brand-lockup-text">
           <span className="brand-lockup-name">
             <span>JP SMART</span>
             <span>TECH LABS</span>
           </span>
-          <span className="brand-lockup-tagline">Innovate • Build • Automate</span>
+          {tagline && (
+            <span className="brand-lockup-tagline">Innovate · Build · Automate</span>
+          )}
         </span>
       )}
     </span>

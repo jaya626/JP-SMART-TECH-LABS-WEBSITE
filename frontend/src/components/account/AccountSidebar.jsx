@@ -15,6 +15,7 @@ import {
   ChevronRight
 } from "lucide-react";
 import { whatsappLink } from "../../data/contact";
+import BrandMark from "../common/BrandMark";
 
 const menuItems = [
   { id: "overview", label: "Account Overview", icon: LayoutDashboard },
@@ -61,7 +62,7 @@ const AccountSidebar = ({
       <aside className={`account-sidebar ${isOpen ? "sidebar-open" : ""}`}>
 
         <div className="account-sidebar-brand">
-          <div className="account-brand-logo"><img src="/brand/jp-mark.webp" alt="" width="32" height="23" /></div>
+          <div className="account-brand-logo"><BrandMark size={40} /></div>
 
           <div className="account-brand-text">
             <h2>JP SMART</h2>

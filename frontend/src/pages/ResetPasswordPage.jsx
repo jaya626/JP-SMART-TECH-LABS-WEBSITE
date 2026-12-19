@@ -5,6 +5,7 @@ import "../styles/Login.css";
 
 import { clearAuthSession, getApiErrorMessage } from "../services/api";
 import { resetPassword } from "../services/authService";
+import BrandMark from "../components/common/BrandMark";
 
 // Our emailed link: /reset-password?token=... (sent through Resend).
 // Supabase's own link returns with the session in the URL fragment:
@@ -113,7 +114,7 @@ export default function ResetPasswordPage() {
     <main className="login-page">
       <section className="login-card">
         <div className="login-heading">
-          <div className="login-logo"><img src="/brand/jp-mark.webp" alt="JP Smart Tech Labs" width="32" height="23" /></div>
+          <div className="login-logo"><BrandMark size={48} title="JP Smart Tech Labs" /></div>
           <h1>Set New Password</h1>
           <p>Choose a new password for your JP Smart Tech Labs account</p>
         </div>

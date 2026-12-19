@@ -22,6 +22,7 @@ import {
 import { logoutUser } from "../../services/authService";
 import useSellerIdentity from "../../hooks/useSellerIdentity";
 import LogoutConfirm from "../common/LogoutConfirm";
+import BrandMark from "../common/BrandMark";
 
 const SellerSidebar = ({ isOpen, closeSidebar }) => {
   const navigate = useNavigate();
@@ -124,7 +125,7 @@ const SellerSidebar = ({ isOpen, closeSidebar }) => {
 
         <div className="seller-sidebar-header">
           <div className="seller-brand">
-            <div className="seller-brand-icon">JP</div>
+            <div className="seller-brand-icon"><BrandMark size={40} /></div>
 
             <div className="seller-brand-text">
               <h2>JP SMART</h2>

@@ -931,7 +931,16 @@ const isGoogleEnabled = async () => {
 
 const base64Url = (buffer) => buffer.toString("base64url");
 
-const startGoogleSignIn = async () => {
+// Google sends the visitor back to the site they started on (for example
+// jpsmarttechlabs.com or www.jpsmarttechlabs.com), because the one-time
+// verifier is kept in that site's tab. Only sites listed in FRONTEND_URL
+// are used; anything else falls back to the main site.
+const googleReturnSite = (origin) => {
+    const clean = typeof origin === "string" ? origin.trim().replace(/\/+$/, "") : "";
+    return env.FRONTEND_ORIGINS.includes(clean) ? clean : env.FRONTEND_URL.replace(/\/$/, "");
+};
+
+const startGoogleSignIn = async ({ origin } = {}) => {
     if (!(await isGoogleEnabled())) {
         throw new ApiError(
             503,
@@ -947,7 +956,7 @@ const startGoogleSignIn = async () => {
     const url = new URL(`${env.SUPABASE_URL}/auth/v1/authorize`);
     url.search = new URLSearchParams({
         provider: "google",
-        redirect_to: `${env.FRONTEND_URL.replace(/\/$/, "")}/auth/callback`,
+        redirect_to: `${googleReturnSite(origin)}/auth/callback`,
         code_challenge: codeChallenge,
         code_challenge_method: "s256",
         // Always show Google's account chooser.

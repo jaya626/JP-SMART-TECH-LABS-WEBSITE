@@ -116,6 +116,38 @@ describe("startGoogleSignIn", () => {
 
         expect(first.codeVerifier).not.toBe(second.codeVerifier);
     });
+
+    test("returns to the allowed site the visitor started on", async () => {
+        global.fetch.mockResolvedValue(jsonResponse(200, { external: { google: true } }));
+        // The service reloads its config, so set the variable it reads.
+        const original = process.env.FRONTEND_URL;
+        process.env.FRONTEND_URL = "https://www.jpsmarttechlabs.com,https://jpsmarttechlabs.com";
+
+        try {
+            const { url } = await loadService().startGoogleSignIn({
+                origin: "https://jpsmarttechlabs.com"
+            });
+
+            expect(new URL(url).searchParams.get("redirect_to")).toBe(
+                "https://jpsmarttechlabs.com/auth/callback"
+            );
+        } finally {
+            if (original === undefined) delete process.env.FRONTEND_URL;
+            else process.env.FRONTEND_URL = original;
+        }
+    });
+
+    test("never returns to a site that is not allowed", async () => {
+        global.fetch.mockResolvedValue(jsonResponse(200, { external: { google: true } }));
+
+        const { url } = await loadService().startGoogleSignIn({
+            origin: "https://evil.example"
+        });
+
+        expect(new URL(url).searchParams.get("redirect_to")).toBe(
+            `${env.FRONTEND_URL.replace(/\/$/, "")}/auth/callback`
+        );
+    });
 });
 
 describe("completeGoogleSignIn", () => {

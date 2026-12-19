@@ -4,6 +4,7 @@ import "../styles/Login.css";
 
 import { getApiErrorMessage } from "../services/api";
 import { requestPasswordReset } from "../services/authService";
+import BrandMark from "../components/common/BrandMark";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -49,7 +50,7 @@ export default function ForgotPasswordPage() {
     <main className="login-page">
       <section className="login-card">
         <div className="login-heading">
-          <div className="login-logo"><img src="/brand/jp-mark.webp" alt="JP Smart Tech Labs" width="32" height="23" /></div>
+          <div className="login-logo"><BrandMark size={48} title="JP Smart Tech Labs" /></div>
           <h1>Forgot Password</h1>
           <p>Enter your account email and we will send you a reset link</p>
         </div>

@@ -175,7 +175,7 @@ function SellerOrders() {
   const [refund, setRefund] = useState({ amount: "", reason: "", error: "" });
   const [documentBusy, setDocumentBusy] = useState("");
 
-  // Invoice (A4) or parcel label (A6) for the open order.
+  // Invoice (A4) or shipping label (A4) for the open order.
   const downloadDocument = async (kind) => {
     if (!selectedOrder || documentBusy) return;
     setDocumentBusy(kind);

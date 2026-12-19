@@ -410,3 +410,45 @@ describe("trust proxy", () => {
         });
     });
 });
+
+// ==========================================
+// CORS
+// ==========================================
+
+describe("CORS", () => {
+    // Loads a fresh app with NODE_ENV set; env stays set while requests run.
+    const withApp = async (nodeEnv, run) => {
+        let app;
+        let env;
+        jest.isolateModules(() => {
+            env = require("../src/config/env");
+            app = require("../src/app");
+        });
+        const saved = env.NODE_ENV;
+        env.NODE_ENV = nodeEnv;
+        try {
+            await run(app);
+        } finally {
+            env.NODE_ENV = saved;
+        }
+    };
+
+    const allowOriginFor = async (app, origin) =>
+        (await request(app).get("/api/v1/health").set("Origin", origin))
+            .headers["access-control-allow-origin"];
+
+    test("in development any local port is allowed (Vite may move to 5174)", async () => {
+        await withApp("development", async (app) => {
+            expect(await allowOriginFor(app, "http://localhost:5174")).toBe("http://localhost:5174");
+            expect(await allowOriginFor(app, "http://127.0.0.1:4173")).toBe("http://127.0.0.1:4173");
+            expect(await allowOriginFor(app, "https://evil.example")).toBeUndefined();
+            expect(await allowOriginFor(app, "http://localhost.evil.example:5173")).toBeUndefined();
+        });
+    });
+
+    test("in production local ports are refused", async () => {
+        await withApp("production", async (app) => {
+            expect(await allowOriginFor(app, "http://localhost:5174")).toBeUndefined();
+        });
+    });
+});

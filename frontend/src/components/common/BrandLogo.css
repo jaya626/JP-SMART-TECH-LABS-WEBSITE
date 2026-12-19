@@ -1,122 +1,75 @@
+/* Brand lockup: the JP mark beside a two-line wordmark (JP SMART / TECH LABS)
+   set in the display font, so it matches the site's headings. */
 .brand-lockup {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 11px;
   min-width: 0;
 }
 
 .brand-lockup-mark {
-  width: 58px;
-  height: auto;
+  display: block;
   flex-shrink: 0;
-  filter: drop-shadow(0 4px 10px rgba(var(--jp-tint-rgb), 0.18));
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  box-shadow: 0 6px 14px -8px rgba(204, 68, 0, 0.7);
 }
 
 .brand-lockup-text {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 5px;
   min-width: 0;
 }
 
-.brand-lockup-name {
-  color: var(--jp-heading);
-  font-family: var(--jp-font-display);
-  font-size: 18px;
-  font-style: italic;
-  font-weight: 800;
-  font-stretch: 100%;
-  letter-spacing: 0.01em;
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.brand-lockup-bar {
-  color: var(--jp-light-text);
-  font-weight: 600;
-}
-
-.brand-lockup-gold {
-  color: var(--jp-primary-hover);
-}
-
-.brand-lockup-tagline {
-  color: var(--jp-muted);
-  font-size: 8.5px;
-  font-weight: 600;
-  letter-spacing: 0.32em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-@media (max-width: 1180px) {
-  .brand-lockup-name {
-    font-size: 16px;
-  }
-
-  .brand-lockup-tagline {
-    font-size: 7.5px;
-    letter-spacing: 0.26em;
-  }
-}
-
-@media (max-width: 520px) {
-  .brand-lockup-mark {
-    width: 40px;
-  }
-
-  /* Archivo's condensed width keeps the full name on small phones */
-  .brand-lockup-name {
-    font-size: 13px;
-    font-stretch: 82%;
-  }
-
-  .brand-lockup-tagline {
-    font-size: 6.5px;
-    letter-spacing: 0.2em;
-  }
-}
-
-@media (max-width: 360px) {
-  .brand-lockup-tagline {
-    display: none;
-  }
-}
-
-@media (max-width: 330px) {
-  .brand-lockup-text {
-    display: none;
-  }
-}
-
-/* Two-line wordmark: JP SMART / TECH LABS (brand system) */
 .brand-lockup-name {
   display: flex;
   flex-direction: column;
   gap: 1px;
   color: var(--jp-heading);
+  font-family: var(--jp-font-display);
   font-size: 19px;
-  font-style: normal;
   font-weight: 700;
-  letter-spacing: 0;
+  letter-spacing: -0.01em;
   line-height: 0.98;
+  white-space: nowrap;
 }
 
 .brand-lockup-tagline {
-  font-size: 7.5px;
-  letter-spacing: 0.18em;
+  color: var(--jp-muted);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* Always-dark surfaces (the footer) */
+.brand-lockup.on-dark .brand-lockup-name {
+  color: #ffffff;
+}
+
+.brand-lockup.on-dark .brand-lockup-tagline {
+  color: rgba(255, 255, 255, 0.72);
 }
 
 @media (max-width: 520px) {
+  .brand-lockup {
+    gap: 9px;
+  }
+
+  .brand-lockup-mark {
+    width: 38px;
+    height: 38px;
+    border-radius: 9px;
+  }
+
   .brand-lockup-name {
     font-size: 15px;
-    font-stretch: 100%;
   }
 }
 
-/* The tagline does not fit beside the name on phones; hide it rather than cut it off. */
-@media (max-width: 420px) {
-  .brand-lockup-tagline {
+@media (max-width: 330px) {
+  .brand-lockup-text {
     display: none;
   }
 }

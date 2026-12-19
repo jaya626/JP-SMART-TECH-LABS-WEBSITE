@@ -14,6 +14,7 @@ import {
 
 import Navbar from "../components/layout/Navbar";
 import TurnstileWidget, { TURNSTILE_SITE_KEY } from "../components/common/TurnstileWidget";
+import BrandMark from "../components/common/BrandMark";
 import Footer from "../components/layout/Footer";
 import "../styles/create-account.css";
 
@@ -218,7 +219,7 @@ export default function CreateAccountPage() {
     }
 
     if (TURNSTILE_SITE_KEY && !captchaToken) {
-      showMessage("Please complete the security verification.");
+      showMessage("Wait for the security check above the button to finish, then press Create account again.");
       return;
     }
 
@@ -447,7 +448,7 @@ export default function CreateAccountPage() {
                 <>
                   <div className="account-heading">
                     <div className="account-logo">
-                      <img src="/brand/jp-mark.webp" alt="JP Smart Tech Labs" width="32" height="23" />
+                      <BrandMark size={48} title="JP Smart Tech Labs" />
                     </div>
 
                     <h1>Create your account</h1>
@@ -662,6 +663,7 @@ export default function CreateAccountPage() {
                           onChange={updateField("acceptedTerms")}
                           disabled={isLoading}
                           aria-invalid={errorFor("acceptedTerms") ? "true" : "false"}
+                          aria-describedby={errorFor("acceptedTerms") ? "acceptedTerms-error" : undefined}
                         />
 
                         <span>
@@ -700,12 +702,8 @@ export default function CreateAccountPage() {
 
                   {/* LOGIN LINK */}
 
-                  <div className="account-divider">
-                    <span>ALREADY HAVE AN ACCOUNT?</span>
-                  </div>
-
                   <p className="account-login">
-                    Welcome back!{" "}
+                    Already have an account?{" "}
                     <Link to="/login">Sign in</Link>
                   </p>
                 </>

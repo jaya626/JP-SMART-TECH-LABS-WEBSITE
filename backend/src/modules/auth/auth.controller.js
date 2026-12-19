@@ -81,7 +81,10 @@ const resendVerification = async (req, res, next) => {
 
 const googleStart = async (req, res, next) => {
     try {
-        const result = await authService.startGoogleSignIn();
+        // The browser's Origin header says which of our sites to return to.
+        const result = await authService.startGoogleSignIn({
+            origin: req.get("origin")
+        });
 
         return res.status(200).json({
             success: true,

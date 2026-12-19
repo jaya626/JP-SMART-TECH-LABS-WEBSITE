@@ -1,4 +1,4 @@
-// Order invoice (A4) and parcel label (A6) as PDF files, drawn in the
+// Order invoice (A4) and shipping label (A4) as PDF files, drawn in the
 // browser from the data the API returns for an order:
 //   GET /account/orders/:id/invoice  (customer)
 //   GET /seller/orders/:id/invoice   (seller)
@@ -118,7 +118,7 @@ const GOLD = [255, 176, 0];
 export async function downloadInvoicePdf(invoice) {
   const JsPdf = await loadJsPdf();
   const pdf = new JsPdf({ unit: "mm", format: "a4" });
-  const logo = await loadImage("/brand/jp-mark.png");
+  const logo = await loadImage("/brand/jp-mark-512.png");
 
   const W = 210;
   const M = 14;
@@ -138,8 +138,8 @@ export async function downloadInvoicePdf(invoice) {
     font(8, "normal", MUTED);
     text(`${title} (Original for Recipient)`, W / 2, 9, { align: "center" });
 
-    if (logo) pdf.addImage(logo, "PNG", M, 13, 20, 14.3);
-    const sx = logo ? M + 24 : M;
+    if (logo) pdf.addImage(logo, "PNG", M, 12.5, 16, 16, "jp-logo", "FAST");
+    const sx = logo ? M + 20 : M;
     font(13, "bold");
     text(invoice.seller.name, sx, 18);
     font(8.5, "normal", MUTED);
@@ -340,117 +340,208 @@ export async function downloadInvoicePdf(invoice) {
 }
 
 // ==========================================
-// PARCEL LABEL (A6, 105 x 148 mm)
-// Sender and receiver details for the delivery package.
+// SHIPPING LABEL (A4 sheet)
+// Top row: FROM (with the JP mark) beside TO, each with name, address and
+// mobile number. Below: payment, order details, a scannable barcode and the
+// package contents.
 // ==========================================
 
 export async function downloadShippingLabelPdf(invoice) {
   const JsPdf = await loadJsPdf();
-  const pdf = new JsPdf({ unit: "mm", format: "a6" });
-  const logo = await loadImage("/brand/jp-mark.png");
+  const pdf = new JsPdf({ unit: "mm", format: "a4" });
+  const logo = await loadImage("/brand/jp-mark-512.png");
 
-  const W = 105;
-  const M = 6;
-  const right = W - M;
+  const W = 210;
+  const H = 297;
+  const FRAME = 8;
+  const M = 14;
+  const GAP = 6;
+  const BOX_W = (W - 2 * M - GAP) / 2;
+  const PAD = 5;
+  const INNER = BOX_W - 2 * PAD;
+  const BOTTOM = H - FRAME - 16;
+
   const text = (value, x, y, options = {}) => pdf.text(String(value ?? ""), x, y, options);
-  const font = (size, style = "normal", color = [0, 0, 0]) => {
+  const font = (size, style = "normal", color = INK) => {
     pdf.setFont("helvetica", style);
     pdf.setFontSize(size);
     pdf.setTextColor(...color);
   };
+  // Wraps text at the given width in the font it will be drawn in.
+  const wrap = (value, width, size, style) => {
+    font(size, style);
+    return pdf.splitTextToSize(String(value ?? ""), width);
+  };
 
-  pdf.setDrawColor(0, 0, 0);
-  pdf.setLineWidth(0.4);
-  pdf.rect(3, 3, W - 6, 142);
+  // ---------- FROM / TO boxes ----------
 
-  // header
-  if (logo) pdf.addImage(logo, "PNG", M, 6, 11, 7.9);
-  font(10, "bold");
-  text(invoice.seller.name, logo ? M + 13 : M, 10.5);
-  font(7, "normal", [60, 60, 60]);
-  text(invoice.shipment?.courier ? `Courier: ${invoice.shipment.courier}` : "Delivery", logo ? M + 13 : M, 14);
+  const HEADER_H = 15;
+
+  // Lines for one address box: [text lines, size, style, line height, gap after].
+  const partyRows = (party, receiver) => {
+    const rows = [[wrap(party.name || "-", INNER, receiver ? 15 : 12.5, "bold"), receiver ? 15 : 12.5, "bold", receiver ? 6.4 : 5.4, 1.5]];
+    const address = addressLines(party).filter((line) => !(receiver && party.pincode && line === party.country));
+    address.forEach((line) => {
+      rows.push([wrap(line, INNER, receiver ? 11 : 10, "normal"), receiver ? 11 : 10, "normal", receiver ? 5.2 : 4.7, 0]);
+    });
+    if (receiver && party.pincode) {
+      // Room above the large PIN so it never touches the address.
+      rows[rows.length - 1][4] += 3.5;
+      rows.push([[`PIN ${party.pincode}`], 17, "bold", 7.5, 0]);
+    }
+    if (party.phone) rows.push([[`Mobile: ${party.phone}`], receiver ? 12.5 : 11, "bold", 6, 0]);
+    return rows;
+  };
+
+  const rowsHeight = (rows) => rows.reduce((sum, [lines, , , lh, gap]) => sum + lines.length * lh + gap, 0);
+
+  const sender = partyRows(invoice.seller, false);
+  const receiver = partyRows(invoice.buyer, true);
+  const top = FRAME + 8;
+  const boxH = Math.max(72, HEADER_H + 6 + Math.max(rowsHeight(sender), rowsHeight(receiver)) + PAD);
+
+  const drawBox = (x, label, note, rows, withLogo) => {
+    pdf.setDrawColor(...INK);
+    pdf.setLineWidth(0.6);
+    pdf.roundedRect(x, top, BOX_W, boxH, 2.5, 2.5);
+
+    let lx = x + PAD;
+    if (withLogo && logo) {
+      pdf.addImage(logo, "PNG", x + PAD, top + PAD, 13, 13, "jp-logo", "FAST");
+      lx += 16;
+    }
+    font(11, "bold", INK);
+    text(label, lx, top + PAD + 5.5);
+    font(8.5, "normal", MUTED);
+    text(note, lx, top + PAD + 10.5);
+
+    pdf.setDrawColor(...LINE);
+    pdf.setLineWidth(0.3);
+    pdf.line(x + PAD, top + PAD + HEADER_H, x + BOX_W - PAD, top + PAD + HEADER_H);
+
+    let y = top + PAD + HEADER_H + 7;
+    rows.forEach(([lines, size, style, lh, gap]) => {
+      font(size, style, INK);
+      lines.forEach((line) => {
+        text(line, x + PAD, y);
+        y += lh;
+      });
+      y += gap;
+    });
+  };
+
+  drawBox(M, "FROM", "Sender / return address", sender, true);
+  drawBox(M + BOX_W + GAP, "TO", "Deliver to", receiver, false);
+
+  let y = top + boxH + 8;
+
+  // ---------- payment ----------
+
   const collect = amountToCollect(invoice);
-  pdf.setFillColor(0, 0, 0);
-  pdf.rect(right - 30, 6, 30, 9, "F");
-  font(9, "bold", [255, 255, 255]);
-  text(collect > 0 ? "COD" : "PREPAID", right - 15, 11.8, { align: "center" });
-  pdf.line(3, 18, W - 3, 18);
-
-  // ship to
-  let y = 23;
-  font(7.5, "bold", [80, 80, 80]);
-  text("SHIP TO", M, y);
-  y += 5.5;
-  font(13, "bold");
-  text(invoice.buyer.name, M, y, { maxWidth: W - 2 * M });
-  y += 6;
-  font(10, "normal");
-  addressLines(invoice.buyer).forEach((line) => {
-    const lines = pdf.splitTextToSize(line, W - 2 * M);
-    text(lines, M, y);
-    y += 4.8 * lines.length;
-  });
-  if (invoice.buyer.pincode) {
-    font(16, "bold");
-    text(`PIN ${invoice.buyer.pincode}`, M, y + 3);
-    y += 8;
-  }
-  if (invoice.buyer.phone) {
-    font(10, "bold");
-    text(`Phone: ${invoice.buyer.phone}`, M, y + 1);
-    y += 6;
-  }
-
-  pdf.line(3, y, W - 3, y);
-  y += 5;
-
-  // order details
-  font(8, "normal");
-  const rows = [
-    ["Order", invoice.orderNumber],
-    ["Date", formatDate(invoice.invoiceDate)],
-    ["Items", `${invoice.items.reduce((sum, item) => sum + Number(item.quantity || 0), 0)} pcs`],
-    ["Weight", invoice.totalWeightGrams > 0 ? `${(invoice.totalWeightGrams / 1000).toFixed(2)} kg` : "-"],
-  ];
-  if (invoice.shipment?.trackingNumber) rows.push(["Tracking", invoice.shipment.trackingNumber]);
-  rows.forEach(([label, value], index) => {
-    const x = index % 2 === 0 ? M : W / 2 + 1;
-    if (index % 2 === 0 && index > 0) y += 5;
-    font(7, "bold", [90, 90, 90]);
-    text(label.toUpperCase(), x, y);
-    font(8.5, "bold");
-    text(value, x + 15, y);
-  });
-  y += 7;
-
   if (collect > 0) {
-    pdf.setFillColor(0, 0, 0);
-    pdf.rect(M, y - 4, W - 2 * M, 9, "F");
-    font(11, "bold", [255, 255, 255]);
-    text(`COLLECT ${rupees(collect)} IN CASH`, W / 2, y + 2, { align: "center" });
-    y += 9;
+    pdf.setFillColor(...INK);
+    pdf.rect(M, y, W - 2 * M, 13, "F");
+    font(14, "bold", [255, 255, 255]);
+    text(`CASH ON DELIVERY - COLLECT ${rupees(collect)}`, W / 2, y + 8.6, { align: "center" });
+  } else {
+    pdf.setDrawColor(...INK);
+    pdf.setLineWidth(0.6);
+    pdf.rect(M, y, W - 2 * M, 13);
+    font(13, "bold", INK);
+    text("PREPAID - DO NOT COLLECT CASH", W / 2, y + 8.4, { align: "center" });
   }
-
-  // barcode
-  drawBarcode(pdf, invoice.orderNumber, M + 4, y, W - 2 * M - 8, 13);
-  font(8, "normal");
-  text(invoice.orderNumber, W / 2, y + 17, { align: "center" });
   y += 21;
 
-  // from
-  pdf.line(3, y - 1, W - 3, y - 1);
-  font(7, "bold", [80, 80, 80]);
-  text("FROM (RETURN ADDRESS)", M, y + 3);
-  font(8, "bold");
-  text(invoice.seller.name, M, y + 7.5);
-  font(7.5, "normal");
-  let fy = y + 11.5;
-  addressLines(invoice.seller).forEach((line) => {
-    if (fy > 142) return;
-    text(line, M, fy, { maxWidth: W - 2 * M });
-    fy += 3.6;
+  // ---------- order details ----------
+
+  const itemCount = invoice.items.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
+  const details = [
+    ["Order number", invoice.orderNumber],
+    ["Order date", formatDate(invoice.invoiceDate)],
+    ["Courier", invoice.shipment?.courier || "-"],
+    ["Items", `${itemCount} ${itemCount === 1 ? "piece" : "pieces"}`],
+    ["Weight", invoice.totalWeightGrams > 0 ? `${(invoice.totalWeightGrams / 1000).toFixed(2)} kg` : "-"],
+    ["Tracking number", invoice.shipment?.trackingNumber || "-"],
+  ];
+  const colW = (W - 2 * M) / 3;
+  details.forEach(([label, value], index) => {
+    const x = M + (index % 3) * colW;
+    const rowY = y + Math.floor(index / 3) * 13;
+    font(8, "bold", MUTED);
+    text(label.toUpperCase(), x, rowY);
+    font(11.5, "bold", INK);
+    text(pdf.splitTextToSize(String(value), colW - 4)[0], x, rowY + 5.5);
   });
-  if (invoice.seller.phone && fy <= 142) text(`Phone: ${invoice.seller.phone}`, M, fy);
+  y += 26;
+
+  // ---------- barcode ----------
+
+  const barW = 120;
+  drawBarcode(pdf, invoice.orderNumber, (W - barW) / 2, y, barW, 22);
+  font(10, "bold", INK);
+  text(invoice.orderNumber, W / 2, y + 27.5, { align: "center" });
+  y += 37;
+
+  // ---------- package contents ----------
+
+  pdf.setDrawColor(...LINE);
+  pdf.setLineWidth(0.3);
+  pdf.line(M, y - 5, W - M, y - 5);
+  font(11, "bold", INK);
+  text("Package contents", M, y + 1);
+  y += 7;
+
+  pdf.setFillColor(...BAND);
+  pdf.rect(M, y, W - 2 * M, 8, "F");
+  font(8, "bold", MUTED);
+  text("#", M + 3, y + 5.3);
+  text("ITEM", M + 12, y + 5.3);
+  text("QTY", W - M - 3, y + 5.3, { align: "right" });
+  y += 8;
+
+  const itemWidth = W - 2 * M - 12 - 22;
+  let stopped = false;
+  invoice.items.forEach((item, index) => {
+    if (stopped) return;
+    const name = wrap(item.name, itemWidth, 10, "bold");
+    const detail = [item.material && `Material: ${item.material}`, item.sku && `SKU: ${item.sku}`].filter(Boolean).join("   ");
+    const rowH = 4 + name.length * 4.6 + (detail ? 4.4 : 0) + 2;
+
+    if (y + rowH > BOTTOM - 6) {
+      font(9, "normal", MUTED);
+      text(`+ ${invoice.items.length - index} more item(s) - see the invoice`, M + 3, y + 5);
+      stopped = true;
+      return;
+    }
+
+    font(10, "normal", INK);
+    text(index + 1, M + 3, y + 6);
+    font(10, "bold", INK);
+    text(name, M + 12, y + 6);
+    if (detail) {
+      font(8.5, "normal", MUTED);
+      text(detail, M + 12, y + 6 + name.length * 4.6);
+    }
+    font(11, "bold", INK);
+    text(item.quantity, W - M - 3, y + 6, { align: "right" });
+
+    y += rowH;
+    pdf.setDrawColor(...LINE);
+    pdf.line(M, y, W - M, y);
+  });
+
+  // ---------- footer ----------
+
+  pdf.setDrawColor(...LINE);
+  pdf.line(M, BOTTOM, W - M, BOTTOM);
+  font(8.5, "normal", MUTED);
+  text("If this parcel can't be delivered, please return it to the FROM address above.", M, BOTTOM + 5.5);
+  if (invoice.seller.email) text(invoice.seller.email, W - M, BOTTOM + 5.5, { align: "right" });
+
+  // Outer frame last, so it sits on top of everything.
+  pdf.setDrawColor(...INK);
+  pdf.setLineWidth(0.5);
+  pdf.rect(FRAME, FRAME, W - 2 * FRAME, H - 2 * FRAME);
 
   pdf.save(`Label-${safeFileName(invoice.orderNumber)}.pdf`);
 }

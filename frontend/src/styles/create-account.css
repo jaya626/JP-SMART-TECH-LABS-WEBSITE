@@ -1035,3 +1035,9 @@ a.create-account-button {
   min-width: 32px;
   min-height: 32px;
 }
+
+/* "Already have an account? Sign in" under the button */
+.create-account-page .account-login {
+  margin-top: 20px;
+  font-size: 14px;
+}

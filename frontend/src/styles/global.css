@@ -401,3 +401,69 @@ select:focus {
 small {
   font-size: max(0.85em, 12px);
 }
+
+/* ---------- Bot check (login and sign-up) ----------
+   The widget and, if it fails, a short message with a retry button. */
+body .turnstile-container[data-status] {
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.turnstile-error {
+  margin: 0;
+  padding: 10px 12px;
+  width: 100%;
+  border: 1px solid rgba(220, 38, 38, 0.35);
+  border-radius: 10px;
+  background: rgba(220, 38, 38, 0.06);
+  color: var(--jp-heading);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: left;
+}
+
+.turnstile-retry {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--jp-accent-text);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* ---------- Brand mark holders ----------
+   The JP mark carries its own orange tile, so the boxes that used to frame
+   the old logo (login, sign-up, account and seller sidebars) step back. */
+.login-logo,
+.account-logo,
+.account-brand-logo,
+.seller-brand-icon {
+  padding: 0 !important;
+  border: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+}
+
+.login-logo,
+.account-logo {
+  width: 48px !important;
+  height: 48px !important;
+}
+
+.account-brand-logo,
+.seller-brand-icon {
+  width: 40px !important;
+  height: 40px !important;
+}
+
+:is(.login-logo, .account-logo, .account-brand-logo, .seller-brand-icon) .brand-mark {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 23%;
+  box-shadow: 0 6px 14px -8px rgba(204, 68, 0, 0.7);
+}
