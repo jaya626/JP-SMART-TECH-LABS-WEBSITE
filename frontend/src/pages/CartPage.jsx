@@ -13,7 +13,7 @@ import {
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 
-import { getApiErrorMessage } from "../services/api";
+import { getApiErrorMessage, getAuthSession, isSignedIn } from "../services/api";
 import {
   getCart,
   updateCartItem,
@@ -583,7 +583,12 @@ export default function CartPage() {
                     </button>
                   ) : (
                     <Link
-                      to="/checkout"
+                      to={isSignedIn(getAuthSession()) ? "/checkout" : "/login"}
+                      state={
+                        isSignedIn(getAuthSession())
+                          ? undefined
+                          : { from: { pathname: "/checkout" } }
+                      }
                       className="jp-cart-checkout"
                       aria-disabled={pendingIds.size > 0 || clearing || isSyncing}
                       onClick={(event) => {
@@ -593,7 +598,11 @@ export default function CartPage() {
                         }
                       }}
                     >
-                      {isSyncing ? "Saving cart…" : "Proceed to Checkout"}
+                      {isSyncing
+                        ? "Saving cart…"
+                        : isSignedIn(getAuthSession())
+                          ? "Proceed to Checkout"
+                          : "Sign in to Checkout"}
                     </Link>
                   )}
 

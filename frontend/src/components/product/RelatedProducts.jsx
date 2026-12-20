@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useMemo } from "react";
 import { Link } from "react-router-dom";
-import { getProducts } from "../../services/productService";
+import { useProducts } from "../../queries/catalog";
 import "./RelatedProducts.css";
 
 const rupees = (paise) =>
@@ -8,22 +8,15 @@ const rupees = (paise) =>
 
 // "You may also like": other products from the same category.
 export default function RelatedProducts({ productId, categoryId }) {
-  const [items, setItems] = useState([]);
-
-  useEffect(() => {
-    if (!categoryId) return undefined;
-    let active = true;
-    getProducts({ categoryId, limit: 6 })
-      .then((response) => {
-        if (!active) return;
-        const list = Array.isArray(response?.data) ? response.data : [];
-        setItems(list.filter((item) => item.id !== productId).slice(0, 4));
-      })
-      .catch(() => active && setItems([]));
-    return () => {
-      active = false;
-    };
-  }, [productId, categoryId]);
+  // Cached per category, so other products in it open with this list ready.
+  const { data } = useProducts({ categoryId, limit: 6 }, { enabled: Boolean(categoryId) });
+  const items = useMemo(
+    () =>
+      (Array.isArray(data?.data) ? data.data : [])
+        .filter((item) => item.id !== productId)
+        .slice(0, 4),
+    [data, productId]
+  );
 
   if (items.length === 0) return null;
 

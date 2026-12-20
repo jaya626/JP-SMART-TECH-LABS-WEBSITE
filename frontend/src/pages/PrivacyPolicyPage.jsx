@@ -7,7 +7,7 @@ import "../styles/terms-conditions.css";
 import "../styles/privacy-policy.css";
 
 const CONTACT_EMAIL = "jpsmarttechlabs@gmail.com";
-const LAST_UPDATED = "12 December 2026";
+const LAST_UPDATED = "20 December 2026";
 
 // Written for the site as it works today: update it when a new service
 // provider, tracker or kind of personal data is added.
@@ -47,11 +47,18 @@ const sections = [
       "We do not sell your personal data, and we do not use advertising or tracking cookies.",
   },
   {
+    id: "cookies",
     title: "Cookies & Local Storage",
     paragraphs: [
-      "We do not use advertising, analytics or third-party tracking cookies.",
-      "Your browser's local storage is used to keep you signed in and to remember your sign-in session. If our login CAPTCHA (Cloudflare Turnstile) is enabled, Cloudflare may process technical data to tell people from bots.",
+      "We do not use advertising, analytics or third-party tracking cookies. On your first visit we ask which optional cookies you allow, and you can change your choice at any time with \"Cookie settings\" at the bottom of every page.",
     ],
+    bullets: [
+      "Essential (always on): secure sign-in cookies that keep you signed in and protect your account (jp_at, jp_rt and jp_csrf, set by our API and not readable by page scripts); your guest cart and sign-in details in your browser's storage; Cloudflare Turnstile security checks; and Razorpay when you pay.",
+      "Preferences (only if you allow them): your light or dark theme, and your cart and wishlist counts for the current browser tab.",
+      "Analytics (only if you allow them): not used at present. If we add analytics, it will stay off unless you allow it.",
+    ],
+    ending:
+      "If you refuse preferences, the site still works; it simply forgets those choices when you leave. Sign-in cookies last for your browser session, or up to 30 days if you tick \"Remember me\", and are removed when you log out.",
   },
   {
     title: "Service Providers We Share Data With",
@@ -139,7 +146,7 @@ function PrivacyPolicyPage() {
           <h2 className="sr-only">Policy sections</h2>
           <div className="terms-sections">
             {sections.map((section, index) => (
-              <article className="terms-section-card" key={section.title}>
+              <article className="terms-section-card" key={section.title} id={section.id}>
                 <div className="terms-section-number">{String(index + 1).padStart(2, "0")}</div>
 
                 <div className="terms-section-body">

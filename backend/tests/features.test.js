@@ -463,3 +463,69 @@ describe("API security headers", () => {
         expect(res.headers["x-frame-options"]).toBe("DENY");
     });
 });
+
+describe("publicCache: headers, stampedes and targeted clearing", () => {
+    const { cacheStats } = require("../src/middleware/publicCache");
+
+    const makeSlowApp = (delayMs = 50) => {
+        let calls = 0;
+        const app = express();
+        app.use(clearCacheOnWrite);
+        app.use(publicCache({ ttlMs: 60000 }));
+        app.get("/slow", async (req, res) => {
+            calls += 1;
+            await new Promise((r) => setTimeout(r, delayMs));
+            res.json({ calls });
+        });
+        app.post("/cart/items", (req, res) => res.status(201).json({ ok: true }));
+        app.post("/seller/products", (req, res) => res.status(201).json({ ok: true }));
+        return { app, calls: () => calls };
+    };
+
+    test("public answers say how long browsers may keep them", async () => {
+        const { app } = makeSlowApp(0);
+        const res = await request(app).get("/slow?h=1");
+        expect(res.headers["cache-control"]).toBe("public, max-age=60, stale-while-revalidate=120");
+    });
+
+    test("identical requests arriving together hit the database once", async () => {
+        const { app, calls } = makeSlowApp(80);
+        const results = await Promise.all([1, 2, 3, 4].map(() => request(app).get("/slow?s=1")));
+        expect(calls()).toBe(1);
+        expect(results.every((r) => r.body.calls === 1)).toBe(true);
+        expect(results.filter((r) => r.headers["x-cache"] === "HIT-SHARED")).toHaveLength(3);
+    });
+
+    test("a request with a session cookie is never cached", async () => {
+        const { app, calls } = makeSlowApp(0);
+        await request(app).get("/slow?c=1").set("Cookie", "jp_at=token");
+        await request(app).get("/slow?c=1").set("Cookie", "jp_at=token");
+        expect(calls()).toBe(2);
+    });
+
+    test("cart changes keep the catalogue cache; seller changes clear it", async () => {
+        const { app, calls } = makeSlowApp(0);
+        await request(app).get("/slow?w=1");
+        await request(app).post("/cart/items");
+        await request(app).get("/slow?w=1");
+        expect(calls()).toBe(1);
+
+        await request(app).post("/seller/products");
+        await request(app).get("/slow?w=1");
+        expect(calls()).toBe(2);
+    });
+
+    test("counts hits and misses", () => {
+        const stats = cacheStats();
+        expect(stats.hits).toBeGreaterThan(0);
+        expect(stats.misses).toBeGreaterThan(0);
+        expect(stats.hitRatio).toBeGreaterThan(0);
+    });
+
+    test("signed-in API answers are marked no-store", async () => {
+        const app = require("../src/app");
+        const res = await request(app).get("/api/v1/health");
+        expect(res.headers["cache-control"]).toBe("no-store");
+        expect(res.body.cache).toHaveProperty("hitRatio");
+    });
+});

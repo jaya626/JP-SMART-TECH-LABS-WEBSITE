@@ -236,15 +236,17 @@ export default function CreateAccountPage() {
 
     try {
       const result = await registerCustomer(payload);
-      const { user, session } = result || {};
+      const { user, session, csrfToken } = result || {};
 
       clearAuthSession();
 
-      // Email confirmation disabled in Supabase: signed in straight away.
-      if (session?.access_token && session?.refresh_token && user) {
+      // Email confirmation disabled in Supabase: signed in straight away
+      // (the API has set the session cookies).
+      if (session?.expires_at && csrfToken && user) {
         saveAuthSession(
           {
             session,
+            csrfToken,
             user,
             profile: {
               id: user.id,

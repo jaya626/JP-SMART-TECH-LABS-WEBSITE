@@ -5,7 +5,7 @@ import { CircleCheck, FileUp, Send } from "lucide-react";
 import "./QuoteRequestForm.css";
 
 import useAuthSession from "../../hooks/useAuthSession";
-import { getApiErrorMessage } from "../../services/api";
+import { getApiErrorMessage, isSignedIn } from "../../services/api";
 import {
   MAX_QUOTE_FILE_BYTES,
   QUOTE_FILE_EXTENSIONS,
@@ -136,7 +136,7 @@ export default function BulkOrderForm({ product = null }) {
     }
   };
 
-  if (!session?.access_token) {
+  if (!isSignedIn(session)) {
     return (
       <div className="quote-form quote-form-gate">
         <h2>Log in to send a bulk order enquiry</h2>

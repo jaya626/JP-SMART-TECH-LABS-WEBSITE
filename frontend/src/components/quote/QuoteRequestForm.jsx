@@ -4,7 +4,7 @@ import { CircleCheck, FileUp, Send } from "lucide-react";
 
 import "./QuoteRequestForm.css";
 
-import { getApiErrorMessage, getAuthSession } from "../../services/api";
+import { getApiErrorMessage, getAuthSession, isSignedIn } from "../../services/api";
 import {
   MAX_QUOTE_FILE_BYTES,
   QUOTE_FILE_EXTENSIONS,
@@ -150,7 +150,7 @@ export default function QuoteRequestForm({
 
   // ---------- Not a customer ----------
 
-  if (!session?.access_token) {
+  if (!isSignedIn(session)) {
     return (
       <div className="quote-form quote-form-gate">
         <h2>Log in to request a quote</h2>

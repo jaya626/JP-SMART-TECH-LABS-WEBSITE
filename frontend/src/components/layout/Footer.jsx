@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUp, Mail, MapPin, Phone } from "lucide-react";
 
-import { getCategories } from "../../services/categoryService";
+import { useCategories } from "../../queries/catalog";
 import "./Footer.css";
 import {
   CONTACT_CITY,
@@ -15,6 +15,7 @@ import {
 } from "../../data/contact";
 import SocialIcon from "../common/SocialIcon";
 import BrandLogo from "../common/BrandLogo";
+import { openCookieSettings } from "../../lib/consent";
 
 
 const quickLinks = [
@@ -62,32 +63,17 @@ function FooterColumn({ title, links }) {
 
 function Footer() {
   const currentYear = new Date().getFullYear();
-  const [categoryLinks, setCategoryLinks] = useState([]);
-
-  // Real shop categories (the API caches this list), so the links always
-  // open a filtered shop page.
-  useEffect(() => {
-    let active = true;
-
-    getCategories()
-      .then((response) => {
-        if (!active) return;
-        const list = Array.isArray(response?.data) ? response.data : [];
-        setCategoryLinks(
-          list.slice(0, MAX_CATEGORY_LINKS).map((category) => ({
-            label: category.name,
-            path: `/shop?category=${encodeURIComponent(category.slug)}`,
-          }))
-        );
-      })
-      .catch(() => {
-        // The column falls back to "All Products".
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
+  // Real shop categories (shared, cached list), so the links always open
+  // a filtered shop page. On an error the column falls back to "All Products".
+  const { data: categories } = useCategories();
+  const categoryLinks = useMemo(
+    () =>
+      (categories || []).slice(0, MAX_CATEGORY_LINKS).map((category) => ({
+        label: category.name,
+        path: `/shop?category=${encodeURIComponent(category.slug)}`,
+      })),
+    [categories]
+  );
 
   const scrollToTop = () => window.scrollTo({ top: 0, behavior: "smooth" });
 
@@ -186,6 +172,9 @@ function Footer() {
           <nav className="footer-legal-links" aria-label="Legal">
             <Link to="/privacy-policy">Privacy policy</Link>
             <Link to="/terms-and-conditions">Terms and conditions</Link>
+            <button type="button" className="footer-cookie-settings" onClick={openCookieSettings}>
+              Cookie settings
+            </button>
           </nav>
 
           <button type="button" className="footer-back-to-top" onClick={scrollToTop}>

@@ -96,9 +96,25 @@ const clearCart = async (req, res, next) => {
     }
 };
 
+// POST /api/v1/cart/merge (guest cart after sign-in)
+const mergeItems = async (req, res, next) => {
+    try {
+        const cart = await cartService.mergeItems(req.supabase, req.user.id, req.body.items);
+
+        return res.status(200).json({
+            success: true,
+            message: "Cart merged successfully",
+            data: cart
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
 module.exports = {
     getCart,
     addItem,
+    mergeItems,
     updateItemQuantity,
     removeItem,
     clearCart

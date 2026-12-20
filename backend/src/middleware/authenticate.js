@@ -4,19 +4,15 @@ const {
 } = require("../database/supabase");
 
 const ApiError = require("../utils/ApiError");
+const { getRequestToken } = require("../utils/session");
 
 const authenticate = async (req, res, next) => {
     try {
-        const authHeader = req.headers.authorization;
-
-        if (!authHeader || !authHeader.startsWith("Bearer ")) {
-            throw new ApiError(401, "Authentication token is required");
-        }
-
-        const token = authHeader.substring(7).trim();
+        // The HttpOnly session cookie, or an explicit Bearer header.
+        const token = getRequestToken(req);
 
         if (!token) {
-            throw new ApiError(401, "Authentication token is missing");
+            throw new ApiError(401, "Authentication token is required");
         }
 
         const {

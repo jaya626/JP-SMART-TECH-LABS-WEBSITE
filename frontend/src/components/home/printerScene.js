@@ -280,8 +280,12 @@ function studioEnvironment() {
 
 export function createPrinterScene(container, { reducedMotion = false, onReady } = {}) {
   const small = Math.min(container.clientWidth, container.clientHeight) < 420;
+  // Phones and low-core devices: fewer pixels and 30 frames a second, which
+  // looks the same for this slow scene and halves the work.
+  const lowPower = small || (navigator.hardwareConcurrency || 8) <= 4;
+  const minFrameMs = lowPower ? 1000 / 30 : 0;
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, small ? 1.5 : 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowPower ? 1.25 : 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 1.0;
@@ -738,6 +742,7 @@ export function createPrinterScene(container, { reducedMotion = false, onReady }
   const timer = new THREE.Timer();
   let frame = 0;
   let onScreen = true;
+  let lastFrameAt = 0;
 
   const render = (timestamp) => {
     timer.update(timestamp);
@@ -749,8 +754,11 @@ export function createPrinterScene(container, { reducedMotion = false, onReady }
   };
 
   const loop = (timestamp) => {
-    render(timestamp);
     frame = requestAnimationFrame(loop);
+    // Small tolerance so a 60 Hz screen still gets every second frame.
+    if (minFrameMs && timestamp - lastFrameAt < minFrameMs - 2) return;
+    lastFrameAt = timestamp;
+    render(timestamp);
   };
 
   const setRunning = (shouldRun) => {

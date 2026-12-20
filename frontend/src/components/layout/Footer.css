@@ -225,6 +225,24 @@
   color: #ff8a4c;
 }
 
+/* Opens the cookie consent panel; styled like the links beside it. */
+.footer-cookie-settings {
+  padding: 0;
+  border: none;
+  background: none;
+  color: #ffffff;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.25s ease;
+}
+
+.footer-cookie-settings:hover {
+  color: #ff8a4c;
+}
+
 .footer-back-to-top {
   display: inline-flex;
   align-items: center;

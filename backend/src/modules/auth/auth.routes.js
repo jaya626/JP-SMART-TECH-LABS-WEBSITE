@@ -168,9 +168,10 @@ router.post(
 // ==========================================
 
 // POST /api/v1/auth/logout
+// No authenticate: logout must work (and clear the cookies) even when the
+// access token has already expired.
 router.post(
     "/logout",
-    authenticate,
     authController.logout
 );
 

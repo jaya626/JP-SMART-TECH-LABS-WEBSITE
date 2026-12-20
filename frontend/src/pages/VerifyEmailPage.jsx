@@ -13,6 +13,7 @@ import "../styles/create-account.css";
 
 import {
   clearAuthSession,
+  isCompleteSignIn,
   getApiErrorMessage,
   saveAuthSession,
 } from "../services/api";
@@ -54,13 +55,14 @@ export default function VerifyEmailPage() {
     let redirectTimer;
 
     verifyEmail({ token, type: type === "signup" ? type : undefined })
-      .then(({ user, profile, session }) => {
-        if (!user || !profile || !session?.access_token || !session?.refresh_token) {
+      .then((result) => {
+        if (!isCompleteSignIn(result)) {
           throw new Error("Invalid response from server.");
         }
+        const { profile } = result;
 
-        clearAuthSession();
-        saveAuthSession({ session, user, profile }, { remember: false });
+        clearAuthSession({ silent: true });
+        saveAuthSession(result, { remember: false });
 
         setGreetingName(String(profile.full_name || "").split(" ")[0]);
         setStatus("success");

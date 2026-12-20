@@ -6,7 +6,7 @@ import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 import GalleryGrid from "../components/gallery/GalleryGrid";
 import GalleryLightbox from "../components/gallery/GalleryLightbox";
-import { getProducts } from "../services/productService";
+import { useProducts } from "../queries/catalog";
 import { getApiErrorMessage } from "../services/api";
 
 import ContactClose from "../components/home/ContactClose";
@@ -43,29 +43,24 @@ const toGalleryItems = (products) => {
 };
 
 export default function GalleryPage() {
-  const [items, setItems] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState("");
   const [openIndex, setOpenIndex] = useState(null);
 
-  const load = useCallback(async () => {
-    setIsLoading(true);
-    setError("");
-
-    try {
-      const response = await getProducts({ limit: 100 });
-      setItems(toGalleryItems(Array.isArray(response?.data) ? response.data : []));
-    } catch (loadError) {
-      setError(getApiErrorMessage(loadError, "Unable to load the gallery."));
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+  // Cached product list: coming back to the gallery shows it at once.
+  const galleryQuery = useProducts({ limit: 100 });
+  const items = useMemo(
+    () => toGalleryItems(Array.isArray(galleryQuery.data?.data) ? galleryQuery.data.data : []),
+    [galleryQuery.data]
+  );
+  const isLoading = galleryQuery.isPending;
+  const error = galleryQuery.isError
+    ? getApiErrorMessage(galleryQuery.error, "Unable to load the gallery.")
+    : "";
+  const { refetch } = galleryQuery;
+  const load = useCallback(() => refetch(), [refetch]);
 
   useEffect(() => {
     document.title = "Gallery | JP Smart Tech Labs";
-    load();
-  }, [load]);
+  }, []);
 
   const close = useCallback(() => setOpenIndex(null), []);
 

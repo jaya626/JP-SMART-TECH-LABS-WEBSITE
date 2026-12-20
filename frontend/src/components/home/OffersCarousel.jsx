@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { getPromoBanners } from "../../services/promotionService";
+import { usePromoBanners } from "../../queries/catalog";
 import "./OffersCarousel.css";
 
 const AUTOPLAY_MS = 5500;
@@ -54,20 +54,11 @@ function CouponCode({ code }) {
 // Offer and coupon slides managed by the seller (Seller > Coupons > Home page offers).
 // Hidden when there are no active offers.
 function OffersCarousel() {
-  const [banners, setBanners] = useState([]);
+  const { data } = usePromoBanners();
+  const banners = useMemo(() => (data || []).filter((item) => item.imageUrl), [data]);
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
   const trackRef = useRef(null);
-
-  useEffect(() => {
-    let alive = true;
-    getPromoBanners()
-      .then((items) => alive && setBanners(items.filter((item) => item.imageUrl)))
-      .catch(() => alive && setBanners([]));
-    return () => {
-      alive = false;
-    };
-  }, []);
 
   const goTo = useCallback((index) => {
     const track = trackRef.current;
@@ -158,6 +149,7 @@ function OffersCarousel() {
                   src={banner.imageUrl}
                   alt={banner.title || "Special offer"}
                   loading={index === 0 ? "eager" : "lazy"}
+                  fetchPriority={index === 0 ? "high" : "auto"}
                   decoding="async"
                 />
               </div>

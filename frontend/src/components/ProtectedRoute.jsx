@@ -10,7 +10,9 @@ import {
   refreshAuthSession,
 } from "../services/api";
 
-export default function ProtectedRoute({ allowedRoles }) {
+// allowGuests: signed-out visitors may open the page too (the guest cart);
+// signed-in accounts still need one of allowedRoles.
+export default function ProtectedRoute({ allowedRoles, allowGuests = false }) {
   const location = useLocation();
   // Expiry time of the session we already tried to refresh, so a failed
   // refresh is not retried in a loop but a later expiry still is.
@@ -19,12 +21,13 @@ export default function ProtectedRoute({ allowedRoles }) {
   const stored = getAuthSession();
   const session = isUsableSession(stored) ? stored : null;
   const expired = Boolean(session) && isSessionExpired(session);
-  const canRefresh = expired && Boolean(session.refresh_token);
+  // The refresh token lives in an HttpOnly cookie: always worth one try.
+  const canRefresh = expired;
   const expiresAt = session?.expires_at ?? null;
   const refreshAttempted = attemptedExpiry !== null && attemptedExpiry === expiresAt;
 
-  // An expired access token is renewed with the refresh token
-  // instead of sending the user back to the login page.
+  // An expired session is renewed with the refresh cookie instead of
+  // sending the user back to the login page.
   useEffect(() => {
     if (!canRefresh || refreshAttempted) return;
 
@@ -49,6 +52,8 @@ export default function ProtectedRoute({ allowedRoles }) {
       </p>
     );
   }
+
+  if (allowGuests && (!session || expired)) return <Outlet />;
 
   // No valid session: redirect to login.
   if (!session || expired) {

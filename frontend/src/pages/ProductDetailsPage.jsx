@@ -4,8 +4,8 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 
-import { getProductById } from "../services/productService";
-import { getApiErrorMessage, getAuthSession } from "../services/api";
+import { useProduct } from "../queries/catalog";
+import { getApiErrorMessage, getAuthSession, isSignedIn } from "../services/api";
 import {
   addCartItem,
   getCart,
@@ -119,17 +119,16 @@ export default function ProductDetailsPage() {
 
   const session = getAuthSession();
   const isCustomer = Boolean(
-    session?.access_token && session?.profile?.role === "customer"
+    isSignedIn(session) && session?.profile?.role === "customer"
   );
+  // Signed-out visitors can use a guest cart (merged into their account
+  // when they sign in); the wishlist still needs an account.
+  const isGuest = !isSignedIn(session);
 
   /* ---------------------------------------
      API STATES
   --------------------------------------- */
 
-  const [product, setProduct] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [reloadKey, setReloadKey] = useState(0);
 
   const [cartItems, setCartItems] = useState([]);
   const [isWishlisted, setIsWishlisted] = useState(false);
@@ -155,55 +154,39 @@ export default function ProductDetailsPage() {
      FETCH PRODUCT DETAILS
   --------------------------------------- */
 
+  // Cached per product: opening it again (Back, related products) shows
+  // it at once and refreshes it quietly.
+  const productQuery = useProduct(currentProductId);
+  const productResponse = productQuery.data;
+  const product = useMemo(
+    () =>
+      productResponse?.success && productResponse?.data
+        ? normalizeProduct(productResponse.data)
+        : null,
+    [productResponse]
+  );
+  const loading = Boolean(currentProductId) && productQuery.isPending;
+  let error = "";
+  if (!currentProductId) {
+    error = "Product ID is missing.";
+  } else if (productQuery.isError) {
+    const err = productQuery.error;
+    error =
+      err?.status === 400 || err?.status === 404
+        ? "This product does not exist or is no longer available."
+        : getApiErrorMessage(err, "Unable to load product details.");
+  } else if (productResponse && !product) {
+    error = productResponse.message || "Product not found.";
+  }
+  const { refetch: reloadProduct } = productQuery;
+
+  // A different product: start on its first photo and first material.
+  const productIdShown = product?.id;
+  const firstMaterialId = product?.materials?.[0]?.id ?? null;
   useEffect(() => {
-    let isMounted = true;
-
-    const loadProduct = async () => {
-      try {
-        setLoading(true);
-        setError("");
-        setProduct(null);
-        setActiveImageIndex(0);
-
-        if (!currentProductId) {
-          throw new Error("Product ID is missing.");
-        }
-
-        const response = await getProductById(currentProductId);
-
-        if (!response?.success || !response?.data) {
-          throw new Error(response?.message || "Product not found.");
-        }
-
-        if (!isMounted) return;
-
-        const normalized = normalizeProduct(response.data);
-
-        setProduct(normalized);
-        setSelectedMaterialId(normalized.materials[0]?.id ?? null);
-      } catch (err) {
-        console.error("Product details API error:", err);
-
-        if (isMounted) {
-          setError(
-            err?.status === 400 || err?.status === 404
-              ? "This product does not exist or is no longer available."
-              : getApiErrorMessage(err, "Unable to load product details.")
-          );
-        }
-      } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
-      }
-    };
-
-    loadProduct();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [currentProductId, reloadKey]);
+    setActiveImageIndex(0);
+    setSelectedMaterialId(firstMaterialId);
+  }, [productIdShown, firstMaterialId]);
 
   useEffect(() => {
     if (product?.name) {
@@ -221,6 +204,17 @@ export default function ProductDetailsPage() {
   }, []);
 
   useEffect(() => {
+    if (isGuest && currentProductId) {
+      let isMounted = true;
+      setIsWishlisted(false);
+      getCart()
+        .then((cart) => isMounted && applyCart(cart))
+        .catch(() => isMounted && setCartItems([]));
+      return () => {
+        isMounted = false;
+      };
+    }
+
     if (!isCustomer || !currentProductId) {
       setCartItems([]);
       setIsWishlisted(false);
@@ -246,7 +240,7 @@ export default function ProductDetailsPage() {
     return () => {
       isMounted = false;
     };
-  }, [isCustomer, currentProductId, applyCart]);
+  }, [isCustomer, isGuest, currentProductId, applyCart]);
 
   /* ---------------------------------------
      NOTICES AND TIMERS
@@ -263,7 +257,7 @@ export default function ProductDetailsPage() {
   const requireCustomerLogin = (action) => {
     if (isCustomer) return true;
 
-    if (session?.access_token) {
+    if (isSignedIn(session)) {
       setNotice(`Please use a customer account to ${action}.`);
       return false;
     }
@@ -352,7 +346,8 @@ export default function ProductDetailsPage() {
   };
 
   const handleAddToCart = () => {
-    if (!product || !requireCustomerLogin("add products to your cart")) return;
+    if (!product) return;
+    if (!isGuest && !requireCustomerLogin("add products to your cart")) return;
 
     runCartAction(
       "cart",
@@ -389,7 +384,8 @@ export default function ProductDetailsPage() {
   --------------------------------------- */
 
   const handleBuyNow = async () => {
-    if (!product || !requireCustomerLogin("buy this product")) return;
+    if (!product) return;
+    if (!isGuest && !requireCustomerLogin("buy this product")) return;
 
     if (cartLine) {
       navigate("/cart");
@@ -648,7 +644,7 @@ export default function ProductDetailsPage() {
             <button
               type="button"
               className="details-retry-btn"
-              onClick={() => setReloadKey((key) => key + 1)}
+              onClick={() => reloadProduct()}
             >
               Try Again
             </button>

@@ -17,9 +17,8 @@ import {
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 
-import { getProducts } from "../services/productService";
-import { getCategories } from "../services/categoryService";
-import { getAuthSession } from "../services/api";
+import { useCategories, useProductPages } from "../queries/catalog";
+import { getAuthSession, isSignedIn } from "../services/api";
 import useShopCountsStore from "../store/shopCountsStore";
 
 import {
@@ -230,8 +229,16 @@ export default function ProductsPage() {
 
   // ?category= takes a category id or its slug (the home page links by slug).
   const categoryParam = searchParams.get("category") || "";
-  const [categories, setCategories] = useState([]);
-  const [categoriesLoaded, setCategoriesLoaded] = useState(false);
+  // Shared cached category list (also used by the footer and home page).
+  const categoriesQuery = useCategories();
+  const categoriesLoaded = !categoriesQuery.isPending;
+  const categories = useMemo(
+    () =>
+      (categoriesQuery.data || [])
+        .filter((item) => item?.id && item?.name)
+        .map((item) => ({ id: item.id, name: item.name, slug: item.slug || "" })),
+    [categoriesQuery.data]
+  );
   const categoryIsId = UUID_PATTERN.test(categoryParam);
   const categoryId = categoryIsId
     ? categoryParam
@@ -300,30 +307,10 @@ export default function ProductsPage() {
     );
   }, [searchQuery]);
 
-  /* PRODUCTS */
-
-  const [products, setProducts] = useState([]);
-  const [pagination, setPagination] = useState({
-    page: 0,
-    total: 0,
-    totalPages: 0,
-  });
-
-  /* LOADING STATES */
-
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [loadMoreError, setLoadMoreError] = useState("");
+  /* PRODUCTS: cached pages per filter set (TanStack Query). Going back to
+     a search already seen shows it at once, then refreshes it quietly. */
 
   const sentinelRef = useRef(null);
-  const loadingMoreRef = useRef(false);
-
-  // Each new search gets a new id. Responses from an older
-  // search are ignored, so results never mix.
-  const requestIdRef = useRef(0);
-
-  const hasMore = pagination.page < pagination.totalPages;
 
   /* CUSTOMER DATA */
 
@@ -336,7 +323,7 @@ export default function ProductsPage() {
   const [loginPrompt, setLoginPrompt] = useState("");
 
   const session = getAuthSession();
-  const isLoggedIn = Boolean(session?.access_token);
+  const isLoggedIn = isSignedIn(session);
 
   const isCustomer = Boolean(
     isLoggedIn &&
@@ -356,39 +343,6 @@ export default function ProductsPage() {
     }),
     [sort, searchQuery, categoryId]
   );
-
-  /* =========================================
-     LOAD CATEGORIES (once)
-  ========================================= */
-
-  useEffect(() => {
-    let isMounted = true;
-
-    getCategories()
-      .then((response) => {
-        if (!isMounted) return;
-
-        setCategories(
-          extractArray(response)
-            .filter((item) => item?.id && item?.name)
-            .map((item) => ({
-              id: item.id,
-              name: item.name,
-              slug: item.slug || "",
-            }))
-        );
-      })
-      .catch((err) => {
-        console.error("Category loading error:", err);
-      })
-      .finally(() => {
-        if (isMounted) setCategoriesLoaded(true);
-      });
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
 
   /* =========================================
      LOAD CUSTOMER CART AND WISHLIST
@@ -420,6 +374,22 @@ export default function ProductsPage() {
   }, []);
 
   useEffect(() => {
+    // Signed-out visitors shop with a guest cart in this browser.
+    if (!isCustomer && !isLoggedIn) {
+      let isMounted = true;
+      setWishlist([]);
+      getCart()
+        .then((cartData) => {
+          if (!isMounted) return;
+          customerDataLoadedRef.current = true;
+          setCart(Array.isArray(cartData?.items) ? cartData.items : []);
+        })
+        .catch(() => isMounted && setCart([]));
+      return () => {
+        isMounted = false;
+      };
+    }
+
     if (!isCustomer) {
       setCart([]);
       setWishlist([]);
@@ -466,125 +436,51 @@ export default function ProductsPage() {
     return () => {
       isMounted = false;
     };
-  }, [isCustomer]);
+  }, [isCustomer, isLoggedIn]);
 
   /* =========================================
-     LOAD FIRST PAGE (runs again when filters change)
+     PRODUCT PAGES (first page reloads when filters change)
   ========================================= */
 
-  const loadFirstPage = useCallback(async () => {
-    const requestId = ++requestIdRef.current;
+  const productPages = useProductPages(queryParams, {
+    enabled: !waitingForCategory,
+  });
 
-    setLoading(true);
-    setError("");
-    setLoadMoreError("");
-
-    try {
-      const response = await getProducts({
-        ...queryParams,
-        page: 1,
-      });
-
-      if (requestId !== requestIdRef.current) return;
-
-      setProducts(
-        extractArray(response).map(normalizeProduct)
-      );
-
-      setPagination(readPagination(response, 1));
-    } catch (err) {
-      if (requestId !== requestIdRef.current) return;
-
-      console.error("Shop loading error:", err);
-
-      setProducts([]);
-      setPagination({ page: 0, total: 0, totalPages: 0 });
-      setError(
-        getErrorMessage(
-          err,
-          "Unable to load products. Please try again."
-        )
-      );
-    } finally {
-      if (requestId === requestIdRef.current) {
-        setLoading(false);
+  const products = useMemo(() => {
+    const seen = new Set();
+    const list = [];
+    for (const page of productPages.data?.pages || []) {
+      for (const product of extractArray(page)) {
+        if (!product?.id || seen.has(product.id)) continue;
+        seen.add(product.id);
+        list.push(normalizeProduct(product));
       }
     }
-  }, [queryParams]);
+    return list;
+  }, [productPages.data]);
 
-  useEffect(() => {
-    if (waitingForCategory) return;
-    loadFirstPage();
-  }, [loadFirstPage, waitingForCategory]);
+  const firstPage = productPages.data?.pages?.[0];
+  const pagination = readPagination(firstPage, 1);
 
-  // Ignore any responses that arrive after the page is closed.
-  useEffect(
-    () => () => {
-      requestIdRef.current += 1;
-    },
-    []
-  );
+  // A failed first page shows the error; a failed later page keeps the
+  // products already shown and offers "try again" under them.
+  const firstPageFailed = productPages.isError && !productPages.data;
+  const loading = waitingForCategory || productPages.isPending;
+  const error = firstPageFailed
+    ? getErrorMessage(productPages.error, "Unable to load products. Please try again.")
+    : "";
+  const loadingMore = productPages.isFetchingNextPage;
+  const loadMoreError =
+    productPages.isFetchNextPageError
+      ? "Unable to load more products. Please try again."
+      : "";
+  const hasMore = Boolean(productPages.hasNextPage);
 
-  /* =========================================
-     LOAD MORE PRODUCTS
-  ========================================= */
-
-  const loadMore = useCallback(async () => {
-    if (loadingMoreRef.current) return;
-
-    const requestId = requestIdRef.current;
-    const page = pagination.page + 1;
-
-    loadingMoreRef.current = true;
-    setLoadingMore(true);
-    setLoadMoreError("");
-
-    try {
-      const response = await getProducts({
-        ...queryParams,
-        page,
-      });
-
-      if (requestId !== requestIdRef.current) return;
-
-      const newProducts = extractArray(response).map(
-        normalizeProduct
-      );
-
-      setProducts((previous) => {
-        const existingIds = new Set(
-          previous.map((product) => product.id)
-        );
-
-        return [
-          ...previous,
-          ...newProducts.filter(
-            (product) => !existingIds.has(product.id)
-          ),
-        ];
-      });
-
-      const nextPagination = readPagination(response, page);
-
-      // Stop if the server returned nothing, even if the total says otherwise.
-      setPagination(
-        newProducts.length === 0
-          ? { ...nextPagination, totalPages: page }
-          : nextPagination
-      );
-    } catch (err) {
-      if (requestId !== requestIdRef.current) return;
-
-      console.error("Load more products error:", err);
-
-      setLoadMoreError(
-        "Unable to load more products. Please try again."
-      );
-    } finally {
-      loadingMoreRef.current = false;
-      setLoadingMore(false);
-    }
-  }, [pagination.page, queryParams]);
+  const { fetchNextPage, refetch } = productPages;
+  const loadMore = useCallback(() => {
+    if (!productPages.isFetching) fetchNextPage();
+  }, [fetchNextPage, productPages.isFetching]);
+  const loadFirstPage = useCallback(() => refetch(), [refetch]);
 
   /* =========================================
      INFINITE SCROLL
@@ -693,7 +589,9 @@ export default function ProductsPage() {
 
     if (isPending(actionKey)) return;
 
-    if (!requireCustomerLogin("add products to the cart")) {
+    // Customers and signed-out visitors (guest cart) can add to the cart;
+    // seller accounts get an explanation instead.
+    if (isLoggedIn && !requireCustomerLogin("add products to the cart")) {
       return;
     }
 
@@ -906,7 +804,14 @@ export default function ProductsPage() {
               functional parts, or upload your own STL for custom manufacturing.
             </p>
             <ul className="shop-header-facts">
-              {pagination.total > 0 && <li>{pagination.total} products available</li>}
+              {/* Always rendered so the line does not jump when the count arrives. */}
+              {pagination.total > 0 ? (
+                <li>{pagination.total} products available</li>
+              ) : (
+                <li aria-hidden="true" style={{ visibility: "hidden" }}>
+                  00 products available
+                </li>
+              )}
               <li>Materials: {PRINT_MATERIAL_NAMES}</li>
               <li>GST invoices</li>
               <li>Made in Coimbatore</li>

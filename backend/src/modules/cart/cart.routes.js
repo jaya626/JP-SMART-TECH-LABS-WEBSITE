@@ -8,7 +8,8 @@ const cartController = require("./cart.controller");
 const {
     cartItemIdValidator,
     addCartItemValidator,
-    updateCartItemValidator
+    updateCartItemValidator,
+    mergeCartValidator
 } = require("./cart.validators");
 
 // All cart routes require an authenticated customer.
@@ -19,6 +20,9 @@ router.get("/", cartController.getCart);
 
 // POST /api/v1/cart/items
 router.post("/items", addCartItemValidator, cartController.addItem);
+
+// POST /api/v1/cart/merge (the guest cart, right after sign-in)
+router.post("/merge", mergeCartValidator, cartController.mergeItems);
 
 // PATCH /api/v1/cart/items/:itemId
 router.patch("/items/:itemId", updateCartItemValidator, cartController.updateItemQuantity);

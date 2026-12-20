@@ -8,6 +8,7 @@ import {
   clearAuthSession,
   getApiErrorMessage,
   getHomePathForRole,
+  isCompleteSignIn,
   saveAuthSession,
 } from "../services/api";
 import {
@@ -90,14 +91,16 @@ export default function AuthCallbackPage() {
       code,
       codeVerifier: state.codeVerifier,
       accountType: state.accountType || "customer",
+      remember: Boolean(state.remember),
     })
-      .then(({ user, profile, session }) => {
-        if (!user || !profile || !session?.access_token || !session?.refresh_token) {
+      .then((result) => {
+        if (!isCompleteSignIn(result)) {
           throw new Error("Invalid authentication response from server.");
         }
+        const { profile } = result;
 
-        clearAuthSession();
-        saveAuthSession({ session, user, profile }, { remember: Boolean(state.remember) });
+        clearAuthSession({ silent: true });
+        saveAuthSession(result, { remember: Boolean(state.remember) });
 
         const requested = safePath(state.from);
         const isSellerPath = requested?.startsWith("/seller");

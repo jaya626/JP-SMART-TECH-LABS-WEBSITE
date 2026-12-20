@@ -70,15 +70,45 @@ function Printer3D() {
         });
     };
 
-    // Wait until the browser is idle so text and buttons render first.
-    const idle = window.requestIdleCallback
-      ? window.requestIdleCallback(start, { timeout: 2000 })
-      : window.setTimeout(start, 400);
+    // Build the scene only once it is near the screen (on phones it sits
+    // below the fold) and the page has finished loading, then when the
+    // browser is idle, so text and buttons are ready first.
+    let idle = null;
+    let observer = null;
+    const scheduleStart = () => {
+      if (cancelled || idle !== null) return;
+      idle = window.requestIdleCallback
+        ? window.requestIdleCallback(start, { timeout: 3000 })
+        : window.setTimeout(start, 400);
+    };
+    const whenLoaded = () => {
+      if (document.readyState === "complete") scheduleStart();
+      else window.addEventListener("load", scheduleStart, { once: true });
+    };
+
+    if ("IntersectionObserver" in window) {
+      observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            observer.disconnect();
+            whenLoaded();
+          }
+        },
+        { rootMargin: "200px 0px" }
+      );
+      observer.observe(mount);
+    } else {
+      whenLoaded();
+    }
 
     return () => {
       cancelled = true;
-      if (window.cancelIdleCallback) window.cancelIdleCallback(idle);
-      else window.clearTimeout(idle);
+      observer?.disconnect();
+      window.removeEventListener("load", scheduleStart);
+      if (idle !== null) {
+        if (window.cancelIdleCallback) window.cancelIdleCallback(idle);
+        else window.clearTimeout(idle);
+      }
       api?.dispose();
     };
   }, []);

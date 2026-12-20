@@ -1,0 +1,76 @@
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+
+import { CATALOG_KEY } from "../lib/queryClient";
+import { getCategories } from "../services/categoryService";
+import { getProductById, getProducts } from "../services/productService";
+import { getPromoBanners } from "../services/promotionService";
+
+// ==========================================
+// PUBLIC CATALOGUE QUERIES
+// Every key starts with CATALOG_KEY so one invalidation refreshes them all.
+// ==========================================
+
+export const catalogKeys = {
+  categories: () => [CATALOG_KEY, "categories"],
+  banners: () => [CATALOG_KEY, "banners"],
+  products: (params) => [CATALOG_KEY, "products", params],
+  productPages: (params) => [CATALOG_KEY, "product-pages", params],
+  product: (id) => [CATALOG_KEY, "product", id],
+};
+
+const asArray = (response) => {
+  if (Array.isArray(response)) return response;
+  if (Array.isArray(response?.data)) return response.data;
+  return [];
+};
+
+// Active categories (the API answer's data array). Categories change
+// rarely, so they are kept fresh for five minutes.
+export const useCategories = (options = {}) =>
+  useQuery({
+    queryKey: catalogKeys.categories(),
+    queryFn: async () => asArray(await getCategories()),
+    staleTime: 5 * 60 * 1000,
+    ...options,
+  });
+
+export const usePromoBanners = (options = {}) =>
+  useQuery({
+    queryKey: catalogKeys.banners(),
+    queryFn: getPromoBanners,
+    ...options,
+  });
+
+// One page of products: the raw API answer ({ data, pagination }).
+export const useProducts = (params, options = {}) =>
+  useQuery({
+    queryKey: catalogKeys.products(params),
+    queryFn: () => getProducts(params),
+    ...options,
+  });
+
+// The shop's endless list. Each page is the raw API answer.
+export const useProductPages = (params, options = {}) =>
+  useInfiniteQuery({
+    queryKey: catalogKeys.productPages(params),
+    queryFn: ({ pageParam }) => getProducts({ ...params, page: pageParam }),
+    initialPageParam: 1,
+    getNextPageParam: (lastPage, allPages) => {
+      const pagination = lastPage?.pagination || {};
+      const page = Number(pagination.page) || allPages.length;
+      const totalPages = Number(pagination.totalPages) || 0;
+      // Stop if the server returned nothing, even if the total says otherwise.
+      if (asArray(lastPage).length === 0) return undefined;
+      return page < totalPages ? page + 1 : undefined;
+    },
+    ...options,
+  });
+
+// One product: the raw API answer.
+export const useProduct = (productId, options = {}) =>
+  useQuery({
+    queryKey: catalogKeys.product(productId),
+    queryFn: () => getProductById(productId),
+    enabled: Boolean(productId),
+    ...options,
+  });

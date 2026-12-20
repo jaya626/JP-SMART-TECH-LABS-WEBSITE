@@ -1,11 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { BadgePercent, Building2, Palette, Receipt, Truck } from "lucide-react";
 
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 import BulkOrderForm, { BULK_MIN_QUANTITY } from "../components/quote/BulkOrderForm";
-import { getProductById } from "../services/productService";
+import { useProduct } from "../queries/catalog";
 
 import "../styles/quote.css";
 import { CONTACT_WHATSAPP, WHATSAPP_NUMBER } from "../data/contact";
@@ -22,30 +22,19 @@ const BENEFITS = [
 export default function BulkOrderPage() {
   const [searchParams] = useSearchParams();
   const productId = searchParams.get("product");
-  const [product, setProduct] = useState(null);
-  const [loadingProduct, setLoadingProduct] = useState(UUID_PATTERN.test(productId || ""));
+  // Opened from a product page: prefill that product (usually already cached).
+  const isProductId = UUID_PATTERN.test(productId || "");
+  const productQuery = useProduct(productId, { enabled: isProductId });
+  const found = productQuery.data?.data;
+  const product = useMemo(
+    () => (found?.id ? { id: found.id, name: found.name } : null),
+    [found?.id, found?.name]
+  );
+  const loadingProduct = isProductId && productQuery.isPending;
 
   useEffect(() => {
     document.title = "Bulk Orders | JP Smart Tech Labs";
   }, []);
-
-  // Opened from a product page: prefill that product.
-  useEffect(() => {
-    if (!UUID_PATTERN.test(productId || "")) return undefined;
-
-    let active = true;
-    getProductById(productId)
-      .then((response) => {
-        const found = response?.data;
-        if (active && found?.id) setProduct({ id: found.id, name: found.name });
-      })
-      .catch(() => {})
-      .finally(() => active && setLoadingProduct(false));
-
-    return () => {
-      active = false;
-    };
-  }, [productId]);
 
   return (
     <>

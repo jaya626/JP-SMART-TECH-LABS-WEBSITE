@@ -5,7 +5,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 
-import { getApiErrorMessage, getAuthSession } from "../services/api";
+import { getApiErrorMessage, getAuthSession, isSignedIn } from "../services/api";
 import { getCart, addCartItem } from "../services/cartService";
 import {
   clearWishlist,
@@ -110,7 +110,7 @@ export default function WishlistPage() {
   const session = getAuthSession();
 
   const isCustomer = Boolean(
-    session?.access_token &&
+    isSignedIn(session) &&
     session?.profile?.role === "customer"
   );
 

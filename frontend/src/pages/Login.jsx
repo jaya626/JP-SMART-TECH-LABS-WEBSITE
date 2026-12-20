@@ -8,6 +8,7 @@ import {
   getApiErrorMessage,
   getAuthSession,
   getHomePathForRole,
+  isCompleteSignIn,
   isSessionExpired,
   isUsableSession,
   saveAuthSession,
@@ -15,6 +16,7 @@ import {
 import {
   beginGoogleSignIn,
   loginUser,
+  logoutUser,
   resendVerificationEmail,
 } from "../services/authService";
 import TurnstileWidget, { TURNSTILE_SITE_KEY } from "../components/common/TurnstileWidget";
@@ -118,20 +120,22 @@ export default function Login() {
 
     setIsLoading(true);
 
+    // Set once the server has signed us in (cookies set), so a refused
+    // role below also ends that server session.
+    let signedInOnServer = false;
+
     try {
-      const { user, profile, session } = await loginUser({
+      const result = await loginUser({
         email: email.trim(),
         password,
         accountType: role,
         captchaToken,
+        remember: rememberMe,
       });
+      const { profile } = result;
+      signedInOnServer = Boolean(result?.csrfToken);
 
-      if (
-        !user ||
-        !profile ||
-        !session?.access_token ||
-        !session?.refresh_token
-      ) {
+      if (!isCompleteSignIn(result)) {
         throw new Error("Invalid authentication response from server.");
       }
 
@@ -150,12 +154,13 @@ export default function Login() {
         throw new Error("This account type is not supported.");
       }
 
-      saveAuthSession({ session, user, profile }, { remember: rememberMe });
+      saveAuthSession(result, { remember: rememberMe });
 
       setPassword("");
 
       navigate(getPostLoginPath(location.state?.from, profile.role), { replace: true });
     } catch (error) {
+      if (signedInOnServer) logoutUser().catch(() => {});
       clearAuthSession();
       resetCaptcha();
       setNeedsVerification(error?.data?.details?.code === "EMAIL_NOT_VERIFIED");

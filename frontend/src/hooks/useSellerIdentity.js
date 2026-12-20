@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import useAuthSession from "./useAuthSession";
-import { AUTH_STORAGE_KEY, getAuthSession, saveAuthSession } from "../services/api";
+import { AUTH_STORAGE_KEY, getAuthSession, saveAuthSession, isSignedIn } from "../services/api";
 
 export const SELLER_PROFILE_EVENT = "jp-seller-profile-updated";
 
@@ -25,7 +25,7 @@ export default function useSellerIdentity() {
 
       // Keep the new name in the stored session so it survives a reload.
       const stored = getAuthSession();
-      if (stored?.access_token && stored.profile) {
+      if (isSignedIn(stored)) {
         saveAuthSession(
           {
             session: stored,

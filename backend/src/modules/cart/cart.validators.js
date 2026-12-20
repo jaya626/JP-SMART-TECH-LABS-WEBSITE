@@ -50,7 +50,35 @@ const updateCartItemValidator = [
     validateRequest
 ];
 
+const mergeCartValidator = [
+    body("items")
+        .isArray({ min: 1, max: 50 })
+        .withMessage("Send between 1 and 50 cart items"),
+
+    body("items.*.productId")
+        .isUUID()
+        .withMessage("A valid product ID is required"),
+
+    body("items.*.materialId")
+        .optional({ values: "null" })
+        .isUUID()
+        .withMessage("Invalid material ID"),
+
+    body("items.*.quantity")
+        .isInt({ min: 1, max: 99 })
+        .withMessage("Quantity must be between 1 and 99")
+        .toInt(),
+
+    body("items.*.customization")
+        .optional()
+        .custom((value) => value !== null && typeof value === "object" && !Array.isArray(value))
+        .withMessage("Customization must be a valid object"),
+
+    validateRequest
+];
+
 module.exports = {
+    mergeCartValidator,
     cartItemIdValidator,
     addCartItemValidator,
     updateCartItemValidator

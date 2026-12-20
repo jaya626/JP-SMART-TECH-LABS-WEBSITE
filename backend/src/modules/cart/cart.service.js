@@ -463,10 +463,95 @@ const clearCart = async (supabase, userId) => {
 // EXPORTS
 // ==========================================
 
+// ==========================================
+// MERGE A GUEST CART AFTER SIGN-IN
+// The browser's guest cart joins the account cart. A product (with the
+// same material) already in the account cart stays one line with the
+// larger of the two quantities, so the same item is never counted twice.
+// Products or materials that can no longer be bought are skipped, not
+// failed, so one stale line cannot block the rest.
+// ==========================================
+
+const MAX_MERGE_ITEMS = 50;
+
+const mergeItems = async (supabase, userId, items = []) => {
+    if (!Array.isArray(items) || items.length > MAX_MERGE_ITEMS) {
+        throw new ApiError(400, `A cart can merge at most ${MAX_MERGE_ITEMS} items`);
+    }
+
+    // The same product and material twice in the guest cart: one line.
+    const wanted = new Map();
+    for (const item of items) {
+        const key = `${item.productId}:${item.materialId || ""}`;
+        const quantity = Math.min(99, Math.max(1, Number(item.quantity) || 1));
+        const previous = wanted.get(key);
+        wanted.set(key, {
+            productId: item.productId,
+            materialId: item.materialId || null,
+            customization: item.customization || {},
+            quantity: Math.min(99, (previous?.quantity || 0) + quantity)
+        });
+    }
+
+    const cart = await getOrCreateCart(supabase, userId);
+    let merged = 0;
+    let skipped = 0;
+
+    for (const item of wanted.values()) {
+        let price;
+        try {
+            price = await calculateItemPrice(supabase, item.productId, item.materialId);
+        } catch (error) {
+            if (error?.statusCode >= 500) throw error;
+            skipped += 1;
+            continue;
+        }
+
+        const existing = await findCartItem(supabase, cart.id, item.productId, item.materialId);
+
+        if (existing) {
+            const quantity = Math.max(existing.quantity, item.quantity);
+            if (quantity !== existing.quantity) {
+                const { error } = await supabase
+                    .from("cart_items")
+                    .update({ quantity, price_at_addition_paise: price, updated_at: new Date().toISOString() })
+                    .eq("id", existing.id)
+                    .eq("cart_id", cart.id);
+                if (error) {
+                    console.error("[MERGE CART ITEM ERROR]:", error);
+                    throw new ApiError(500, "Unable to merge your cart");
+                }
+            }
+            merged += 1;
+            continue;
+        }
+
+        const { error } = await supabase.from("cart_items").insert({
+            cart_id: cart.id,
+            product_id: item.productId,
+            material_id: item.materialId,
+            quantity: item.quantity,
+            customization: item.customization,
+            price_at_addition_paise: price
+        });
+
+        // Added by a parallel request a moment ago: already there.
+        if (error && error.code !== "23505") {
+            console.error("[MERGE CART INSERT ERROR]:", error);
+            throw new ApiError(500, "Unable to merge your cart");
+        }
+        merged += 1;
+    }
+
+    const result = await getCart(supabase, userId);
+    return { ...result, merge: { merged, skipped } };
+};
+
 module.exports = {
     getOrCreateCart,
     getCart,
     addItem,
+    mergeItems,
     updateItemQuantity,
     removeItem,
     clearCart

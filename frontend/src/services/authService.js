@@ -1,15 +1,19 @@
 import api, {
   clearAuthSession,
   getAuthSession,
+  isSignedIn,
 } from "./api";
 import useShopCountsStore from "../store/shopCountsStore";
 
-// Customer or seller login. Returns { user, profile, session }.
-export const loginUser = async ({ email, password, accountType, captchaToken }) => {
+// Customer or seller login. The API sets the session cookies (kept after
+// the browser closes when remember is true) and returns
+// { user, profile, session: { expires_at }, csrfToken }.
+export const loginUser = async ({ email, password, accountType, captchaToken, remember = false }) => {
   const response = await api.post("/auth/login", {
     email,
     password,
     accountType,
+    remember: Boolean(remember),
     ...(captchaToken ? { captchaToken } : {}),
   });
 
@@ -79,22 +83,24 @@ export const takeGoogleSignInState = () => {
   }
 };
 
-// Returns { user, profile, session, isNewAccount }.
-export const completeGoogleSignIn = async ({ code, codeVerifier, accountType }) => {
+// Returns { user, profile, session, csrfToken, isNewAccount }.
+export const completeGoogleSignIn = async ({ code, codeVerifier, accountType, remember = false }) => {
   const response = await api.post("/auth/google/callback", {
     code,
     codeVerifier,
     accountType,
+    remember: Boolean(remember),
   });
 
   return response.data.data;
 };
 
-// Ends the session on the server when possible, and always locally,
-// so an expired or revoked token can never leave the user stuck signed in.
+// Ends the session on the server (which also clears the HttpOnly cookies)
+// and always locally, so the user can never be left stuck signed in.
 export const logoutUser = async () => {
   try {
-    if (getAuthSession()?.access_token) {
+    const session = getAuthSession();
+    if (isSignedIn(session) || session?.refresh_token) {
       await api.post("/auth/logout");
     }
   } catch (error) {

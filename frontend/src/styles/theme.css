@@ -11,6 +11,28 @@
    The theme is set on <html data-theme="light|dark">.
 ===================================================== */
 
+/* Fallback faces sized to match the web fonts (measured against Arial),
+   so text keeps its size and line breaks while Inter and Space Grotesk
+   load, and the page does not jump when they arrive. Arimo and
+   Liberation Sans share Arial's metrics (Linux, some Android). */
+@font-face {
+  font-family: "Inter Fallback";
+  src: local("Arial"), local("ArialMT"), local("Arimo"), local("Liberation Sans");
+  size-adjust: 107.04%;
+  ascent-override: 90.62%;
+  descent-override: 22.42%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: "Space Grotesk Fallback";
+  src: local("Arial"), local("ArialMT"), local("Arimo"), local("Liberation Sans");
+  size-adjust: 101.41%;
+  ascent-override: 96.64%;
+  descent-override: 28.6%;
+  line-gap-override: 0%;
+}
+
 :root,
 :root[data-theme="light"] {
   color-scheme: light;
@@ -76,8 +98,8 @@
   --jp-transition: all 0.2s ease;
 
   /* Type: Space Grotesk for headings, Inter for reading and UI */
-  --jp-font: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-  --jp-font-display: "Space Grotesk", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --jp-font: "Inter", "Inter Fallback", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --jp-font-display: "Space Grotesk", "Space Grotesk Fallback", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --jp-stretch-display: 100%;
 
   /* Type scale: major third (1.25) from a 16px base */

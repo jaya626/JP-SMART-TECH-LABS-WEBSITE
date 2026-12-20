@@ -1,15 +1,21 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { getCategories } from "../../services/categoryService";
+import { useCategories } from "../../queries/catalog";
 import "./CategoryGrid.css";
+
+const NO_CATEGORIES = [];
 
 function CategoryGrid() {
   const scrollRef = useRef(null);
 
-  const [categories, setCategories] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  // Shared with the footer and the shop page: loaded once per visit.
+  const categoriesQuery = useCategories();
+  const categories = categoriesQuery.data ?? NO_CATEGORIES;
+  const loading = categoriesQuery.isPending;
+  const error = categoriesQuery.isError
+    ? categoriesQuery.error?.message || "Unable to load categories. Please try again."
+    : "";
 
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
@@ -18,44 +24,6 @@ function CategoryGrid() {
   const [brokenImages, setBrokenImages] = useState(() => new Set());
   const markBroken = (id) =>
     setBrokenImages((current) => new Set(current).add(id));
-
-  // Fetch categories from backend
-  useEffect(() => {
-    let isMounted = true;
-
-    const fetchCategories = async () => {
-      try {
-        setLoading(true);
-        setError("");
-
-        const response = await getCategories();
-
-        if (isMounted) {
-          setCategories(
-            Array.isArray(response?.data) ? response.data : []
-          );
-        }
-      } catch (err) {
-        console.error("Failed to fetch categories:", err);
-
-        if (isMounted) {
-          setError(
-            err.message || "Unable to load categories. Please try again."
-          );
-        }
-      } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
-      }
-    };
-
-    fetchCategories();
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
 
   // Update horizontal scroll arrows
   const updateArrows = () => {

@@ -1,20 +1,19 @@
 const contactService = require("./contact.service");
 const { supabaseAdmin } = require("../../database/supabase");
+const { getRequestToken } = require("../../utils/session");
 
 const SUCCESS_MESSAGE =
     "Thank you! Your message has been sent. We will get back to you soon.";
 
-// Links the message to the signed-in user when a valid token is sent.
+// Links the message to the signed-in user when a valid session is sent.
 // Login is not required, and a bad token is simply ignored.
 const getOptionalUserId = async (req) => {
-    const authHeader = req.headers.authorization;
+    const token = getRequestToken(req);
 
-    if (!authHeader?.startsWith("Bearer ")) return null;
+    if (!token) return null;
 
     try {
-        const { data, error } = await supabaseAdmin.auth.getUser(
-            authHeader.substring(7).trim()
-        );
+        const { data, error } = await supabaseAdmin.auth.getUser(token);
 
         return error ? null : data?.user?.id || null;
     } catch {

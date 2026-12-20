@@ -38,7 +38,8 @@ const serviceRequestRoutes = require("./modules/services/serviceRequest.routes")
 const promotionRoutes = require("./modules/promotions/promotion.routes");
 const customPrintRoutes = require("./modules/customPrint/customPrint.routes");
 const { router: razorpayWebhook } = require("./modules/checkout/razorpay.webhook");
-const { publicCache, clearCacheOnWrite } = require("./middleware/publicCache");
+const { publicCache, clearCacheOnWrite, cacheStats } = require("./middleware/publicCache");
+const { csrfProtection } = require("./middleware/csrf");
 
 // ==========================================
 // ERROR MIDDLEWARE
@@ -109,7 +110,8 @@ app.use(
         ],
         allowedHeaders: [
             "Content-Type",
-            "Authorization"
+            "Authorization",
+            "X-CSRF-Token"
         ]
     })
 );
@@ -155,11 +157,21 @@ app.get("/", (req, res) => {
 // HEALTH CHECK
 // ==========================================
 
+// API answers are private by default: browsers and CDNs must not keep
+// them. The public catalogue routes below replace this with a short public
+// cache (middleware/publicCache.js).
+app.use(`/api/${env.API_VERSION}`, (req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    next();
+});
+
 app.get(`/api/${env.API_VERSION}/health`, (req, res) => {
     res.status(200).json({
         success: true,
         message: "JP SMART TECH LABS Backend is running",
-        timestamp: new Date().toISOString()
+        timestamp: new Date().toISOString(),
+        // Catalogue cache counters since the last restart (no visitor data).
+        cache: cacheStats()
     });
 });
 
@@ -185,6 +197,8 @@ const apiLimiter = rateLimit({
 });
 
 app.use(`/api/${env.API_VERSION}`, apiLimiter);
+// Cookie sessions: state-changing requests must come from our own pages.
+app.use(`/api/${env.API_VERSION}`, csrfProtection({ isAllowedOrigin }));
 app.use(`/api/${env.API_VERSION}`, clearCacheOnWrite);
 
 // ==========================================
@@ -260,7 +274,7 @@ app.use(
 
 app.use(
     `/api/${env.API_VERSION}/categories`,
-    publicCache(),
+    publicCache({ ttlMs: 5 * 60 * 1000 }),
     categoryRoutes
 );
 
@@ -270,7 +284,7 @@ app.use(
 
 app.use(
     `/api/${env.API_VERSION}/promotions`,
-    publicCache(),
+    publicCache({ ttlMs: 60 * 1000 }),
     promotionRoutes
 );
 
@@ -296,7 +310,7 @@ app.use(
 // PUBLIC CATALOGUE CACHE (anonymous GETs only)
 // ==========================================
 
-app.use(`/api/${env.API_VERSION}/products`, publicCache());
+app.use(`/api/${env.API_VERSION}/products`, publicCache({ ttlMs: 60 * 1000 }));
 
 // ==========================================
 // PRODUCT REVIEWS

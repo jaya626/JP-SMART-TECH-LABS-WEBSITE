@@ -1,4 +1,4 @@
-import api, { getAuthSession, saveAuthSession, AUTH_STORAGE_KEY } from "./api";
+import api, { getAuthSession, saveAuthSession, AUTH_STORAGE_KEY, isSignedIn } from "./api";
 
 // ==========================================
 // PROFILE
@@ -17,7 +17,7 @@ export const updateProfile = async ({ fullName, phone }) => {
 
   const session = getAuthSession();
 
-  if (session?.access_token && profile) {
+  if (isSignedIn(session) && profile) {
     saveAuthSession(
       {
         session,

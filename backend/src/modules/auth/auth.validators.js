@@ -178,8 +178,11 @@ const loginValidationRules = [
 // REFRESH SESSION VALIDATION
 // ==========================================
 
+// The refresh token normally comes in the HttpOnly cookie; the body field
+// is optional (pages that signed in before the cookie change).
 const refreshValidationRules = [
     body("refreshToken")
+        .optional()
         .isString()
         .withMessage("Refresh token is required")
         .bail()

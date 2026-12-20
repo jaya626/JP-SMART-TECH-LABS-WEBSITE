@@ -142,9 +142,13 @@ function App() {
         path="/terms-and-conditions"
         element={<TermsConditionsPage />}
       />
-      {/* CUSTOMER-ONLY CART AND WISHLIST */}
-      <Route element={<ProtectedRoute allowedRoles={["customer"]} />}>
+      {/* CART: customers and signed-out visitors (guest cart) */}
+      <Route element={<ProtectedRoute allowedRoles={["customer"]} allowGuests />}>
         <Route path="/cart" element={<CartPage />} />
+      </Route>
+
+      {/* CUSTOMER-ONLY WISHLIST AND CHECKOUT */}
+      <Route element={<ProtectedRoute allowedRoles={["customer"]} />}>
         <Route path="/wishlist" element={<WishlistPage />} />
         <Route path="/checkout" element={<CheckoutPage />} />
       </Route>

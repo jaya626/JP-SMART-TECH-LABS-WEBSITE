@@ -1,7 +1,9 @@
 import { create } from "zustand";
 
-import { getAuthSession } from "../services/api";
+import { getAuthSession, isSignedIn } from "../services/api";
 import { getCart } from "../services/cartService";
+import { guestItemCount } from "../services/guestCart";
+import { hasConsent } from "../lib/consent";
 import { getWishlist } from "../services/wishlistService";
 
 const countCartItems = (cart) =>
@@ -15,6 +17,10 @@ const countCartItems = (cart) =>
 const CACHE_KEY = "jp-shop-counts";
 
 const readCachedCounts = () => {
+  // Signed-out visitors: the guest cart lives in this browser.
+  if (!isSignedIn(getAuthSession())) {
+    return { cartCount: guestItemCount(), wishlistCount: 0 };
+  }
   try {
     const cached = JSON.parse(sessionStorage.getItem(CACHE_KEY) || "null");
     const userId = getAuthSession()?.user?.id;
@@ -33,7 +39,8 @@ const readCachedCounts = () => {
 const writeCachedCounts = ({ cartCount, wishlistCount }) => {
   try {
     const userId = getAuthSession()?.user?.id;
-    if (!userId) {
+    // A convenience only: kept just with consent for "preferences".
+    if (!userId || !hasConsent("preferences")) {
       sessionStorage.removeItem(CACHE_KEY);
       return;
     }
@@ -64,7 +71,12 @@ const useShopCountsStore = create((set, get) => ({
     const session = getAuthSession();
     const userId = session?.user?.id;
 
-    if (!session?.access_token || session?.profile?.role !== "customer") {
+    if (!isSignedIn(session)) {
+      set({ cartCount: guestItemCount(), wishlistCount: 0, loadedForUserId: null });
+      return;
+    }
+
+    if (session?.profile?.role !== "customer") {
       if (get().loadedForUserId) get().reset();
       return;
     }

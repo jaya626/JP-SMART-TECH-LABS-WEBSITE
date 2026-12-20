@@ -111,16 +111,12 @@ function Navbar() {
   const cartCount = useShopCountsStore((state) => state.cartCount);
   const wishlistCount = useShopCountsStore((state) => state.wishlistCount);
   const refreshCounts = useShopCountsStore((state) => state.refresh);
-  const resetCounts = useShopCountsStore((state) => state.reset);
   const sessionUserId = session?.user?.id;
 
+  // Signed in: the account's counts. Signed out: the guest cart's count.
   useEffect(() => {
-    if (sessionUserId) {
-      refreshCounts();
-    } else {
-      resetCounts();
-    }
-  }, [refreshCounts, resetCounts, sessionUserId]);
+    refreshCounts();
+  }, [refreshCounts, sessionUserId]);
 
   // Close the profile menu on an outside click or Escape.
   useEffect(() => {
