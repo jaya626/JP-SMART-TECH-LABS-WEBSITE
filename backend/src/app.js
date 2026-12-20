@@ -65,7 +65,22 @@ if (trustProxy) {
     app.set("trust proxy", trustProxy);
 }
 
-app.use(helmet());
+// The API only returns JSON, so its responses may load nothing and may not
+// be framed: the strictest content security policy there is.
+app.use(
+    helmet({
+        contentSecurityPolicy: {
+            useDefaults: false,
+            directives: {
+                defaultSrc: ["'none'"],
+                baseUri: ["'none'"],
+                formAction: ["'none'"],
+                frameAncestors: ["'none'"]
+            }
+        },
+        frameguard: { action: "deny" }
+    })
+);
 
 // FRONTEND_URL may list several sites, comma separated
 // (e.g. "https://example.com,https://www.example.com").

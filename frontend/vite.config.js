@@ -1,8 +1,22 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { copyFile } from "node:fs/promises";
+import path from "node:path";
+
+// Vercel serves 404.html, with a real 404 status, for any path that is not a
+// file and not one of the app's routes (see vercel.json). Making it a copy of
+// index.html lets the app show its own "page not found" screen there.
+const notFoundPage = () => ({
+  name: "jp-404-page",
+  apply: "build",
+  async writeBundle(options) {
+    const dir = options.dir || "dist";
+    await copyFile(path.join(dir, "index.html"), path.join(dir, "404.html"));
+  }
+});
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), notFoundPage()],
   server: {
     port: 5173,
     open: true

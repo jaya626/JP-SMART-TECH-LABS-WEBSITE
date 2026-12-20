@@ -1,8 +1,40 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "jp-smart-tech-labs-website.vercel.app"
+        }
+      ],
+      "destination": "https://www.jpsmarttechlabs.com/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "jpsmarttechlabs.com"
+        }
+      ],
+      "destination": "https://www.jpsmarttechlabs.com/:path*",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/:page(about|shop|materials|quote|customize|gallery|bulk-order|privacy-policy|terms-and-conditions|cart|wishlist|checkout|customer-account|payment-processing|payment-success|payment-failed|login|forgot-password|reset-password|register|verify-email|services|contact|seller)",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/:section(product|services|seller)/:item",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/auth/callback",
       "destination": "/index.html"
     }
   ],
@@ -35,12 +67,8 @@
           "value": "same-origin-allow-popups"
         },
         {
-          "key": "Access-Control-Allow-Origin",
-          "value": "https://jp-smart-tech-labs-website.vercel.app"
-        },
-        {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' https://checkout.razorpay.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https: wss://*.supabase.co; frame-src https://api.razorpay.com https://checkout.razorpay.com https://challenges.cloudflare.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self' https://api.razorpay.com; frame-ancestors 'none'; upgrade-insecure-requests"
+          "value": "default-src 'self'; script-src 'self' https://checkout.razorpay.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https://jp-smart-tech-labs-api.onrender.com https://nominatim.openstreetmap.org https://*.razorpay.com https://challenges.cloudflare.com data: blob:; frame-src https://api.razorpay.com https://checkout.razorpay.com https://challenges.cloudflare.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self' https://api.razorpay.com; frame-ancestors 'none'; upgrade-insecure-requests"
         }
       ]
     },
@@ -72,11 +100,20 @@
       ]
     },
     {
-      "source": "/index.html",
+      "source": "/(index.html|404.html)",
       "headers": [
         {
           "key": "Cache-Control",
           "value": "public, max-age=0, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/.well-known/security.txt",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/plain; charset=utf-8"
         }
       ]
     }

@@ -452,3 +452,14 @@ describe("CORS", () => {
         });
     });
 });
+
+describe("API security headers", () => {
+    test("JSON responses carry a deny-everything content security policy", async () => {
+        const app = require("../src/app");
+        const res = await request(app).get("/api/v1/health");
+        expect(res.headers["content-security-policy"]).toBe(
+            "default-src 'none';base-uri 'none';form-action 'none';frame-ancestors 'none'"
+        );
+        expect(res.headers["x-frame-options"]).toBe("DENY");
+    });
+});

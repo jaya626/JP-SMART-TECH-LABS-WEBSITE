@@ -10,4 +10,4 @@ Disallow: /auth/
 Disallow: /reset-password
 Disallow: /verify-email
 
-Sitemap: https://jp-smart-tech-labs-website.vercel.app/sitemap.xml
+Sitemap: https://www.jpsmarttechlabs.com/sitemap.xml

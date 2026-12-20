@@ -2,6 +2,9 @@ import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
 
 const SITE = "JP Smart Tech Labs";
+// The one public address of the site. Search engines and link previews are
+// always pointed here, whichever domain the page was opened on.
+const SITE_URL = "https://www.jpsmarttechlabs.com";
 const DEFAULT_DESCRIPTION =
   "Custom 3D printing, smart products and automation solutions designed and built to order in India.";
 
@@ -50,7 +53,10 @@ function RouteMeta() {
     if (meta) meta.setAttribute("content", match?.[2] || DEFAULT_DESCRIPTION);
 
     const canonical = document.querySelector('link[rel="canonical"]');
-    if (canonical) canonical.setAttribute("href", `${window.location.origin}${pathname}`);
+    if (canonical) canonical.setAttribute("href", `${SITE_URL}${pathname}`);
+
+    const ogUrl = document.querySelector('meta[property="og:url"]');
+    if (ogUrl) ogUrl.setAttribute("content", `${SITE_URL}${pathname}`);
   }, [pathname]);
 
   return null;

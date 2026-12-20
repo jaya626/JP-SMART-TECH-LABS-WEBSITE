@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://jp-smart-tech-labs-website.vercel.app/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
-  <url><loc>https://jp-smart-tech-labs-website.vercel.app/shop</loc><changefreq>daily</changefreq><priority>0.9</priority></url>
-  <url><loc>https://jp-smart-tech-labs-website.vercel.app/customize</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://jp-smart-tech-labs-website.vercel.app/bulk-order</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://jp-smart-tech-labs-website.vercel.app/services</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
-  <url><loc>https://jp-smart-tech-labs-website.vercel.app/materials</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
-  <url><loc>https://jp-smart-tech-labs-website.vercel.app/gallery</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
-  <url><loc>https://jp-smart-tech-labs-website.vercel.app/quote</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
-  <url><loc>https://jp-smart-tech-labs-website.vercel.app/about</loc><changefreq>yearly</changefreq><priority>0.6</priority></url>
-  <url><loc>https://jp-smart-tech-labs-website.vercel.app/contact</loc><changefreq>yearly</changefreq><priority>0.6</priority></url>
-  <url><loc>https://jp-smart-tech-labs-website.vercel.app/privacy-policy</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>
-  <url><loc>https://jp-smart-tech-labs-website.vercel.app/terms-and-conditions</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>
+  <url><loc>https://www.jpsmarttechlabs.com/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
+  <url><loc>https://www.jpsmarttechlabs.com/shop</loc><changefreq>daily</changefreq><priority>0.9</priority></url>
+  <url><loc>https://www.jpsmarttechlabs.com/customize</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.jpsmarttechlabs.com/bulk-order</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.jpsmarttechlabs.com/services</loc><changefreq>monthly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://www.jpsmarttechlabs.com/materials</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://www.jpsmarttechlabs.com/gallery</loc><changefreq>monthly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://www.jpsmarttechlabs.com/quote</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://www.jpsmarttechlabs.com/about</loc><changefreq>yearly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://www.jpsmarttechlabs.com/contact</loc><changefreq>yearly</changefreq><priority>0.6</priority></url>
+  <url><loc>https://www.jpsmarttechlabs.com/privacy-policy</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>
+  <url><loc>https://www.jpsmarttechlabs.com/terms-and-conditions</loc><changefreq>yearly</changefreq><priority>0.3</priority></url>
 </urlset>

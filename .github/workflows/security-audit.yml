@@ -1,0 +1,32 @@
+# Fails when a production dependency has a known high or critical
+# vulnerability (security review W-06). Runs on every push to main, on pull
+# requests and every Monday, so new advisories are noticed even when the
+# code does not change. Reads only package-lock.json; installs nothing.
+name: Security audit
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  npm-audit:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: npm audit (${{ matrix.app }})
+        working-directory: ${{ matrix.app }}
+        run: npm audit --omit=dev --audit-level=high
