@@ -1,7 +1,8 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
-import { copyFile } from "node:fs/promises";
+import { copyFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { generateSitemap } from "./sitemap.js";
 
 // Vercel serves 404.html, with a real 404 status, for any path that is not a
 // file and not one of the app's routes (see vercel.json). Making it a copy of
@@ -15,8 +16,26 @@ const notFoundPage = () => ({
   }
 });
 
+// Writes sitemap.xml with the public pages and every active product
+// (see sitemap.js).
+const sitemap = () => {
+  let apiBaseUrl = "";
+  return {
+    name: "jp-sitemap",
+    apply: "build",
+    configResolved(config) {
+      apiBaseUrl = config.env.VITE_API_BASE_URL || "";
+    },
+    async writeBundle(options) {
+      const dir = options.dir || "dist";
+      const xml = await generateSitemap(apiBaseUrl);
+      await writeFile(path.join(dir, "sitemap.xml"), xml, "utf8");
+    }
+  };
+};
+
 export default defineConfig({
-  plugins: [react(), notFoundPage()],
+  plugins: [react(), notFoundPage(), sitemap()],
   server: {
     port: 5173,
     open: true
