@@ -435,35 +435,23 @@ body .turnstile-container[data-status] {
 }
 
 /* ---------- Brand mark holders ----------
-   The JP mark carries its own orange tile, so the boxes that used to frame
-   the old logo (login, sign-up, account and seller sidebars) step back. */
+   The JP mark is wider than tall and has no tile of its own, so the boxes
+   that used to frame the old square logo (login, sign-up, account and
+   seller sidebars) step back and size to the mark. */
 .login-logo,
 .account-logo,
 .account-brand-logo,
 .seller-brand-icon {
+  width: auto !important;
+  height: auto !important;
   padding: 0 !important;
   border: 0 !important;
+  border-radius: 0 !important;
   background: none !important;
   box-shadow: none !important;
   overflow: visible !important;
 }
 
-.login-logo,
-.account-logo {
-  width: 48px !important;
-  height: 48px !important;
-}
-
-.account-brand-logo,
-.seller-brand-icon {
-  width: 40px !important;
-  height: 40px !important;
-}
-
 :is(.login-logo, .account-logo, .account-brand-logo, .seller-brand-icon) .brand-mark {
   display: block;
-  width: 100%;
-  height: 100%;
-  border-radius: 23%;
-  box-shadow: 0 6px 14px -8px rgba(204, 68, 0, 0.7);
 }

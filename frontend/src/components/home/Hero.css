@@ -1,29 +1,94 @@
 /* =========================================
    HOME HERO
-   Headline, highlights and actions beside an animated 3D printer in a
-   rounded card, on a plain page background. Feature cards underneath.
+   A full-screen photo of the workshop printer that stays pinned while the
+   visitor scrolls: the stag is printed layer by layer, changes colour, and
+   labels for our services and products appear around it (see Hero.jsx and
+   printScene.js). Feature cards underneath.
 ========================================= */
 
-.hero {
+.exploded-hero-wrapper {
   position: relative;
-  background-color: var(--jp-bg);
-  padding: calc(76px + clamp(28px, 4vw, 56px)) clamp(16px, 4vw, 40px) clamp(32px, 4vw, 56px);
+  /* Scroll distance the animation plays over */
+  height: 640vh;
+  background: #071311;
 }
 
-.hero-container {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
-  align-items: center;
-  gap: clamp(24px, 4vw, 56px);
+.exploded-hero-wrapper.is-still {
+  height: 100vh;
+  height: 100svh;
+}
+
+.exploded-hero-sticky {
+  position: sticky;
+  top: 0;
   width: 100%;
-  max-width: 1440px;
-  margin: 0 auto;
+  height: 100vh;
+  height: 100svh;
+  overflow: hidden;
+  background: #071311;
+}
+
+.print-hero-photo {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 62%;
+}
+
+.print-hero-canvas {
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+/* Soft gradient so the headline reads over the photo; fades out on scroll */
+.landing-hero-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    linear-gradient(to bottom,
+      rgba(7, 19, 17, 0.9) 0%,
+      rgba(7, 19, 17, 0.7) 44%,
+      rgba(7, 19, 17, 0.42) 76%,
+      rgba(7, 19, 17, 0.92) 100%),
+    radial-gradient(circle at center 38%, rgba(7, 19, 17, 0.56), transparent 72%);
+}
+
+:root[data-theme="light"] .landing-hero-overlay {
+  background:
+    linear-gradient(to bottom,
+      rgba(250, 248, 245, 0.92) 0%,
+      rgba(250, 248, 245, 0.78) 44%,
+      rgba(250, 248, 245, 0.52) 76%,
+      rgba(250, 248, 245, 0.94) 100%),
+    radial-gradient(circle at center 38%, rgba(250, 248, 245, 0.65), transparent 72%);
+}
+
+/* ---------- headline ---------- */
+
+.exploded-hero-center {
+  position: absolute;
+  top: 52%;
+  left: 50%;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(780px, calc(100% - 32px));
+  text-align: center;
+  transform: translate(-50%, -50%);
+  will-change: transform, opacity;
 }
 
 .hero-title {
-  margin: 0;
+  margin: 0 0 16px;
   color: var(--jp-heading);
-  font-size: clamp(2.5rem, 1.3rem + 3.4vw, 4.4rem);
+  font-family: var(--jp-font-display);
+  font-size: clamp(2.6rem, 1.5rem + 3.6vw, 4.6rem);
   font-weight: 700;
   line-height: 1.02;
   letter-spacing: -0.03em;
@@ -34,49 +99,69 @@
   color: var(--jp-primary);
 }
 
-.hero-description {
-  max-width: 34rem;
-  margin: 20px 0 0;
-  color: var(--jp-text);
-  font-size: clamp(1.0625rem, 0.95rem + 0.35vw, 1.2rem);
-  line-height: 1.6;
+.exploded-title {
+  color: #f8fafc;
+  text-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
 }
 
-.hero-highlights {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  max-width: 36rem;
-  margin: 28px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.hero-highlights li {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 0 8px;
+:root[data-theme="light"] .exploded-title {
   color: var(--jp-heading);
-  font-size: var(--jp-text-sm);
+  text-shadow: 0 4px 20px rgba(255, 255, 255, 0.7);
+}
+
+.exploded-subtitle {
+  max-width: 580px;
+  margin: 0 0 24px;
+  color: #e2e8f0;
+  font-size: clamp(1rem, 0.95rem + 0.3vw, 1.2rem);
+  line-height: 1.58;
+}
+
+:root[data-theme="light"] .exploded-subtitle {
+  color: #1e293b;
+}
+
+.exploded-highlights {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 18px;
+  margin: 0 0 28px;
+  padding: 10px 18px;
+  list-style: none;
+  background: rgba(9, 13, 22, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  backdrop-filter: blur(10px);
+}
+
+:root[data-theme="light"] .exploded-highlights {
+  background: rgba(255, 255, 255, 0.8);
+  border-color: rgba(15, 23, 42, 0.12);
+}
+
+.exploded-highlights li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #f8fafc;
+  font-size: 13px;
   font-weight: 600;
-  line-height: 1.3;
-  text-align: center;
 }
 
-.hero-highlights li + li {
-  border-left: 1px solid var(--jp-border-strong);
+:root[data-theme="light"] .exploded-highlights li {
+  color: #0f172a;
 }
 
-.hero-highlights svg {
+.exploded-highlights svg {
   color: var(--jp-primary);
 }
 
 .hero-buttons {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 12px;
-  margin-top: 30px;
 }
 
 .hero-primary-btn,
@@ -113,82 +198,162 @@
   border-color: var(--jp-heading);
 }
 
-/* ---------- printer card ---------- */
+/* ---------- captions during the close shots ---------- */
 
-.hero-visual {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  overflow: hidden;
-  border: 1px solid var(--jp-border);
-  border-radius: var(--jp-radius-lg);
-  background: linear-gradient(180deg, #eef0f4 0%, #e6e3dc 100%);
-  box-shadow: var(--jp-shadow-md);
+.print-hero-note {
+  position: absolute;
+  top: 38%;
+  left: 3.5%;
+  z-index: 7;
+  width: min(20vw, 320px);
+  color: #f8fafc;
+  text-shadow: 0 2px 22px rgba(0, 0, 0, 0.75);
+  opacity: 0;
+  visibility: hidden;
 }
 
-:root[data-theme="dark"] .hero-visual {
-  background: linear-gradient(180deg, #1a2133 0%, #121827 100%);
+.print-hero-note h2 {
+  margin: 0;
+  color: #f8fafc;
+  font-family: var(--jp-font-display);
+  font-size: clamp(26px, 2.8vw, 44px);
+  line-height: 1.06;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
 }
 
-.printer3d {
+.print-hero-note p {
+  margin: 14px 0 0;
+  color: #dbe2ea;
+  font-size: clamp(15px, 1.2vw, 18px);
+  line-height: 1.5;
+}
+
+.print-hero-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.print-hero-swatches i {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
+  outline: 2px solid transparent;
+  outline-offset: 3px;
+  transition: transform 0.35s ease, outline-color 0.35s ease;
+}
+
+.print-hero-swatches i.on {
+  transform: scale(1.12);
+  outline-color: #fff;
+}
+
+/* ---------- labels around the finished print ---------- */
+
+.exploded-callouts-layer {
   position: absolute;
   inset: 0;
+  z-index: 8;
 }
 
-.printer3d-sketch,
-.printer3d-canvas {
+/* Darkens both sides so the labels stay readable over the photo */
+.print-hero-scrim {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: linear-gradient(to right,
+      rgba(7, 10, 14, 0.8) 0%,
+      rgba(7, 10, 14, 0.72) 17%,
+      transparent 34%,
+      transparent 66%,
+      rgba(7, 10, 14, 0.8) 80%,
+      rgba(7, 10, 14, 0.86) 100%);
+}
+
+.exploded-leaders-svg {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+  pointer-events: none;
 }
 
-.printer3d-sketch {
-  padding: 10%;
-  transition: opacity 0.6s ease;
-}
-
-.printer3d-canvas {
-  opacity: 0;
-  transition: opacity 0.8s ease;
-}
-
-.printer3d-canvas canvas {
-  display: block;
-  width: 100% !important;
-  height: 100% !important;
-}
-
-.printer3d.is-ready .printer3d-sketch {
-  opacity: 0;
-}
-
-.printer3d.is-ready .printer3d-canvas {
-  opacity: 1;
-}
-
-.hero-note {
+.exploded-label-node {
   position: absolute;
-  top: 18px;
-  right: 20px;
-  padding: 6px 12px;
-  color: var(--jp-heading);
-  background: rgba(255, 255, 255, 0.85);
-  border-radius: 999px;
-  font-family: var(--jp-font-display);
-  font-size: var(--jp-text-sm);
-  font-weight: 600;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-width: 245px;
+  padding: 4px 10px;
+  transition: transform 0.22s ease, border-color 0.22s ease, padding 0.22s ease;
 }
 
-:root[data-theme="dark"] .hero-note {
-  color: #f1f5f9;
-  background: rgba(20, 26, 42, 0.85);
+.exploded-label-left {
+  left: 3.5%;
+  align-items: flex-start;
+  text-align: left;
+  border-left: 2px solid transparent;
+}
+
+.exploded-label-right {
+  right: 3.5%;
+  align-items: flex-end;
+  text-align: right;
+  border-right: 2px solid transparent;
+}
+
+.exploded-label-left:hover,
+.exploded-label-left:focus-visible {
+  padding-left: 14px;
+  border-left-color: var(--jp-primary);
+}
+
+.exploded-label-right:hover,
+.exploded-label-right:focus-visible {
+  padding-right: 14px;
+  border-right-color: var(--jp-primary);
+}
+
+.exploded-label-code {
+  color: var(--jp-primary);
+  font-family: var(--jp-font-display);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.exploded-label-title {
+  color: #f8fafc;
+  font-family: var(--jp-font-display);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.65);
+  transition: color 0.18s ease, letter-spacing 0.18s ease;
+}
+
+.exploded-label-node:hover .exploded-label-title,
+.exploded-label-node:focus-visible .exploded-label-title {
+  color: var(--jp-primary);
+  letter-spacing: 0.01em;
+}
+
+.exploded-label-sub {
+  color: #cbd5e1;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.35;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
 }
 
 /* ---------- feature cards ---------- */
 
 .hero-features {
-  padding: 0 clamp(16px, 4vw, 40px) clamp(32px, 4vw, 48px);
+  padding: clamp(28px, 4vw, 48px) clamp(16px, 4vw, 40px);
   background: var(--jp-bg);
 }
 
@@ -238,38 +403,48 @@
 /* ---------- responsive ---------- */
 
 @media (min-width: 1920px) {
-  .hero-container,
   .hero-features-list {
     max-width: 1720px;
   }
 }
 
-@media (max-width: 1024px) {
-  .hero-container {
-    grid-template-columns: 1fr;
+/* The labels need room on both sides of the printer */
+@media (max-width: 1120px) {
+  .exploded-callouts-layer {
+    display: none;
   }
+}
 
+@media (max-width: 1024px) {
   .hero-features-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
+@media (max-width: 860px) {
+  .print-hero-note {
+    top: 72px;
+    left: 0;
+    width: 100%;
+    padding: 26px 20px 64px;
+    background: linear-gradient(rgba(7, 10, 14, 0.88) 55%, transparent);
+  }
+}
+
+@media (max-width: 768px) {
+  .exploded-hero-wrapper:not(.is-still) {
+    height: 480vh;
+  }
+
+  .exploded-highlights {
+    border-radius: 14px;
+  }
+}
+
 @media (max-width: 640px) {
-  .hero {
-    padding-top: calc(68px + 24px);
-  }
-
-  .hero-highlights {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    row-gap: 16px;
-  }
-
-  .hero-highlights li:nth-child(3) {
-    border-left: none;
-  }
-
   .hero-buttons {
     flex-direction: column;
+    width: 100%;
   }
 
   .hero-primary-btn,
@@ -279,33 +454,5 @@
 
   .hero-features-list {
     grid-template-columns: 1fr;
-  }
-}
-
-/* ---------- hero product photo ---------- */
-
-.hero-photo {
-  position: absolute;
-  inset: 0;
-  display: block;
-}
-
-.hero-photo img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center;
-  opacity: 0;
-  transition: opacity 0.5s ease;
-}
-
-.hero-photo.is-loaded img {
-  opacity: 1;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hero-photo img {
-    transition: none;
   }
 }

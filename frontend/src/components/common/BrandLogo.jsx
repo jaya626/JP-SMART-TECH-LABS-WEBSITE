@@ -1,7 +1,7 @@
 import BrandMark from "./BrandMark";
 import "./BrandLogo.css";
 
-// The mark with the company name as live text, so it stays sharp and
+// The JP mark with "SMART / TECH LABS" as live text, so it stays sharp and
 // follows the light and dark themes. The tagline is shown only where there
 // is room to read it (the footer); `onDark` is for the always-dark footer.
 function BrandLogo({ compact = false, tagline = false, onDark = false, className = "" }) {
@@ -14,11 +14,12 @@ function BrandLogo({ compact = false, tagline = false, onDark = false, className
 
   return (
     <span className={classes}>
-      <BrandMark className="brand-lockup-mark" size={44} />
+      <BrandMark className="brand-lockup-mark" size={44} variant={onDark ? "dark" : "auto"} />
+      <span className="sr-only">JP</span>
       {!compact && (
         <span className="brand-lockup-text">
           <span className="brand-lockup-name">
-            <span>JP SMART</span>
+            <span>SMART</span>
             <span>TECH LABS</span>
           </span>
           {tagline && (

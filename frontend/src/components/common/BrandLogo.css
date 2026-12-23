@@ -1,4 +1,4 @@
-/* Brand lockup: the JP mark beside a two-line wordmark (JP SMART / TECH LABS)
+/* Brand lockup: the JP mark beside a two-line wordmark (SMART / TECH LABS)
    set in the display font, so it matches the site's headings. */
 .brand-lockup {
   display: inline-flex;
@@ -9,11 +9,6 @@
 
 .brand-lockup-mark {
   display: block;
-  flex-shrink: 0;
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
-  box-shadow: 0 6px 14px -8px rgba(204, 68, 0, 0.7);
 }
 
 .brand-lockup-text {
@@ -31,7 +26,7 @@
   font-family: var(--jp-font-display);
   font-size: 19px;
   font-weight: 700;
-  letter-spacing: -0.01em;
+  letter-spacing: 0;
   line-height: 0.98;
   white-space: nowrap;
 }
@@ -58,9 +53,8 @@
   }
 
   .brand-lockup-mark {
-    width: 38px;
-    height: 38px;
-    border-radius: 9px;
+    width: 61px !important;
+    height: 38px !important;
   }
 
   .brand-lockup-name {

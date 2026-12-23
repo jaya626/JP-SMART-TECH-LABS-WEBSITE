@@ -1,0 +1,23 @@
+/* Brand mark: the JP artwork, with one version per theme (see BrandMark.jsx) */
+.brand-mark {
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.brand-mark-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+}
+
+.brand-mark--auto .brand-mark-on-dark,
+:root[data-theme="dark"] .brand-mark--auto .brand-mark-on-light {
+  display: none;
+}
+
+:root[data-theme="dark"] .brand-mark--auto .brand-mark-on-dark {
+  display: block;
+}
