@@ -70,19 +70,13 @@ export const getSliceJob = async (jobId, signal) => {
 // PRICE MATHS (all amounts in paise)
 // ==========================================
 
-// Browser estimate when Bambu Studio can't slice: solid volume x density,
-// with a quarter of the part treated as solid walls and the rest at the
-// chosen infill. Print time from a typical deposition rate per layer height.
+// Print time for the browser estimate (the weight itself comes from the
+// layer estimate in components/customization/layerEstimate.js): a typical
+// Bambu deposition rate for each layer height.
 const DEPOSITION_G_PER_HOUR = { 0.08: 5, 0.12: 6, 0.16: 8.5, 0.2: 11, 0.24: 13.5, 0.28: 16 };
 
-export const estimateFromVolume = (volumeCm3, { material, infill, layerHeight }, density) => {
-  if (!(volumeCm3 > 0)) return null;
-  const shell = 0.25;
-  const fill = material === "Resin" ? 1 : shell + (1 - shell) * (infill / 100);
-  const weightGrams = volumeCm3 * density * fill;
-  const rate = DEPOSITION_G_PER_HOUR[layerHeight] || 11;
-  return { weightGrams, printSeconds: Math.round((weightGrams / rate) * 3600), filamentMetres: 0 };
-};
+export const printSecondsFor = (weightGrams, layerHeight) =>
+  Math.round((weightGrams / (DEPOSITION_G_PER_HOUR[layerHeight] || 11)) * 3600);
 
 export const bulkPercentFor = (quantity, tiers = []) =>
   tiers.reduce((best, tier) => (quantity >= tier.minQty ? Math.max(best, tier.percent) : best), 0);

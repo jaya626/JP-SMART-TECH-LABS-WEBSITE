@@ -187,7 +187,7 @@ Variables prefixed with `VITE_` are bundled into the browser build. Never put se
 
 ## Database setup
 
-The migrations live in `backend/src/database/migrations/` and **must be applied in numeric order** (`001` → `038`). Paste each file into the Supabase **SQL Editor**, or apply them with the Supabase CLI.
+The migrations live in `backend/src/database/migrations/` and **must be applied in numeric order** (`001` → `041`). Paste each file into the Supabase **SQL Editor**, or apply them with the Supabase CLI.
 
 | Range | Contents |
 |---|---|

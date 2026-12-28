@@ -38,6 +38,8 @@ import { downloadInvoicePdf, downloadShippingLabelPdf } from "../../utils/orderD
 import { getApiErrorMessage } from "../../services/api";
 import { formatDate as formatDateTime, formatRupees, titleCase, toDateInput } from "../../utils/sellerFormat";
 import { SellerError, SellerLoading, SellerNotice } from "../../components/seller/SellerState";
+import OrderCustomization, { useOrderFiles } from "../../components/seller/OrderCustomization";
+import { customizationItems } from "../../utils/customization";
 
 const STATUS_LABELS = {
   pending: "Pending",
@@ -117,6 +119,7 @@ const toViewOrder = (order) => {
       quantity: item.quantity,
       unitPaise: item.unit_price_paise,
       linePaise: item.line_total_paise,
+      customization: item.customization,
     })),
     subtotal: order.subtotal_paise,
     tax: order.tax_paise,
@@ -174,6 +177,7 @@ function SellerOrders() {
   const [shipmentStatus, setShipmentStatus] = useState("");
   const [refund, setRefund] = useState({ amount: "", reason: "", error: "" });
   const [documentBusy, setDocumentBusy] = useState("");
+  const customerFiles = useOrderFiles(selectedOrder);
 
   // Invoice (A4) or shipping label (A4) for the open order.
   const downloadDocument = async (kind) => {
@@ -639,6 +643,9 @@ function SellerOrders() {
                       {order.items.reduce((total, item) => total + item.quantity, 0)}{" "}
                       item(s)
                     </span>
+                    {order.items.some((item) => customizationItems(item.customization).length > 0) && (
+                      <span className="orders-custom-tag">Personalised</span>
+                    )}
                   </td>
 
                   <td>
@@ -815,6 +822,8 @@ function SellerOrders() {
                     <strong className="orders-product-price">
                       {formatCurrency(item.linePaise)}
                     </strong>
+
+                    <OrderCustomization item={item} files={customerFiles} />
                   </div>
                 ))}
               </div>

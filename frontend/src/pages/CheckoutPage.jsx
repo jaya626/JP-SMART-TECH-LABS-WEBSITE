@@ -26,6 +26,7 @@ import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 
 import { getCart } from "../services/cartService";
+import CustomizationDetails from "../components/common/CustomizationDetails";
 import { getAddresses, createAddress } from "../services/accountService";
 import {
   getCheckoutQuote,
@@ -962,6 +963,7 @@ export default function CheckoutPage() {
                     Qty: {item.quantity}
                     {item.material_name ? ` · ${item.material_name}` : ""}
                   </p>
+                  <CustomizationDetails customization={item.customization} />
                 </div>
                 <strong>{formatPaise(item.line_total_paise)}</strong>
               </div>

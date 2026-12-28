@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 
 import Navbar from "../components/layout/Navbar";
@@ -8,6 +8,7 @@ import { useProduct } from "../queries/catalog";
 import { getApiErrorMessage, getAuthSession, isSignedIn } from "../services/api";
 import {
   addCartItem,
+  addCustomCartItem,
   getCart,
   removeCartItem,
   updateCartItem,
@@ -23,6 +24,8 @@ import ProductReviews from "../components/shop/ProductReviews";
 import "../styles/product-details.css";
 import RelatedProducts from "../components/product/RelatedProducts";
 import LoginPrompt from "../components/common/LoginPrompt";
+import PersonalizeForm from "../components/product/PersonalizeForm";
+import { missingDetails, requiredFields } from "../utils/customization";
 import { formatRupeeAmount } from "../utils/money";
 
 const tabs = [
@@ -146,6 +149,11 @@ export default function ProductDetailsPage() {
   // How many to add when the product is not in the cart yet.
   const [addQuantity, setAddQuantity] = useState(1);
   const [notice, setNotice] = useState("");
+  // Personalised products: the customer's text and files, by field id.
+  const [details, setDetails] = useState({});
+  const [detailErrors, setDetailErrors] = useState({});
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const personalizeRef = useRef(null);
 
   // Action name shown in the "Log in to ..." pop-up for signed-out visitors.
   const [loginPrompt, setLoginPrompt] = useState("");
@@ -187,6 +195,11 @@ export default function ProductDetailsPage() {
     setActiveImageIndex(0);
     setSelectedMaterialId(firstMaterialId);
   }, [productIdShown, firstMaterialId]);
+
+  useEffect(() => {
+    setDetails({});
+    setDetailErrors({});
+  }, [productIdShown]);
 
   useEffect(() => {
     if (product?.name) {
@@ -281,16 +294,30 @@ export default function ProductDetailsPage() {
   const unitPricePaise =
     (product?.pricePaise || 0) + (selectedMaterial?.additionalPaise || 0);
 
-  // The cart holds one line per product + material combination.
+  // What the customer must provide before this product goes in the cart.
+  const customFields = requiredFields(product);
+  const isPersonalized = customFields.length > 0;
+
+  // The cart holds one line per product + material combination. Personalised
+  // products are different: every photo or text is its own line.
   const cartLine = useMemo(
     () =>
-      cartItems.find(
-        (item) =>
-          item.product_id === currentProductId &&
-          (item.material_id ?? null) === (selectedMaterialId ?? null)
-      ) || null,
-    [cartItems, currentProductId, selectedMaterialId]
+      isPersonalized
+        ? null
+        : cartItems.find(
+            (item) =>
+              item.product_id === currentProductId &&
+              (item.material_id ?? null) === (selectedMaterialId ?? null) &&
+              !item.customization?.items
+          ) || null,
+    [cartItems, currentProductId, selectedMaterialId, isPersonalized]
   );
+
+  const personalizedInCart = isPersonalized
+    ? cartItems
+        .filter((item) => item.product_id === currentProductId)
+        .reduce((total, item) => total + Number(item.quantity || 0), 0)
+    : 0;
 
   const cartQuantity = cartLine?.quantity || 0;
   const isBusy = Boolean(pendingAction);
@@ -345,8 +372,60 @@ export default function ProductDetailsPage() {
     }
   };
 
+  const setDetail = (fieldId, value) => {
+    setDetails((current) => ({ ...current, [fieldId]: value }));
+    setDetailErrors((current) => ({ ...current, [fieldId]: "" }));
+  };
+
+  const setDetailError = (fieldId, message) =>
+    setDetailErrors((current) => ({ ...current, [fieldId]: message }));
+
+  // Resolves to true once the personalised product is in the cart.
+  const addPersonalized = async (key) => {
+    const missing = missingDetails(customFields, details);
+
+    if (Object.keys(missing).length > 0) {
+      setDetailErrors(missing);
+      const first = customFields.find((field) => missing[field.id]);
+      const input = document.getElementById(`personalize-${first.id}`);
+      input?.focus({ preventScroll: true });
+      personalizeRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return false;
+    }
+
+    setUploadProgress(0);
+    const added = await runCartAction(
+      key,
+      () =>
+        addCustomCartItem(
+          {
+            productId: product.id,
+            materialId: selectedMaterialId,
+            quantity: addQuantity,
+            // Only what is asked for now (the seller may have changed the list).
+            values: Object.fromEntries(customFields.map((field) => [field.id, details[field.id]])),
+          },
+          setUploadProgress
+        ),
+      `${product.name} added to your cart with your details.`
+    );
+
+    if (added) {
+      setDetails({});
+      setDetailErrors({});
+      setAddQuantity(1);
+    }
+    return added;
+  };
+
   const handleAddToCart = () => {
     if (!product) return;
+
+    if (isPersonalized) {
+      if (requireCustomerLogin("personalise this product")) addPersonalized("cart");
+      return;
+    }
+
     if (!isGuest && !requireCustomerLogin("add products to your cart")) return;
 
     runCartAction(
@@ -385,6 +464,14 @@ export default function ProductDetailsPage() {
 
   const handleBuyNow = async () => {
     if (!product) return;
+
+    if (isPersonalized) {
+      if (requireCustomerLogin("personalise this product") && (await addPersonalized("buy"))) {
+        navigate("/cart");
+      }
+      return;
+    }
+
     if (!isGuest && !requireCustomerLogin("buy this product")) return;
 
     if (cartLine) {
@@ -820,6 +907,45 @@ export default function ProductDetailsPage() {
                 </div>
               )}
 
+              {/* PERSONALISATION */}
+
+              {isPersonalized && (
+                <div ref={personalizeRef}>
+                  {isGuest ? (
+                    <div className="personalize-form">
+                      <p className="personalize-intro">
+                        This product is made with your own details:{" "}
+                        {customFields.map((field) => field.label).join(", ")}. Sign in to add them;
+                        your files stay private to you and our team.
+                      </p>
+                      <button
+                        type="button"
+                        className="personalize-upload"
+                        onClick={() => requireCustomerLogin("personalise this product")}
+                      >
+                        Sign in to personalise
+                      </button>
+                    </div>
+                  ) : (
+                    <PersonalizeForm
+                      fields={customFields}
+                      values={details}
+                      errors={detailErrors}
+                      disabled={isBusy}
+                      onChange={setDetail}
+                      onError={setDetailError}
+                    />
+                  )}
+
+                  {personalizedInCart > 0 && (
+                    <p className="personalize-note">
+                      {personalizedInCart} already in <Link to="/cart">your cart</Link>. Add another
+                      with different details any time.
+                    </p>
+                  )}
+                </div>
+              )}
+
               {/* AVAILABILITY */}
 
               <div className="details-stock">
@@ -867,7 +993,11 @@ export default function ProductDetailsPage() {
                       disabled={isBusy}
                     >
                       <CartIcon />
-                      {pendingAction === "cart" ? "Adding…" : "Add to cart"}
+                      {pendingAction === "cart"
+                        ? isPersonalized && uploadProgress > 0 && uploadProgress < 100
+                          ? `Uploading ${uploadProgress}%`
+                          : "Adding…"
+                        : "Add to cart"}
                     </button>
                   </>
                 ) : (
@@ -908,7 +1038,11 @@ export default function ProductDetailsPage() {
                   onClick={handleBuyNow}
                   disabled={isBusy}
                 >
-                  {pendingAction === "buy" ? "Please wait…" : "Buy now"}
+                  {pendingAction === "buy"
+                    ? isPersonalized && uploadProgress > 0 && uploadProgress < 100
+                      ? `Uploading ${uploadProgress}%`
+                      : "Please wait…"
+                    : "Buy now"}
                 </button>
 
               </div>

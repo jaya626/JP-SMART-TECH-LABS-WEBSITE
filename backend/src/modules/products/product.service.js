@@ -2,6 +2,12 @@
 const { supabaseAdmin } = require("../../database/supabase");
 const ApiError = require("../../utils/ApiError");
 const { withImageUrls } = require("./product-image.service");
+const {
+    requiredFields,
+    isMissingCustomizationColumn,
+    withoutCustomizationColumn,
+    selectWithCustomization
+} = require("./product-customization");
 
 // Sort options for product listings.
 // Every option ends with "id" so the order is stable across pages:
@@ -16,7 +22,12 @@ const PRODUCT_SORTS = {
 
 const attachImageUrls = (product) =>
     product
-        ? { ...product, product_images: withImageUrls(product.product_images) }
+        ? {
+            ...product,
+            product_images: withImageUrls(product.product_images),
+            // The customer must add their own text, photo or video to buy it.
+            requires_customization: requiredFields(product).length > 0
+        }
         : product;
 
 const PRODUCT_SELECT = `
@@ -32,6 +43,7 @@ const PRODUCT_SELECT = `
     status,
     is_featured,
     is_customizable,
+    customization_fields,
     weight_grams,
     length_mm,
     width_mm,
@@ -79,6 +91,8 @@ const PRODUCT_LIST_SELECT = `
     base_price_paise,
     sale_price_paise,
     status,
+    is_customizable,
+    customization_fields,
     created_at,
     categories (
         id,
@@ -187,6 +201,7 @@ const mapProductInput = (input) => {
         status: "status",
         isFeatured: "is_featured",
         isCustomizable: "is_customizable",
+        customizationFields: "customization_fields",
         weightGrams: "weight_grams",
         lengthMm: "length_mm",
         widthMm: "width_mm",
@@ -223,6 +238,14 @@ const withoutSellerColumns = (payload) => {
     const copy = { ...payload };
     SELLER_ONLY_COLUMNS.forEach((column) => delete copy[column]);
     return copy;
+};
+
+// Never saved without the customer details: the seller would think the
+// product asks for a photo when it does not.
+const requireCustomizationColumn = (error) => {
+    if (isMissingCustomizationColumn(error)) {
+        throw new ApiError(503, "Product customisation needs the latest database update (migration 041).");
+    }
 };
 
 const validatePrices = (basePrice, salePrice) => {
@@ -286,6 +309,8 @@ const createProduct = async (input) => {
         ({ data: product, error } = await insertProduct(withoutSellerColumns(productPayload)));
     }
 
+    requireCustomizationColumn(error);
+
     if (error) {
         if (process.env.NODE_ENV !== "production") {
             console.error("[PRODUCT CREATE ERROR]:", {
@@ -326,7 +351,7 @@ const createProduct = async (input) => {
 // LIST PRODUCTS - OPTIMIZED
 // ==========================================
 
-const getProducts = async (filters = {}, isAdmin = false) => {
+const getProducts = async (filters = {}, isAdmin = false, columns = PRODUCT_LIST_SELECT) => {
     const page = Math.max(1, Number(filters.page) || 1);
     const limit = Math.min(100, Math.max(1, Number(filters.limit) || 12));
     const from = (page - 1) * limit;
@@ -334,7 +359,7 @@ const getProducts = async (filters = {}, isAdmin = false) => {
 
     let query = supabaseAdmin
         .from("products")
-        .select(PRODUCT_LIST_SELECT, { count: "exact" });
+        .select(columns, { count: "exact" });
 
     if (!isAdmin) {
         query = query.eq("status", "active");
@@ -419,6 +444,11 @@ const getProducts = async (filters = {}, isAdmin = false) => {
 
     const { data, error, count, status } = await query.range(from, to);
 
+    // Migration 041 not applied yet: list without the new column.
+    if (isMissingCustomizationColumn(error) && columns === PRODUCT_LIST_SELECT) {
+        return getProducts(filters, isAdmin, withoutCustomizationColumn(columns));
+    }
+
     // Supabase's firewall answers some search text (anything that looks
     // like SQL) with a 403 page before the database is reached. Nothing
     // can match such text, so the shopper gets "no results", not an error.
@@ -443,7 +473,11 @@ const getProducts = async (filters = {}, isAdmin = false) => {
     }
 
     return {
-        products: (data || []).map(attachImageUrls),
+        // Cards only need to know that details are required, not which.
+        products: (data || []).map((row) => {
+            const { customization_fields: _fields, ...product } = attachImageUrls(row);
+            return product;
+        }),
         pagination: {
             page,
             limit,
@@ -475,10 +509,10 @@ const getProductById = async (id, isAdmin = false) => {
         return query.maybeSingle();
     };
 
-    let { data, error } = await run(PRODUCT_SELECT);
+    let { data, error } = await selectWithCustomization(run, PRODUCT_SELECT);
 
     if (error?.code === "42703") {
-        ({ data, error } = await run(PRODUCT_SELECT.replace(SELLER_DETAIL_COLUMNS, "")));
+        ({ data, error } = await selectWithCustomization(run, PRODUCT_SELECT.replace(SELLER_DETAIL_COLUMNS, "")));
     }
 
     if (error) {
@@ -579,6 +613,8 @@ const updateProduct = async (id, input) => {
                 ? (await saveProduct(reduced)).error
                 : null;
         }
+
+        requireCustomizationColumn(updateError);
 
         if (updateError) {
             if (process.env.NODE_ENV !== "production") {

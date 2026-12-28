@@ -1,9 +1,9 @@
-/* Brand lockup: the JP mark beside a two-line wordmark (SMART / TECH LABS)
-   set in the display font, so it matches the site's headings. */
+/* Brand lockup: the JP mark beside the logo's two-line wordmark
+   (SMART / TECH LABS), both cut from the brand artwork. */
 .brand-lockup {
   display: inline-flex;
   align-items: center;
-  gap: 11px;
+  gap: 10px;
   min-width: 0;
 }
 
@@ -14,51 +14,40 @@
 .brand-lockup-text {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 6px;
   min-width: 0;
 }
 
-.brand-lockup-name {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  color: var(--jp-heading);
-  font-family: var(--jp-font-display);
-  font-size: 19px;
-  font-weight: 700;
-  letter-spacing: 0;
-  line-height: 0.98;
-  white-space: nowrap;
+.brand-lockup-word {
+  display: block;
 }
 
 .brand-lockup-tagline {
   color: var(--jp-muted);
   font-size: 12px;
   font-weight: 500;
+  letter-spacing: 0.08em;
   white-space: nowrap;
 }
 
 /* Always-dark surfaces (the footer) */
-.brand-lockup.on-dark .brand-lockup-name {
-  color: #ffffff;
-}
-
 .brand-lockup.on-dark .brand-lockup-tagline {
   color: rgba(255, 255, 255, 0.72);
 }
 
 @media (max-width: 520px) {
   .brand-lockup {
-    gap: 9px;
+    gap: 8px;
   }
 
   .brand-lockup-mark {
-    width: 61px !important;
-    height: 38px !important;
+    width: 71px !important;
+    height: 36px !important;
   }
 
-  .brand-lockup-name {
-    font-size: 15px;
+  .brand-lockup-word {
+    width: 109px !important;
+    height: 29px !important;
   }
 }
 

@@ -319,7 +319,7 @@ const listOrders = async (supabase, userId) => {
             placed_at, created_at, updated_at,
             order_items (
                 id, product_id, product_name, material_name, quantity,
-                unit_price_paise, line_total_paise
+                unit_price_paise, line_total_paise, customization
             ),
             order_status_history ( new_status, notes, created_at ),
             shipments (

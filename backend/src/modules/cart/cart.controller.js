@@ -37,6 +37,26 @@ const addItem = async (req, res, next) => {
     }
 };
 
+// POST /api/v1/cart/items/custom (multipart: the customer's text and files)
+const addCustomItem = async (req, res, next) => {
+    try {
+        const item = await cartService.addCustomItem(
+            req.supabase,
+            req.user.id,
+            req.body,
+            req.files || []
+        );
+
+        return res.status(201).json({
+            success: true,
+            message: "Product added to cart successfully",
+            data: item
+        });
+    } catch (error) {
+        next(error);
+    }
+};
+
 // PATCH /api/v1/cart/items/:itemId
 const updateItemQuantity = async (req, res, next) => {
     try {
@@ -114,6 +134,7 @@ const mergeItems = async (req, res, next) => {
 module.exports = {
     getCart,
     addItem,
+    addCustomItem,
     mergeItems,
     updateItemQuantity,
     removeItem,

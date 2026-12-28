@@ -1,5 +1,5 @@
 ﻿import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   Heart,
   ShoppingCart,
@@ -32,10 +32,12 @@ const normalize = (item) => {
     image: image?.image_url || null,
     imageAlt: image?.alt_text || product?.name || "",
     available: product?.status === "active",
+    needsDetails: Boolean(product?.requires_customization),
   };
 };
 
 const WishlistSection = ({ onCountChange }) => {
+  const navigate = useNavigate();
   const [wishlist, setWishlist] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
@@ -99,6 +101,13 @@ const WishlistSection = ({ onCountChange }) => {
 
   const addToCart = async (product) => {
     if (!product.available || pendingId) return;
+
+    // Personalised: the customer adds their photo or text on its page.
+    if (product.needsDetails) {
+      navigate(`/product/${product.id}`);
+      return;
+    }
+
     setPendingId(product.id);
 
     try {
@@ -231,7 +240,9 @@ const WishlistSection = ({ onCountChange }) => {
                         ? "Currently Unavailable"
                         : isPending
                           ? "Please wait..."
-                          : "Add to Cart"}
+                          : product.needsDetails
+                            ? "Personalise"
+                            : "Add to Cart"}
                     </button>
                   </div>
                 </div>

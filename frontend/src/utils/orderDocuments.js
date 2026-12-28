@@ -118,7 +118,7 @@ const GOLD = [255, 176, 0];
 export async function downloadInvoicePdf(invoice) {
   const JsPdf = await loadJsPdf();
   const pdf = new JsPdf({ unit: "mm", format: "a4" });
-  const logo = await loadImage("/brand/jp-mark-512.png");
+  const logo = await loadImage("/brand/jp-mark-v3-512.png");
 
   const W = 210;
   const M = 14;
@@ -349,7 +349,7 @@ export async function downloadInvoicePdf(invoice) {
 export async function downloadShippingLabelPdf(invoice) {
   const JsPdf = await loadJsPdf();
   const pdf = new JsPdf({ unit: "mm", format: "a4" });
-  const logo = await loadImage("/brand/jp-mark-512.png");
+  const logo = await loadImage("/brand/jp-mark-v3-512.png");
 
   const W = 210;
   const H = 297;

@@ -100,7 +100,7 @@
       ]
     },
     {
-      "source": "/(favicon.ico|apple-touch-icon.png|og-image.jpg|og-image-v2.jpg|theme-init.js|site.webmanifest|robots.txt|sitemap.xml)",
+      "source": "/(favicon.ico|apple-touch-icon.png|og-image.jpg|og-image-v3.jpg|theme-init.js|site.webmanifest|robots.txt|sitemap.xml)",
       "headers": [
         {
           "key": "Cache-Control",

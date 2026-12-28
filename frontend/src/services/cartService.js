@@ -95,6 +95,37 @@ export const addCartItem = async ({
   return response.data.data;
 };
 
+// Add a personalised product. values: { fieldId: text or File }.
+// Files belong to an account, so this needs a signed-in customer.
+export const addCustomCartItem = async (
+  { productId, materialId = null, quantity = 1, values },
+  onProgress
+) => {
+  const form = new FormData();
+  const texts = {};
+
+  form.append("productId", productId);
+  if (materialId) form.append("materialId", materialId);
+  form.append("quantity", String(quantity));
+
+  Object.entries(values).forEach(([fieldId, value]) => {
+    if (value instanceof File) form.append(fieldId, value);
+    else texts[fieldId] = value;
+  });
+  form.append("texts", JSON.stringify(texts));
+
+  const response = await api.post("/cart/items/custom", form, {
+    headers: { "Content-Type": "multipart/form-data" },
+    // A video on a slow mobile connection takes a while.
+    timeout: 5 * 60 * 1000,
+    onUploadProgress: (event) => {
+      if (onProgress && event.total) onProgress(Math.round((event.loaded / event.total) * 100));
+    },
+  });
+
+  return response.data.data;
+};
+
 // Update cart item quantity using the cart item ID
 export const updateCartItem = async (itemId, quantity) => {
   if (isGuest()) return updateGuestItem(itemId, quantity);

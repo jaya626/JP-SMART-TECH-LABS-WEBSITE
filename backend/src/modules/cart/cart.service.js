@@ -1,5 +1,12 @@
 const ApiError = require("../../utils/ApiError");
 const { withImageUrls } = require("../products/product-image.service");
+const {
+    requiredFields,
+    customizationItems,
+    isComplete,
+    selectWithCustomization
+} = require("../products/product-customization");
+const files = require("./customization.files");
 
 // Current price and availability of one cart line.
 // Prices come from the live product (not the price saved when the item was
@@ -14,8 +21,15 @@ const describeCartItem = (item) => {
         !item.material_id ||
         Boolean(selection?.is_active && selection?.materials);
 
+    // Personalised product without (all of) the customer's details, e.g. the
+    // seller asked for a photo after this line was added.
+    const needsCustomization =
+        Boolean(product) && !isComplete(item.customization, requiredFields(product));
+
     const available =
-        Boolean(product && product.status === "active") && materialAvailable;
+        Boolean(product && product.status === "active") &&
+        materialAvailable &&
+        !needsCustomization;
 
     const basePrice = product
         ? Number(product.sale_price_paise ?? product.base_price_paise)
@@ -39,6 +53,7 @@ const describeCartItem = (item) => {
             ? { id: selection.materials.id, name: selection.materials.name }
             : null,
         is_available: available,
+        needs_customization: needsCustomization,
         unit_price_paise: unitPrice,
         line_total_paise: available ? unitPrice * item.quantity : null,
         price_changed:
@@ -91,6 +106,25 @@ const getOrCreateCart = async (supabase, userId) => {
     return newCart;
 };
 
+// Adds a short-lived viewing link to each photo the customer uploaded.
+const withPreviews = async (userId, items) => {
+    const links = await files.signFiles(
+        items.flatMap((item) => files.ownPaths(userId, item.customization))
+    );
+
+    return items.map((item) => {
+        const details = customizationItems(item.customization);
+        if (details.length === 0) return item;
+
+        return {
+            ...item,
+            customization: {
+                items: details.map((detail) => ({ ...detail, preview_url: links[detail.path] || null }))
+            }
+        };
+    });
+};
+
 // ==========================================
 // GET CUSTOMER CART WITH ITEMS
 // ==========================================
@@ -98,9 +132,12 @@ const getOrCreateCart = async (supabase, userId) => {
 const getCart = async (supabase, userId) => {
     const cart = await getOrCreateCart(supabase, userId);
 
-    const { data: items, error } = await supabase
+    const { data: items, error } = await selectWithCustomization((columns) => supabase
         .from("cart_items")
-        .select(`
+        .select(columns)
+        .eq("cart_id", cart.id)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false }), `
             id,
             cart_id,
             product_id,
@@ -117,6 +154,8 @@ const getCart = async (supabase, userId) => {
                 base_price_paise,
                 sale_price_paise,
                 status,
+                is_customizable,
+                customization_fields,
                 categories (
                     id,
                     name
@@ -137,17 +176,14 @@ const getCart = async (supabase, userId) => {
                     name
                 )
             )
-        `)
-        .eq("cart_id", cart.id)
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: false });
+        `);
 
     if (error) {
         console.error("[GET CART ITEMS ERROR]:", error);
         throw new ApiError(500, "Unable to retrieve cart items");
     }
 
-    const describedItems = (items || []).map(describeCartItem);
+    const describedItems = await withPreviews(userId, (items || []).map(describeCartItem));
     const availableItems = describedItems.filter((item) => item.is_available);
 
     return {
@@ -173,13 +209,17 @@ const getCart = async (supabase, userId) => {
 // VALIDATE PRODUCT AND CALCULATE PRICE
 // ==========================================
 
-const calculateItemPrice = async (supabase, productId, materialId) => {
-    const { data: product, error: productError } = await supabase
-        .from("products")
-        .select("id, base_price_paise, sale_price_paise, status")
-        .eq("id", productId)
-        .eq("status", "active")
-        .maybeSingle();
+// Returns { price, fields }: fields lists the details the customer must give.
+const checkCartProduct = async (supabase, productId, materialId) => {
+    const { data: product, error: productError } = await selectWithCustomization(
+        (columns) => supabase
+            .from("products")
+            .select(columns)
+            .eq("id", productId)
+            .eq("status", "active")
+            .maybeSingle(),
+        "id, base_price_paise, sale_price_paise, is_customizable, customization_fields, status"
+    );
 
     if (productError) {
         console.error("[CART PRODUCT CHECK ERROR]:", productError);
@@ -248,11 +288,13 @@ const calculateItemPrice = async (supabase, productId, materialId) => {
         throw new ApiError(400, "Calculated product price is too high");
     }
 
-    return finalPrice;
+    return { price: finalPrice, fields: requiredFields(product) };
 };
 
 // ==========================================
 // FIND EXISTING CART ITEM
+// Plain lines only: personalised lines are never combined, each one
+// carries its own photo or text.
 // ==========================================
 
 const findCartItem = async (supabase, cartId, productId, materialId) => {
@@ -260,7 +302,8 @@ const findCartItem = async (supabase, cartId, productId, materialId) => {
         .from("cart_items")
         .select("*")
         .eq("cart_id", cartId)
-        .eq("product_id", productId);
+        .eq("product_id", productId)
+        .eq("customization", "{}");
 
     query = materialId
         ? query.eq("material_id", materialId)
@@ -283,7 +326,7 @@ const findCartItem = async (supabase, cartId, productId, materialId) => {
 const addItem = async (
     supabase,
     userId,
-    { productId, materialId = null, quantity = 1, customization = {} }
+    { productId, materialId = null, quantity = 1 }
 ) => {
     if (!productId) {
         throw new ApiError(400, "Product ID is required");
@@ -293,19 +336,18 @@ const addItem = async (
         throw new ApiError(400, "Quantity must be between 1 and 99");
     }
 
-    if (
-        !customization ||
-        typeof customization !== "object" ||
-        Array.isArray(customization)
-    ) {
-        throw new ApiError(400, "Customization must be a valid object");
-    }
-
-    const price = await calculateItemPrice(
+    const { price, fields } = await checkCartProduct(
         supabase,
         productId,
         materialId
     );
+
+    if (fields.length > 0) {
+        throw new ApiError(
+            400,
+            "This product is personalised. Open its page and add your details first."
+        );
+    }
 
     const cart = await getOrCreateCart(supabase, userId);
 
@@ -327,7 +369,6 @@ const addItem = async (
             .from("cart_items")
             .update({
                 quantity: newQuantity,
-                customization,
                 price_at_addition_paise: price,
                 updated_at: new Date().toISOString()
             })
@@ -351,7 +392,6 @@ const addItem = async (
             product_id: productId,
             material_id: materialId,
             quantity,
-            customization,
             price_at_addition_paise: price
         })
         .select("*")
@@ -371,6 +411,78 @@ const addItem = async (
     }
 
     return data;
+};
+
+// ==========================================
+// ADD A PERSONALISED ITEM TO THE CART
+// texts: { fieldId: text }; uploads: multer files whose field name is the
+// field id. Everything the seller asks for must be there. Always a new line.
+// ==========================================
+
+const addCustomItem = async (
+    supabase,
+    userId,
+    { productId, materialId = null, quantity = 1, texts = {} },
+    uploads = []
+) => {
+    const { price, fields } = await checkCartProduct(supabase, productId, materialId);
+
+    if (fields.length === 0) {
+        throw new ApiError(400, "This product cannot be personalised. Refresh the page and try again.");
+    }
+
+    // Check everything before storing anything.
+    const answers = fields.map((field) => {
+        if (field.type === "text") {
+            const value = typeof texts[field.id] === "string" ? texts[field.id].trim() : "";
+            if (!value) throw new ApiError(400, `Fill in "${field.label}" to add this product to your cart`);
+            if (value.length > field.maxLength) {
+                throw new ApiError(400, `"${field.label}" can be up to ${field.maxLength} characters`);
+            }
+            return { field, value };
+        }
+
+        const file = uploads.find((entry) => entry.fieldname === field.id);
+        if (!file) throw new ApiError(400, `Upload "${field.label}" to add this product to your cart`);
+        files.checkFile(file, field);
+        return { field, file };
+    });
+
+    const cart = await getOrCreateCart(supabase, userId);
+    const items = [];
+
+    try {
+        for (const { field, value, file } of answers) {
+            const detail = { field_id: field.id, type: field.type, label: field.label };
+            items.push(file
+                ? { ...detail, ...(await files.storeFile(userId, file, field.type)) }
+                : { ...detail, value });
+        }
+
+        const { data, error } = await supabase
+            .from("cart_items")
+            .insert({
+                cart_id: cart.id,
+                product_id: productId,
+                material_id: materialId,
+                quantity,
+                customization: { items },
+                price_at_addition_paise: price
+            })
+            .select("*")
+            .single();
+
+        if (error) {
+            console.error("[ADD CUSTOM CART ITEM ERROR]:", error);
+            throw new ApiError(500, "Unable to add product to cart");
+        }
+
+        return data;
+    } catch (error) {
+        // Nothing uses the files already stored.
+        await files.removeFiles(items.map((item) => item.path).filter(Boolean));
+        throw error;
+    }
 };
 
 // ==========================================
@@ -424,7 +536,7 @@ const removeItem = async (supabase, userId, itemId) => {
         .delete()
         .eq("id", itemId)
         .eq("cart_id", cart.id)
-        .select("id")
+        .select("id, customization")
         .maybeSingle();
 
     if (error) {
@@ -436,6 +548,8 @@ const removeItem = async (supabase, userId, itemId) => {
         throw new ApiError(404, "Cart item not found");
     }
 
+    await files.releaseFiles(supabase, userId, [data]);
+
     return { id: data.id };
 };
 
@@ -446,15 +560,18 @@ const removeItem = async (supabase, userId, itemId) => {
 const clearCart = async (supabase, userId) => {
     const cart = await getOrCreateCart(supabase, userId);
 
-    const { error } = await supabase
+    const { data, error } = await supabase
         .from("cart_items")
         .delete()
-        .eq("cart_id", cart.id);
+        .eq("cart_id", cart.id)
+        .select("id, customization");
 
     if (error) {
         console.error("[CLEAR CART ERROR]:", error);
         throw new ApiError(500, "Unable to clear your cart");
     }
+
+    await files.releaseFiles(supabase, userId, data);
 
     return { cartId: cart.id };
 };
@@ -469,7 +586,8 @@ const clearCart = async (supabase, userId) => {
 // same material) already in the account cart stays one line with the
 // larger of the two quantities, so the same item is never counted twice.
 // Products or materials that can no longer be bought are skipped, not
-// failed, so one stale line cannot block the rest.
+// failed, so one stale line cannot block the rest. Personalised products
+// need the customer's details, which a guest cart never holds: skipped too.
 // ==========================================
 
 const MAX_MERGE_ITEMS = 50;
@@ -488,7 +606,6 @@ const mergeItems = async (supabase, userId, items = []) => {
         wanted.set(key, {
             productId: item.productId,
             materialId: item.materialId || null,
-            customization: item.customization || {},
             quantity: Math.min(99, (previous?.quantity || 0) + quantity)
         });
     }
@@ -500,7 +617,12 @@ const mergeItems = async (supabase, userId, items = []) => {
     for (const item of wanted.values()) {
         let price;
         try {
-            price = await calculateItemPrice(supabase, item.productId, item.materialId);
+            const product = await checkCartProduct(supabase, item.productId, item.materialId);
+            if (product.fields.length > 0) {
+                skipped += 1;
+                continue;
+            }
+            price = product.price;
         } catch (error) {
             if (error?.statusCode >= 500) throw error;
             skipped += 1;
@@ -531,7 +653,6 @@ const mergeItems = async (supabase, userId, items = []) => {
             product_id: item.productId,
             material_id: item.materialId,
             quantity: item.quantity,
-            customization: item.customization,
             price_at_addition_paise: price
         });
 
@@ -551,6 +672,7 @@ module.exports = {
     getOrCreateCart,
     getCart,
     addItem,
+    addCustomItem,
     mergeItems,
     updateItemQuantity,
     removeItem,

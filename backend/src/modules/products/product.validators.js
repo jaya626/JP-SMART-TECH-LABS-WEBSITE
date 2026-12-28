@@ -3,6 +3,7 @@ const { body, param, query } = require("express-validator");
 const { isUUID } = require("validator");
 
 const ApiError = require("../../utils/ApiError");
+const { cleanFields } = require("./product-customization");
 
 // ==========================================
 // HANDLE VALIDATION RESULTS
@@ -36,6 +37,19 @@ const PRODUCT_SORT_OPTIONS = ["newest", "price_asc", "price_desc", "name_asc"];
 // ==========================================
 
 const productDetailRules = () => [
+    // What the customer must provide for a personalised product.
+    body("customizationFields")
+        .optional()
+        .custom((fields, { req }) => {
+            const cleaned = cleanFields(fields);
+            if (cleaned.length === 0 && [true, "true"].includes(req.body.isCustomizable)) {
+                throw new Error("Add at least one detail the customer must provide, or turn customisation off");
+            }
+            return true;
+        })
+        .bail()
+        .customSanitizer((fields) => cleanFields(fields)),
+
     body("shortDescription")
         .optional({ nullable: true })
         .isString()

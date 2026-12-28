@@ -7,7 +7,7 @@ import "../styles/terms-conditions.css";
 import "../styles/privacy-policy.css";
 
 const CONTACT_EMAIL = "jpsmarttechlabs@gmail.com";
-const LAST_UPDATED = "20 December 2026";
+const LAST_UPDATED = "28 December 2026";
 
 // Written for the site as it works today: update it when a new service
 // provider, tracker or kind of personal data is added.
@@ -27,6 +27,7 @@ const sections = [
       "Order details: delivery addresses, the products you order, order and delivery status, and your order history. If you choose \"use my location\" when adding an address, your device location is used to fill in the address.",
       "Payment details: online payments are handled by Razorpay. We never receive or store your card, UPI or bank details; we keep only the payment reference, amount and status.",
       "Custom and bulk order requests: the description, 3D model or reference files you upload, print preferences and, for bulk orders, any company name, GSTIN, phone number and delivery city you give us.",
+      "Personalised products: the text, photos or videos you give us to make a personalised product.",
       "Reviews: your star rating, review text and any photos or videos you attach. Published reviews show only your first name.",
       "Messages: what you send us through the contact form, email or WhatsApp.",
       "Technical data: your IP address and basic request information, used for security and to prevent abuse.",
@@ -81,13 +82,14 @@ const sections = [
     title: "How Long We Keep Your Data",
     paragraphs: [
       "We keep your account data for as long as your account is open. Order, payment and invoice records are kept for as long as Indian tax and accounting laws require, even if you close your account.",
+      "Photos and videos for personalised products are deleted when you remove the product from your cart. Once ordered, they are kept with the order so we can make, reprint or support it.",
       "Custom request files are kept while your request is open and for a reasonable time afterwards so we can reprint or support the order. Review photos and videos are kept while the review is published; you can remove them by editing your review.",
     ],
   },
   {
     title: "How We Protect Your Data",
     paragraphs: [
-      "Data is sent over encrypted (HTTPS) connections. Access to customer data is restricted by account role, and every database table is protected so customers can only see their own records. Uploaded custom request files are private and only visible to you and our team.",
+      "Data is sent over encrypted (HTTPS) connections. Access to customer data is restricted by account role, and every database table is protected so customers can only see their own records. Files you upload for custom requests and personalised products are private and only visible to you and our team.",
       "No system is completely secure, but we take reasonable measures to protect your information and will act promptly if a breach affects you.",
     ],
   },

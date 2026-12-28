@@ -1,6 +1,7 @@
 const { supabaseAdmin } = require("../../database/supabase");
 const ApiError = require("../../utils/ApiError");
 const { withImageUrls, uploadProductImage, deleteProductImage } = require("../products/product-image.service");
+const { selectWithCustomization } = require("../products/product-customization");
 const { fail, requireRow, slugify, cleanSearch } = require("./seller.helpers");
 
 // ==========================================
@@ -10,7 +11,7 @@ const { fail, requireRow, slugify, cleanSearch } = require("./seller.helpers");
 const SELLER_PRODUCT_SELECT = `
     id, category_id, name, slug, sku, short_description, description,
     base_price_paise, sale_price_paise, cost_price_paise, status,
-    is_featured, is_customizable, color, specifications, warranty,
+    is_featured, is_customizable, customization_fields, color, specifications, warranty,
     weight_grams, created_at, updated_at,
     categories ( id, name ),
     product_images ( id, storage_path, alt_text, is_primary, sort_order ),
@@ -45,10 +46,10 @@ const listProducts = async (supabase) => {
         .order("id", { ascending: false })
         .limit(1000);
 
-    let { data, error } = await run(SELLER_PRODUCT_SELECT);
+    let { data, error } = await selectWithCustomization(run, SELLER_PRODUCT_SELECT);
 
     if (error?.code === "42703") {
-        ({ data, error } = await run(BASIC_PRODUCT_SELECT));
+        ({ data, error } = await selectWithCustomization(run, BASIC_PRODUCT_SELECT));
     }
 
     if (error) fail(error, "Unable to load products");

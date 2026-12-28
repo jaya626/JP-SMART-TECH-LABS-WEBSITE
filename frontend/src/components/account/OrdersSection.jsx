@@ -22,6 +22,7 @@ import { downloadInvoicePdf } from "../../utils/orderDocuments";
 import { getApiErrorMessage } from "../../services/api";
 import { getMyProductReview } from "../../services/productService";
 import ReviewForm from "../shop/ReviewForm";
+import CustomizationDetails from "../common/CustomizationDetails";
 
 // "Own delivery" while Shadowfax pickup is on hold, else the courier's name.
 const deliveryLabel = (shipment) => {
@@ -554,6 +555,7 @@ const OrdersSection = ({ orders = [], isLoading, error, onRetry }) => {
                     {item.quantity} × {formatPaise(item.unit_price_paise)} ={" "}
                     {formatPaise(item.line_total_paise)}
                   </span>
+                  <CustomizationDetails customization={item.customization} />
                 </div>
                 {selectedOrder.status === "delivered" && item.product_id && (
                   <button

@@ -1,5 +1,6 @@
 const ApiError = require("../../utils/ApiError");
 const { withImageUrls } = require("../products/product-image.service");
+const { requiredFields, selectWithCustomization } = require("../products/product-customization");
 
 // ==========================================
 // GET OR CREATE CUSTOMER WISHLIST
@@ -50,9 +51,12 @@ const getOrCreateWishlist = async (supabase, userId) => {
 const getWishlist = async (supabase, userId) => {
     const wishlist = await getOrCreateWishlist(supabase, userId);
 
-    const { data: items, error } = await supabase
+    const { data: items, error } = await selectWithCustomization((columns) => supabase
         .from("wishlist_items")
-        .select(`
+        .select(columns)
+        .eq("wishlist_id", wishlist.id)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false }), `
             id,
             wishlist_id,
             product_id,
@@ -65,6 +69,8 @@ const getWishlist = async (supabase, userId) => {
                 base_price_paise,
                 sale_price_paise,
                 status,
+                is_customizable,
+                customization_fields,
                 categories (
                     id,
                     name
@@ -77,10 +83,7 @@ const getWishlist = async (supabase, userId) => {
                     sort_order
                 )
             )
-        `)
-        .eq("wishlist_id", wishlist.id)
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: false });
+        `);
 
     if (error) {
         console.error("[GET WISHLIST ITEMS ERROR]:", error);
@@ -95,6 +98,7 @@ const getWishlist = async (supabase, userId) => {
                     ...item,
                     products: {
                         ...item.products,
+                        requires_customization: requiredFields(item.products).length > 0,
                         product_images: withImageUrls(item.products.product_images)
                     }
                 }

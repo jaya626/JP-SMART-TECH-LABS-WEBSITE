@@ -14,6 +14,8 @@ import {
 import { getApiErrorMessage } from "../../services/api";
 import { formatRupees, fromPaise, toPaise } from "../../utils/sellerFormat";
 import { SellerError, SellerLoading, SellerNotice } from "../../components/seller/SellerState";
+import CustomizationEditor from "../../components/seller/CustomizationEditor";
+import { MAX_TEXT_LENGTH, requiredFields } from "../../utils/customization";
 
 // Product images: same limits as the upload API (JPG, PNG, WEBP up to 5 MB).
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -42,7 +44,8 @@ const emptyForm = {
   color: "",
   description: "",
   specifications: [{ label: "", value: "" }],
-  warranty: { duration: "", coverage: "", terms: "" }
+  warranty: { duration: "", coverage: "", terms: "" },
+  customization: { enabled: false, fields: [] }
 };
 
 const makeId = () =>
@@ -130,6 +133,10 @@ function toViewProduct(product) {
     color: product.color || "",
     description: product.description || "",
     specifications: Array.isArray(product.specifications) ? product.specifications : [],
+    customization: {
+      enabled: requiredFields(product).length > 0,
+      fields: Array.isArray(product.customization_fields) ? product.customization_fields : []
+    },
     warranty: product.warranty && typeof product.warranty === "object" ? product.warranty : {},
     media,
     image: media.find((item) => item.isPrimary)?.src || ""
@@ -326,7 +333,8 @@ const SellerProducts = () => {
       warranty: {
         ...emptyForm.warranty,
         ...(product.warranty || {})
-      }
+      },
+      customization: product.customization
     });
 
     setMedia(product.media.map((item) => ({ ...item })));
@@ -577,6 +585,27 @@ const SellerProducts = () => {
       }))
       .filter((item) => item.label && item.value);
 
+    const customFields = form.customization.fields.map((field) => ({
+      id: field.id,
+      type: field.type,
+      label: field.label.trim(),
+      help: (field.help || "").trim(),
+      ...(field.type === "text" ? { maxLength: Number(field.maxLength ?? 100) } : {})
+    }));
+
+    if (form.customization.enabled) {
+      if (customFields.some((field) => !field.label)) {
+        setFormError("Customisation: say what to ask the customer for in every input.");
+        return;
+      }
+
+      if (customFields.some((field) => field.type === "text" &&
+        !(Number.isInteger(field.maxLength) && field.maxLength >= 1 && field.maxLength <= MAX_TEXT_LENGTH))) {
+        setFormError(`Customisation: the character limit must be between 1 and ${MAX_TEXT_LENGTH}.`);
+        return;
+      }
+    }
+
     // A higher old price becomes the base price, the selling price the sale price.
     const hasDiscount = oldPrice !== null && oldPrice > price;
 
@@ -594,8 +623,12 @@ const SellerProducts = () => {
         coverage: form.warranty.coverage.trim(),
         terms: form.warranty.terms.trim()
       },
-      materialIds: form.materialIds
+      materialIds: form.materialIds,
+      isCustomizable: form.customization.enabled
     };
+
+    // Switched off: the saved list stays, ready to be switched on again.
+    if (form.customization.enabled) payload.customizationFields = customFields;
 
     if (form.costPrice !== "") {
       payload.costPricePaise = toPaise(form.costPrice);
@@ -1754,6 +1787,24 @@ const SellerProducts = () => {
                       />
                     </div>
                   </div>
+                </section>
+
+                <section className="product-form-section">
+                  <div className="product-section-heading">
+                    <span>07</span>
+                    <div>
+                      <h3>Customisation</h3>
+                      <p>Ask the customer for a text, photo or video, e.g. for a photo frame</p>
+                    </div>
+                  </div>
+
+                  <CustomizationEditor
+                    enabled={form.customization.enabled}
+                    fields={form.customization.fields}
+                    onChange={(customization) =>
+                      setForm((previous) => ({ ...previous, customization }))
+                    }
+                  />
                 </section>
 
                 {formError && (

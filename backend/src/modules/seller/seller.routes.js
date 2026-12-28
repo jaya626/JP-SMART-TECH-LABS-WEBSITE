@@ -123,6 +123,11 @@ router.get(
     handle("Invoice ready", (req) => getSellerInvoice(req.supabase, req.params.orderId))
 );
 router.get("/orders/:orderId", v.orderIdValidator, handle("Order loaded", (req) => sales.getOrder(req.supabase, req.params.orderId)));
+router.get(
+    "/orders/:orderId/customization-files",
+    v.orderIdValidator,
+    handle("Customer files loaded", (req) => sales.getOrderCustomizationFiles(req.supabase, req.params.orderId))
+);
 router.patch(
     "/orders/:orderId/status",
     v.updateOrderStatusValidator,

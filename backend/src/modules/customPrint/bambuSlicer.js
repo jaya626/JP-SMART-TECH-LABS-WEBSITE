@@ -86,6 +86,10 @@ const writeProcessCopy = async (source, target, { layerHeight, infill }) => {
     const preset = JSON.parse(await fs.readFile(source, "utf8"));
     preset.layer_height = String(layerHeight);
     preset.sparse_infill_density = `${infill}%`;
+    // Supports on, so the reported weight and time include them. The support
+    // type and overhang angle stay as the preset sets them (Bambu's defaults:
+    // normal(auto), 30°). Bambu only adds supports where the model needs them.
+    preset.enable_support = "1";
     // A copy with the same name would clash with the stored preset.
     preset.name = `${preset.name || "process"} (web quote)`;
     await fs.writeFile(target, JSON.stringify(preset, null, 2));

@@ -11,7 +11,8 @@ const GAP_MM = 12;
 /**
  * 3D simulation of the uploaded models.
  *
- * models:     [{ id, name, buffer, color }]  colour is a hex string
+ * models:     [{ id, name, buffer, color }]  colour is a hex string; a new
+ *             buffer for the same id (the model was turned) redraws it
  * selectedId: "all" shows every model laid out on the plate; an id shows
  *             that model on its own
  * onSelect:   called with a model id when a model is clicked in "all"
@@ -49,6 +50,12 @@ function ModelViewer({ models, selectedId = "all", onSelect, autoRotate = false 
     controls.enableDamping = true;
     controls.dampingFactor = 0.07;
     controls.autoRotateSpeed = 1.2;
+    // Keep the view on the plate: the camera never goes under the bed
+    // (which shows only the dark underside) and zoom stays in a useful range.
+    controls.maxPolarAngle = THREE.MathUtils.degToRad(84);
+    controls.minDistance = 20;
+    controls.maxDistance = PLATE_MM * 4;
+    controls.screenSpacePanning = true;
 
     scene.add(new THREE.HemisphereLight("#ffffff", "#30343c", 1.6));
     const key = new THREE.DirectionalLight("#ffffff", 2.4);
@@ -89,9 +96,26 @@ function ModelViewer({ models, selectedId = "all", onSelect, autoRotate = false 
     renderer.domElement.addEventListener("pointerdown", onPointerDown);
     renderer.domElement.addEventListener("pointerup", onPointerUp);
 
+    // Panning may not carry the view away from the models or below the
+    // plate: move the point the camera looks at back inside the allowed box
+    // (the models plus a margin, set when the camera is fitted), and the
+    // camera with it.
+    const HALF = PLATE_MM / 2;
+    const panBounds = new THREE.Box3(new THREE.Vector3(-HALF, 0, -HALF), new THREE.Vector3(HALF, HALF, HALF));
+    const clampedTarget = new THREE.Vector3();
+    const keepOnPlate = () => {
+      const target = controls.target;
+      clampedTarget.copy(target).clamp(panBounds.min, panBounds.max);
+      if (!clampedTarget.equals(target)) {
+        camera.position.add(clampedTarget.clone().sub(target));
+        target.copy(clampedTarget);
+      }
+    };
+
     let frame = 0;
     const animate = () => {
       frame = requestAnimationFrame(animate);
+      keepOnPlate();
       controls.update();
       renderer.render(scene, camera);
     };
@@ -105,7 +129,7 @@ function ModelViewer({ models, selectedId = "all", onSelect, autoRotate = false 
     });
     resize.observe(mount);
 
-    stateRef.current = { scene, camera, renderer, controls, group, meshes: new Map(), home: null };
+    stateRef.current = { scene, camera, renderer, controls, group, panBounds, meshes: new Map(), home: null };
 
     return () => {
       cancelAnimationFrame(frame);
@@ -131,9 +155,9 @@ function ModelViewer({ models, selectedId = "all", onSelect, autoRotate = false 
     const state = stateRef.current;
     if (!state) return;
 
-    const ids = new Set(models.map((model) => model.id));
+    const buffers = new Map(models.map((model) => [model.id, model.buffer]));
     for (const [id, mesh] of state.meshes) {
-      if (!ids.has(id)) {
+      if (buffers.get(id) !== mesh.userData.buffer) {
         state.group.remove(mesh);
         mesh.geometry.dispose();
         mesh.material.dispose();
@@ -161,6 +185,7 @@ function ModelViewer({ models, selectedId = "all", onSelect, autoRotate = false 
           new THREE.MeshStandardMaterial({ color: model.color, roughness: 0.5, metalness: 0.05, side: THREE.DoubleSide }),
         );
         mesh.userData.id = model.id;
+        mesh.userData.buffer = model.buffer;
         state.group.add(mesh);
         state.meshes.set(model.id, mesh);
       } catch {
@@ -177,8 +202,9 @@ function ModelViewer({ models, selectedId = "all", onSelect, autoRotate = false 
     for (const model of models) state.meshes.get(model.id)?.material.color.set(model.color);
   }, [models]);
 
-  // Changes only when files are added or removed.
+  // Change only when files are added, removed or turned.
   const layoutKey = models.map((model) => model.id).join("|");
+  const turnKey = models.map((model) => model.turnKey).join("|");
 
   // ---------- visibility, layout and camera ----------
   useEffect(() => {
@@ -250,9 +276,16 @@ function ModelViewer({ models, selectedId = "all", onSelect, autoRotate = false 
     state.camera.position.copy(centre).add(new THREE.Vector3(0.62, 0.5, 0.78).normalize().multiplyScalar(distance));
     state.camera.updateProjectionMatrix();
     state.controls.target.copy(centre);
+    // Zoom and pan limits follow the size of what is shown. The far limit
+    // always leaves room to see the whole model, however large it is.
+    state.controls.minDistance = Math.max(5, radius * 0.6);
+    state.controls.maxDistance = Math.max(distance * 1.5, Math.min(distance * 3, PLATE_MM * 3));
+    const margin = Math.max(radius * 0.5, 10);
+    state.panBounds.min.set(bounds.min.x - margin, 0, bounds.min.z - margin);
+    state.panBounds.max.set(bounds.max.x + margin, Math.max(bounds.max.y, 10), bounds.max.z + margin);
     state.controls.update();
     state.home = { position: state.camera.position.clone(), target: centre.clone() };
-  }, [layoutKey, selectedId]);
+  }, [layoutKey, turnKey, selectedId]);
 
   useEffect(() => {
     if (stateRef.current) stateRef.current.controls.autoRotate = autoRotate;
@@ -261,8 +294,10 @@ function ModelViewer({ models, selectedId = "all", onSelect, autoRotate = false 
   const zoom = (factor) => {
     const state = stateRef.current;
     if (!state) return;
-    const offset = state.camera.position.clone().sub(state.controls.target).multiplyScalar(factor);
-    state.camera.position.copy(state.controls.target).add(offset);
+    const { controls } = state;
+    const offset = state.camera.position.clone().sub(controls.target).multiplyScalar(factor);
+    offset.clampLength(controls.minDistance, controls.maxDistance);
+    state.camera.position.copy(controls.target).add(offset);
   };
 
   const resetView = () => {

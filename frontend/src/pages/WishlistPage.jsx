@@ -93,6 +93,7 @@ function normalizeWishlistItem(item) {
     image: image?.image_url || null,
     imageAlt: image?.alt_text || product?.name || "",
     available: product?.status === "active",
+    needsDetails: Boolean(product?.requires_customization),
   };
 }
 
@@ -387,6 +388,12 @@ export default function WishlistPage() {
 
   const handleAddToCart = async (product) => {
     if (busyProductIds.includes(product.id) || !product.available) return;
+
+    // Personalised: the customer adds their photo or text on its page.
+    if (product.needsDetails) {
+      navigate(`/product/${product.id}`);
+      return;
+    }
 
     if (!requireCustomerLogin("add products to your cart")) {
       return;
@@ -727,6 +734,8 @@ export default function WishlistPage() {
                               ? "Unavailable"
                               : busy
                                 ? "Please wait..."
+                                : product.needsDetails
+                                  ? "Personalise"
                                 : cartQuantity > 0
                                   ? "Add Another"
                                   : "Add to Cart"}

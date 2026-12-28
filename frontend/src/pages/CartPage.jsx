@@ -22,6 +22,7 @@ import {
 } from "../services/cartService";
 import useShopCountsStore from "../store/shopCountsStore";
 import { downloadCartCatalogue } from "../utils/cartCatalogue";
+import CustomizationDetails from "../components/common/CustomizationDetails";
 
 import "../styles/cart.css";
 import { formatRupeeAmount } from "../utils/money";
@@ -55,6 +56,8 @@ function normalizeCartItem(item) {
     linePaise: item.line_total_paise,
     priceChanged: Boolean(item.price_changed),
     unavailable: !item.is_available,
+    needsDetails: Boolean(item.needs_customization),
+    customization: item.customization,
   };
 }
 
@@ -410,7 +413,7 @@ export default function CartPage() {
                 >
                   {cartProducts.map((item) => {
                     const pending = pendingIds.has(item.id) || clearing;
-                    const productPath = item.unavailable
+                    const productPath = item.unavailable && !item.needsDetails
                       ? "/shop"
                       : `/product/${item.productId}`;
 
@@ -452,9 +455,20 @@ export default function CartPage() {
 
                           <strong className="jp-cart-unit-price">
                             {item.unavailable
-                              ? "Currently unavailable"
+                              ? item.needsDetails
+                                ? "Needs your details"
+                                : "Currently unavailable"
                               : formatPaise(item.unitPaise)}
                           </strong>
+
+                          <CustomizationDetails customization={item.customization} />
+
+                          {item.needsDetails && (
+                            <p className="personalize-note">
+                              This product is personalised. Remove it here, then{" "}
+                              <Link to={productPath}>add it again with your details</Link>.
+                            </p>
+                          )}
 
                           {/* QUANTITY AND REMOVE */}
 

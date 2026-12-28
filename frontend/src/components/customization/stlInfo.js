@@ -1,5 +1,5 @@
 // Reads an STL (binary or ASCII) without three.js: size, volume and
-// triangle count, used for the estimate and the geometry details.
+// triangle count for the details, and the triangles for the layer estimate.
 // STL units are taken as millimetres.
 
 const MAX_BYTES = 20 * 1024 * 1024;
@@ -91,4 +91,24 @@ export function readStl(buffer) {
   }
 
   return { valid: false, message: "This isn't a valid STL file (binary or ASCII)." };
+}
+
+/**
+ * Triangle corners of a valid STL as one Float32Array (9 numbers each, mm,
+ * z up), for the layer estimate.
+ */
+export function stlTriangles(buffer) {
+  const view = new DataView(buffer);
+  if (isBinary(view, buffer.byteLength)) {
+    const count = view.getUint32(80, true);
+    const out = new Float32Array(count * 9);
+    for (let i = 0; i < count; i += 1) {
+      const base = 84 + i * 50 + 12;
+      for (let k = 0; k < 9; k += 1) out[i * 9 + k] = view.getFloat32(base + k * 4, true);
+    }
+    return out;
+  }
+  const values = [];
+  for (const [a, b, c] of asciiTriangles(new TextDecoder().decode(buffer))) values.push(...a, ...b, ...c);
+  return new Float32Array(values);
 }

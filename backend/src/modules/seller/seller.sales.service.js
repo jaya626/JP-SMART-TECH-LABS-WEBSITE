@@ -2,6 +2,8 @@ const { supabaseAdmin } = require("../../database/supabase");
 const ApiError = require("../../utils/ApiError");
 const { notifyOrderStatus, notifyRefund } = require("../../services/orderEmails");
 const rpcError = require("../../utils/rpcError");
+const { customizationItems } = require("../products/product-customization");
+const { isOwnPath, signFiles, signDownload } = require("../cart/customization.files");
 const { fail, requireRow, getProfilesByIds, isMissingTable, customerName } = require("./seller.helpers");
 
 // Orders count as revenue once paid, unless cancelled.
@@ -70,6 +72,34 @@ const getOrder = async (supabase, orderId) => {
 
     const [order] = await withCustomers([requireRow(data, "Order not found")]);
     return order;
+};
+
+// Viewing and download links (valid for one hour) for the photos and videos
+// the customer sent with a personalised order.
+const getOrderCustomizationFiles = async (supabase, orderId) => {
+    const { data, error } = await supabase
+        .from("orders")
+        .select("id, user_id, order_items ( id, customization )")
+        .eq("id", orderId)
+        .maybeSingle();
+
+    if (error) fail(error, "Unable to load the customer's files");
+    const order = requireRow(data, "Order not found");
+
+    const files = (order.order_items || []).flatMap((line) =>
+        customizationItems(line.customization)
+            .filter((item) => isOwnPath(order.user_id, item?.path))
+            .map((item) => ({ ...item, order_item_id: line.id }))
+    );
+
+    const links = await signFiles(files.map((file) => file.path));
+
+    return Promise.all(files.map(async (file) => ({
+        order_item_id: file.order_item_id,
+        field_id: file.field_id,
+        url: links[file.path] || null,
+        download_url: await signDownload(file.path, file.name)
+    })));
 };
 
 // Allowed fulfilment steps.
@@ -851,6 +881,7 @@ module.exports = {
     ORDER_TRANSITIONS,
     listOrders,
     getOrder,
+    getOrderCustomizationFiles,
     updateOrderStatus,
     updateShipment,
     listPayments,

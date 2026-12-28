@@ -1,6 +1,7 @@
 import { queryClient } from "../lib/queryClient";
 import { catalogKeys } from "../queries/catalog";
 import { getProductById } from "./productService";
+import { requiredFields } from "../utils/customization";
 
 // ==========================================
 // GUEST CART (signed-out visitors)
@@ -125,7 +126,10 @@ export const buildGuestCart = async () => {
           )
         : null;
       const materialOk = !item.materialId || Boolean(selection?.is_active !== false && selection?.materials);
-      const available = Boolean(product && (product.status ?? "active") === "active") && materialOk;
+      // Personalised products need a signed-in customer's details.
+      const needsCustomization = requiredFields(product).length > 0;
+      const available =
+        Boolean(product && (product.status ?? "active") === "active") && materialOk && !needsCustomization;
       const base = product ? Number(product.sale_price_paise ?? product.base_price_paise) : null;
       const unit = available ? base + Number(selection?.additional_price_paise || 0) : null;
 
@@ -149,6 +153,7 @@ export const buildGuestCart = async () => {
           : null,
         material: selection?.materials ? { id: selection.materials.id, name: selection.materials.name } : null,
         is_available: available,
+        needs_customization: needsCustomization,
         unit_price_paise: unit,
         line_total_paise: available ? unit * item.quantity : null,
         price_changed: false,

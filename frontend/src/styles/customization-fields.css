@@ -1,0 +1,352 @@
+/* =====================================================
+   PERSONALISED PRODUCTS
+   Product page form, cart/order details, seller editor
+===================================================== */
+
+/* ---------- Product page ---------- */
+.personalize-form {
+  min-width: 0;
+  margin: 0 0 18px;
+  padding: 16px;
+  border: 1px solid var(--jp-border-strong);
+  border-radius: var(--jp-radius-md);
+  background: var(--jp-surface);
+}
+
+.personalize-form legend {
+  padding: 0 6px;
+  color: var(--jp-heading);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.personalize-intro {
+  margin: 0 0 14px;
+  color: var(--jp-muted);
+  font-size: 13px;
+}
+
+.personalize-field + .personalize-field {
+  margin-top: 16px;
+}
+
+.personalize-field > label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--jp-heading);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.personalize-field > label span,
+.personalize-error {
+  color: var(--jp-danger);
+}
+
+.personalize-field textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--jp-border-strong);
+  border-radius: 9px;
+  background: var(--jp-surface);
+  color: var(--jp-heading);
+  font: inherit;
+  font-size: 16px;
+  box-sizing: border-box;
+  resize: vertical;
+}
+
+.personalize-field.has-error textarea,
+.personalize-field.has-error .personalize-file {
+  border-color: var(--jp-danger);
+}
+
+.personalize-field small {
+  display: block;
+  margin-top: 6px;
+  color: var(--jp-muted);
+  font-size: 12px;
+}
+
+.personalize-file {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px;
+  border: 1px dashed var(--jp-border-strong);
+  border-radius: 9px;
+}
+
+.personalize-file > div {
+  position: relative;
+  min-width: 0;
+}
+
+.personalize-file img,
+.personalize-file video {
+  flex-shrink: 0;
+  width: 84px;
+  height: 84px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.personalize-file video {
+  width: 140px;
+  object-fit: contain;
+  background: var(--jp-ink);
+}
+
+.personalize-file strong {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--jp-text);
+  font-size: 13px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.personalize-upload {
+  display: inline-block;
+  padding: 10px 16px;
+  border: 1px solid var(--jp-border-strong);
+  border-radius: 8px;
+  background: var(--jp-surface-muted);
+  color: var(--jp-heading);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.personalize-file input:focus-visible + .personalize-upload {
+  outline: 2px solid var(--jp-blue);
+  outline-offset: 2px;
+}
+
+.personalize-error {
+  margin: 6px 0 0;
+  font-size: 13px;
+}
+
+.personalize-note {
+  margin: 0 0 14px;
+  color: var(--jp-muted);
+  font-size: 13px;
+}
+
+/* ---------- Cart, checkout and customer orders ---------- */
+.customization-details {
+  display: grid;
+  gap: 6px;
+  margin: 6px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.customization-details li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.customization-details img {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.customization-details p {
+  margin: 0;
+  color: var(--jp-text);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Seller: product form ---------- */
+.customization-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.customization-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 10px;
+  color: var(--jp-heading);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.customization-switch input {
+  position: absolute;
+  opacity: 0;
+}
+
+.customization-switch span {
+  position: relative;
+  width: 40px;
+  height: 22px;
+  border-radius: 11px;
+  background: var(--jp-border-strong);
+  transition: background 0.2s ease;
+}
+
+.customization-switch span::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.2s ease;
+}
+
+.customization-switch input:checked + span {
+  background: var(--jp-success);
+}
+
+.customization-switch input:checked + span::after {
+  transform: translateX(18px);
+}
+
+.customization-switch input:focus-visible + span {
+  outline: 2px solid var(--jp-blue);
+  outline-offset: 2px;
+}
+
+.customization-editor .field-hint {
+  margin: 0;
+  font-size: 12px;
+}
+
+.customization-editor-row {
+  display: grid;
+  grid-template-columns: 130px 1fr 36px;
+  align-items: end;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--jp-border);
+  border-radius: 10px;
+}
+
+.customization-help {
+  grid-column: 1 / 3;
+}
+
+.customization-help.beside-limit {
+  grid-column: 2;
+}
+
+.customization-remove {
+  height: 38px;
+  border: none;
+  border-radius: 8px;
+  background: var(--jp-surface-soft);
+  color: var(--jp-danger);
+  cursor: pointer;
+}
+
+.customization-remove:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* ---------- Seller: order details ---------- */
+.orders-product-row:has(.order-customization) {
+  flex-wrap: wrap;
+}
+
+.order-customization {
+  flex-basis: 100%;
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--jp-surface-muted);
+}
+
+.order-customization h4 {
+  margin: 0;
+  color: var(--jp-heading);
+  font-size: 12px;
+}
+
+.order-customization-item > span {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--jp-muted);
+  font-size: 12px;
+}
+
+.order-customization-item p {
+  margin: 0 0 6px;
+  color: var(--jp-heading);
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.order-customization-item img,
+.order-customization-item video {
+  display: block;
+  max-width: 100%;
+  max-height: 220px;
+  margin-bottom: 6px;
+  border-radius: 8px;
+}
+
+.order-customization-download {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--jp-blue-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.order-customization-item small {
+  color: var(--jp-muted);
+  font-size: 12px;
+}
+
+.order-customization-item small button {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--jp-blue-text);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.orders-custom-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--jp-surface-muted);
+  color: var(--jp-accent-text);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+@media (max-width: 600px) {
+  .customization-editor-row {
+    grid-template-columns: 1fr 36px;
+  }
+
+  .customization-editor-row > .product-form-group:first-child,
+  .customization-limit,
+  .customization-help,
+  .customization-help.beside-limit {
+    grid-column: 1 / -1;
+  }
+}

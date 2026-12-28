@@ -6,7 +6,6 @@ import { PRINT_MATERIALS } from "../../data/printMaterials";
 import { getApiErrorMessage } from "../../services/api";
 import {
   DEFAULT_PRICING,
-  estimateFromVolume,
   formatDuration,
   formatRupees,
   getCustomPrintPricing,
@@ -14,8 +13,11 @@ import {
   getSlicerStatus,
   priceFile,
   priceOrder,
+  printSecondsFor,
   startSlice,
 } from "../../services/customPrintService";
+import { figuresFromLayers } from "./layerEstimate";
+import { bestTurn, combineTurns, isTurned, NO_TURN, turnModel, TURNS } from "./orientation";
 import { readStl } from "./stlInfo";
 import { colorHex, DEFAULT_SETTINGS, fixSettings, PrintOptionsPanel } from "./PrintSettings";
 
@@ -44,22 +46,105 @@ const wait = (ms, signal) =>
     }, { once: true });
   });
 
-// Weight and time for one model: Bambu Studio's when sliced, otherwise the estimate.
-const figuresFor = (model) => {
+// Weight (supports included) and, on its own line, how much is supports.
+const weightText = (figures) => (figures ? `${figures.weightGrams.toFixed(1)} g` : "—");
+const supportText = (figures) => {
+  if (!figures) return "—";
+  if (figures.source === "bambu") return "Included";
+  return figures.supportGrams >= 0.05 ? `${figures.supportGrams.toFixed(1)} g` : "None";
+};
+
+// The layer estimate depends only on the layer height, nozzle and orientation: it
+// holds every infill, and material is applied afterwards, so changing them is instant.
+const estimateKey = ({ settings, turn }) => `${settings.layer}|${settings.nozzle}|${turn.join()}`;
+
+// Weight and time for one model: Bambu Studio's when sliced, otherwise the
+// layer estimate once it is ready (null while it is being worked out).
+const figuresFor = (model, estimate) => {
   if (model.slice.status === "done" && model.slice.figures) {
     return { ...model.slice.figures, source: "bambu" };
   }
-  const estimate = estimateFromVolume(
-    model.info.volume,
-    { material: model.settings.material, infill: model.settings.infill, layerHeight: model.settings.layer },
-    DENSITY[model.settings.material] || 1.24,
-  );
-  return estimate ? { ...estimate, source: "estimate" } : null;
+  if (estimate?.status !== "done" || estimate.key !== estimateKey(model)) return null;
+  const { infill, material } = model.settings;
+  const figures = figuresFromLayers(estimate.result, { infill, material }, DENSITY[material] || 1.24);
+  return figures
+    ? { ...figures, printSeconds: printSecondsFor(figures.weightGrams, model.settings.layer), source: "estimate" }
+    : null;
 };
 
 /* ---------------------------------------------------------------
+   Layer estimate in a Web Worker, one per file. A new layer height,
+   nozzle or orientation stops the old job and starts again.
+--------------------------------------------------------------- */
+function useLayerEstimates(models) {
+  const [estimates, setEstimates] = useState({});
+  const workers = useRef(new Map());
+
+  useEffect(() => {
+    const live = new Set(models.map((model) => model.id));
+    for (const [id, job] of workers.current) {
+      if (!live.has(id)) {
+        job.worker.terminate();
+        workers.current.delete(id);
+      }
+    }
+    setEstimates((current) => {
+      const kept = Object.fromEntries(Object.entries(current).filter(([id]) => live.has(id)));
+      return Object.keys(kept).length === Object.keys(current).length ? current : kept;
+    });
+
+    const waiting = models.filter((model) => workers.current.get(model.id)?.key !== estimateKey(model));
+    // The files measured at the same time share the processor's cores, less one for the page.
+    const helpers = Math.min(4, Math.floor(((navigator.hardwareConcurrency || 2) - 1) / Math.max(1, waiting.length)));
+    for (const model of waiting) {
+      const key = estimateKey(model);
+      const job = workers.current.get(model.id);
+      job?.worker.terminate();
+
+      const worker = new Worker(new URL("./layerEstimate.worker.js", import.meta.url), { type: "module" });
+      workers.current.set(model.id, { key, worker });
+      const update = (patch) =>
+        setEstimates((current) => ({ ...current, [model.id]: { ...current[model.id], key, ...patch } }));
+      update({ status: "running", progress: 0, result: null, error: "" });
+
+      worker.onmessage = ({ data }) => {
+        if (workers.current.get(model.id)?.worker !== worker) return;
+        if (data.type === "progress") update({ progress: data.value });
+        else {
+          update(data.type === "done"
+            ? { status: "done", progress: 1, result: data.result }
+            : { status: "failed", error: data.message });
+          worker.terminate();
+        }
+      };
+      worker.onerror = () => {
+        if (workers.current.get(model.id)?.worker !== worker) return;
+        update({ status: "failed", error: "The model couldn't be measured." });
+        worker.terminate();
+      };
+      // A copy, so the page keeps its own buffer for the 3D view.
+      const buffer = model.buffer.slice(0);
+      worker.postMessage(
+        { buffer, layerHeight: model.settings.layer, nozzle: model.settings.nozzle, helpers },
+        [buffer],
+      );
+    }
+  }, [models]);
+
+  useEffect(() => {
+    const running = workers.current;
+    return () => {
+      for (const job of running.values()) job.worker.terminate();
+      running.clear();
+    };
+  }, []);
+
+  return estimates;
+}
+
+/* ---------------------------------------------------------------
    Bambu Studio slicing: one job per file whenever its material,
-   nozzle, layer height or infill changes (colour and quantity
+   nozzle, layer height, infill or orientation changes (colour and quantity
    don't change the slice).
 --------------------------------------------------------------- */
 function useSlicing(models, setModels, slicer) {
@@ -90,7 +175,7 @@ function useSlicing(models, setModels, slicer) {
         s.material !== "Resin" &&
         slicer.materials.includes(s.material) &&
         slicer.nozzles.includes(String(s.nozzle));
-      const key = canSlice ? [s.material, s.nozzle, s.layer, s.infill].join("|") : "off";
+      const key = canSlice ? [s.material, s.nozzle, s.layer, s.infill, model.turn.join()].join("|") : "off";
 
       const existing = tasks.current.get(model.id);
       if (existing?.key === key) continue;
@@ -144,7 +229,7 @@ function useSlicing(models, setModels, slicer) {
   }, []);
 }
 
-function SliceStatus({ model }) {
+function SliceStatus({ model, estimate }) {
   const { status, position, error } = model.slice;
   if (status === "done") {
     return <span className="studio-status done"><CheckCircle2 size={13} /> Bambu Studio</span>;
@@ -156,6 +241,17 @@ function SliceStatus({ model }) {
         {status === "queued" && position > 1 ? `In queue (${position})` : "Slicing"}
       </span>
     );
+  }
+  if (estimate?.status === "running" || (estimate && estimate.key !== estimateKey(model))) {
+    return (
+      <span className="studio-status busy">
+        <LoaderCircle size={13} className="studio-spin" />
+        Measuring {Math.round((estimate.progress || 0) * 100)}%
+      </span>
+    );
+  }
+  if (estimate?.status === "failed") {
+    return <span className="studio-status warn" title={estimate.error}>Couldn't measure</span>;
   }
   if (status === "failed") {
     return <span className="studio-status warn" title={error}>Estimate</span>;
@@ -197,6 +293,7 @@ function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
   }, []);
 
   useSlicing(models, setModels, slicer);
+  const estimates = useLayerEstimates(models);
 
   const materials = useMemo(() => pricing.materials.filter((material) => material.enabled), [pricing]);
   const defaultMaterial = materials.some((m) => m.name === DEFAULT_SETTINGS.material)
@@ -254,8 +351,10 @@ function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
         }
         added.push({
           id: `m${nextId.current++}`,
+          upload: { file, buffer }, // as it came
           file,
           buffer,
+          turn: NO_TURN,
           name: file.name,
           size: file.size,
           format: result.format,
@@ -298,6 +397,24 @@ function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
     );
   };
 
+  // Orientation belongs to each file, so "Apply to all files" leaves it alone.
+  const turnFiles = (action) => {
+    const changes = new Map();
+    for (const model of editing) {
+      const turn = action === "reset"
+        ? NO_TURN
+        : combineTurns(action === "best" ? bestTurn(model.buffer) : TURNS[action], model.turn);
+      if (turn.join() !== model.turn.join()) changes.set(model.id, turnModel(model, turn));
+    }
+    if (action === "best") {
+      setNotice(changes.size ? "Turned to the position that should need the least support." : "Already in the best position.");
+      window.setTimeout(() => setNotice(""), 3000);
+    }
+    if (changes.size) {
+      setModels((current) => current.map((model) => ({ ...model, ...changes.get(model.id) })));
+    }
+  };
+
   const applyToAll = () => {
     if (!selected) return;
     setModels((current) => current.map((model) => ({ ...model, settings: { ...selected.settings } })));
@@ -307,16 +424,18 @@ function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
 
   // ---------- price ----------
   const lines = models.map((model) => {
-    const figures = figuresFor(model);
+    const figures = figuresFor(model, estimates[model.id]);
     return { model, figures, price: priceFile(figures, model.settings, pricing) };
   });
   const order = priceOrder(lines.map((line) => line.price), pricing);
-  const slicing = models.some((model) => ["queued", "running"].includes(model.slice.status));
+  const slicing = models.some((model) =>
+    ["queued", "running"].includes(model.slice.status) ||
+    (model.slice.status !== "done" && !figuresFor(model, estimates[model.id]) && estimates[model.id]?.status !== "failed"));
   const allBambu = models.length > 0 && models.every((model) => model.slice.status === "done");
   const selectedLine = selected ? lines.find((line) => line.model.id === selected.id) : null;
 
   const viewerModels = useMemo(
-    () => models.map((model) => ({ id: model.id, name: model.name, buffer: model.buffer, color: colorHex(model.settings.color) })),
+    () => models.map((model) => ({ id: model.id, name: model.name, buffer: model.buffer, turnKey: model.turn.join(), color: colorHex(model.settings.color) })),
     [models],
   );
 
@@ -340,7 +459,8 @@ function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
           (model) =>
             `- ${model.name}: ${model.settings.material}, ${model.settings.color}, ` +
             `${model.settings.layer.toFixed(2)} mm layers, ${model.settings.infill}% infill, ` +
-            `${model.settings.nozzle} mm nozzle, quantity ${model.settings.quantity}`,
+            `${model.settings.nozzle} mm nozzle, quantity ${model.settings.quantity}` +
+            (isTurned(model.turn) ? ", orientation changed (the attached file is already turned)" : ""),
         )
         .join("\n")
     : "";
@@ -387,6 +507,8 @@ function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
               mixedKeys={mixedKeys}
               materials={materials}
               onChange={changeSetting}
+              turned={editing.some((model) => isTurned(model.turn))}
+              onTurn={turnFiles}
               disabled={models.length === 0}
             />
           </div>
@@ -397,12 +519,14 @@ function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
                 {models.length === 0
                   ? "Estimated total"
                   : slicing
-                    ? "Slicing in Bambu Studio…"
+                    ? models.some((model) => ["queued", "running"].includes(model.slice.status))
+                      ? "Slicing in Bambu Studio…"
+                      : "Measuring your model…"
                     : allBambu
                       ? "Total from Bambu Studio"
                       : "Estimated total"}
               </span>
-              <strong>{models.length ? formatRupees(order.total) : "₹ —"}</strong>
+              <strong>{!models.length ? "₹ —" : order.count < models.length ? "₹ …" : formatRupees(order.total)}</strong>
             </div>
             <div className="studio-actions">
               <button type="button" className="studio-secondary" disabled={!models.length} onClick={() => setShowPrice(true)}>
@@ -555,17 +679,18 @@ function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
                 <>
                   <div><dt>Size</dt><dd>{selected.info.x.toFixed(1)} × {selected.info.y.toFixed(1)} × {selected.info.z.toFixed(1)} mm</dd></div>
                   <div><dt>Volume</dt><dd>{selected.info.volume.toFixed(2)} cm³</dd></div>
-                  <div><dt>Weight</dt><dd>{selectedLine.figures ? `${selectedLine.figures.weightGrams.toFixed(1)} g` : "—"}</dd></div>
+                  <div><dt title="Supports included">Weight</dt><dd>{weightText(selectedLine.figures)}</dd></div>
+                  <div><dt>Supports</dt><dd>{supportText(selectedLine.figures)}</dd></div>
                   <div><dt>Print time</dt><dd>{selectedLine.figures ? formatDuration(selectedLine.figures.printSeconds) : "—"}</dd></div>
-                  <div><dt>Source</dt><dd><SliceStatus model={selected} /></dd></div>
+                  <div><dt>Source</dt><dd><SliceStatus model={selected} estimate={estimates[selected.id]} /></dd></div>
                 </>
               ) : (
                 <>
                   <div><dt>Files</dt><dd>{models.length}</dd></div>
                   <div><dt>Parts</dt><dd>{models.reduce((sum, model) => sum + model.settings.quantity, 0)}</dd></div>
-                  <div><dt>Weight</dt><dd>{order.weightGrams.toFixed(1)} g</dd></div>
-                  <div><dt>Print time</dt><dd>{formatDuration(order.printSeconds)}</dd></div>
-                  <div><dt>Source</dt><dd>{allBambu ? <span className="studio-status done"><CheckCircle2 size={13} /> Bambu Studio</span> : slicing ? <span className="studio-status busy"><LoaderCircle size={13} className="studio-spin" /> Slicing</span> : <span className="studio-status">Estimate</span>}</dd></div>
+                  <div><dt>Weight</dt><dd>{slicing ? "Measuring…" : `${order.weightGrams.toFixed(1)} g`}</dd></div>
+                  <div><dt>Print time</dt><dd>{slicing ? "Measuring…" : formatDuration(order.printSeconds)}</dd></div>
+                  <div><dt>Source</dt><dd>{allBambu ? <span className="studio-status done"><CheckCircle2 size={13} /> Bambu Studio</span> : slicing ? <span className="studio-status busy"><LoaderCircle size={13} className="studio-spin" /> Working</span> : <span className="studio-status">Estimate</span>}</dd></div>
                 </>
               )}
             </dl>
@@ -596,7 +721,7 @@ function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
                   <div className="studio-price-file-head">
                     <span className="studio-dot" style={{ background: colorHex(model.settings.color) }} />
                     <strong title={model.name}>{model.name}</strong>
-                    <SliceStatus model={model} />
+                    <SliceStatus model={model} estimate={estimates[model.id]} />
                   </div>
                   <p className="studio-price-spec">
                     {model.settings.material} · {model.settings.layer.toFixed(2)} mm · {model.settings.infill}% infill ·
@@ -604,7 +729,8 @@ function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
                   </p>
                   {price && (
                     <dl>
-                      {show.weight && <div><dt>Weight (each)</dt><dd>{figures.weightGrams.toFixed(1)} g</dd></div>}
+                      {show.weight && <div><dt>Weight (each)</dt><dd>{weightText(figures)}</dd></div>}
+                      {show.weight && <div><dt>Supports (each)</dt><dd>{supportText(figures)}</dd></div>}
                       {show.printTime && <div><dt>Print time (each)</dt><dd>{formatDuration(figures.printSeconds)}</dd></div>}
                       {show.materialCost && <div><dt>Material</dt><dd>{formatRupees(price.materialCost)}</dd></div>}
                       {show.machineCost && <div><dt>Machine time</dt><dd>{formatRupees(price.machineCost)}</dd></div>}

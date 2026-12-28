@@ -1,6 +1,10 @@
 // Print options for the customise page: the choices, their defaults and
 // the panel that edits one file (or every file at once).
 
+import { RotateCcw, RotateCw, RefreshCw, Sparkles, Undo2 } from "lucide-react";
+
+import { INFILLS } from "./infills";
+
 export const COLORS = [
   { name: "white", label: "White", hex: "#F4F4F2" },
   { name: "black", label: "Black", hex: "#1C1C1E" },
@@ -13,8 +17,6 @@ export const COLORS = [
 ];
 
 export const colorHex = (name) => COLORS.find((color) => color.name === name)?.hex || COLORS[0].hex;
-
-export const INFILLS = [10, 15, 20, 40, 60, 100];
 
 // Layer heights each nozzle can print.
 export const LAYERS_BY_NOZZLE = {
@@ -30,6 +32,14 @@ export const LAYERS_BY_NOZZLE = {
   ],
 };
 
+const ORIENTATIONS = [
+  { action: "best", label: "Best", hint: "Automatic", title: "Find the position that needs the least support", Icon: Sparkles },
+  { action: "forward", label: "Tip over", hint: "90° forward", title: "Tip the model forward by 90°", Icon: RotateCcw },
+  { action: "sideways", label: "Roll", hint: "90° sideways", title: "Roll the model sideways by 90°", Icon: RotateCw },
+  { action: "spin", label: "Spin", hint: "90° on the bed", title: "Turn the model by 90° on the bed", Icon: RefreshCw },
+  { action: "reset", label: "Reset", hint: "As uploaded", title: "Back to the uploaded position", Icon: Undo2 },
+];
+
 export const NOZZLES = [
   { value: 0.4, label: "Standard detail" },
   { value: 0.2, label: "Fine detail" },
@@ -38,7 +48,7 @@ export const NOZZLES = [
 export const DEFAULT_SETTINGS = {
   material: "PLA",
   color: "white",
-  infill: 15,
+  infill: 20,
   layer: 0.2,
   nozzle: 0.4,
   quantity: 1,
@@ -80,8 +90,10 @@ function Choice({ active, onClick, children, title, mixed = false }) {
  * values:    the settings shown (for "all files", the first file's)
  * mixedKeys: settings that differ between files (shown as mixed)
  * onChange:  (key, value) => void
+ * turned:    a file shown is not in the position it was uploaded in
+ * onTurn:    ("forward" | "sideways" | "spin" | "best" | "reset") => void
  */
-export function PrintOptionsPanel({ values, mixedKeys = [], materials, onChange, disabled = false }) {
+export function PrintOptionsPanel({ values, mixedKeys = [], materials, onChange, turned, onTurn, disabled = false }) {
   const isMixed = (key) => mixedKeys.includes(key);
   const layers = LAYERS_BY_NOZZLE[values.nozzle] || LAYERS_BY_NOZZLE[0.4];
 
@@ -153,6 +165,23 @@ export function PrintOptionsPanel({ values, mixedKeys = [], materials, onChange,
           >
             <strong>{value}%</strong>
           </Choice>
+        ))}
+      </ChoiceRow>
+
+      <ChoiceRow label="Orientation">
+        {ORIENTATIONS.map(({ action, label, hint, title, Icon }) => (
+          <button
+            type="button"
+            key={action}
+            className="studio-choice studio-choice--turn"
+            onClick={() => onTurn(action)}
+            disabled={action === "reset" && !turned}
+            title={title}
+          >
+            <Icon size={16} aria-hidden="true" />
+            <strong>{label}</strong>
+            <span>{hint}</span>
+          </button>
         ))}
       </ChoiceRow>
 

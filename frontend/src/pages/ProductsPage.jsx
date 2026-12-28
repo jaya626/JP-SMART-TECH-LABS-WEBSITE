@@ -793,7 +793,7 @@ export default function ProductsPage() {
         )}
 
         {/* PAGE HEADER */}
-        <section className="shop-header jp-grid-band">
+        <section className="shop-header">
           <div className="shop-header-inner">
             <nav className="shop-breadcrumb" aria-label="Breadcrumb">
               <Link to="/">Home</Link> <span aria-hidden="true">/</span> <span>Shop</span>
@@ -1078,7 +1078,7 @@ export default function ProductsPage() {
                                 ₹{formatPrice(product.price)}
                               </span>
 
-                              {cartQuantity > 0 && (
+                              {cartQuantity > 0 && !product.requires_customization && (
                                 <div
                                   className="product-qty"
                                   role="group"
@@ -1112,7 +1112,11 @@ export default function ProductsPage() {
 
                             {/* ADD TO CART / GO TO CART */}
 
-                            {cartQuantity > 0 ? (
+                            {product.requires_customization ? (
+                              <Link to={`/product/${product.id}`} className="add-cart-btn">
+                                <span>Personalise</span>
+                              </Link>
+                            ) : cartQuantity > 0 ? (
                               <Link to="/cart" className="add-cart-btn added">
                                 <CartIcon />
                                 <span>Go to cart</span>

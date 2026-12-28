@@ -89,9 +89,12 @@ function along(pts, t) {
 export async function createPrintScene(canvas, base) {
     const names = Object.keys(POS);
     const img = {};
+    // Big or high-density screens get the background at double resolution
+    // (AI-upscaled, plate-2x.webp); phones keep the lighter one.
+    const hd = (canvas.clientWidth || window.innerWidth) * (window.devicePixelRatio || 1) > 1700;
     await Promise.all(names.map(async (n) => {
         const im = new Image();
-        im.src = `${base}hero-print/${n}.webp`;
+        im.src = `${base}hero-print/${n === 'plate' && hd ? 'plate-2x' : n}.webp`;
         await im.decode();
         img[n] = im;
     }));
@@ -105,12 +108,13 @@ export async function createPrintScene(canvas, base) {
     const loopCtx = loopBuf.getContext('2d');
     const LOOP_X = 1010;
     // plate and blur merged once, so close shots cost a single full-screen draw
+    // (kept at the plate's own resolution, so the HD plate stays sharp)
     const closePlate = document.createElement('canvas');
-    closePlate.width = PHOTO.w;
-    closePlate.height = PHOTO.h;
+    closePlate.width = img.plate.width;
+    closePlate.height = img.plate.height;
     const closeCtx = closePlate.getContext('2d', { alpha: false });
     closeCtx.drawImage(img.plate, 0, 0);
-    closeCtx.drawImage(img.soft, 0, 0, PHOTO.w, PHOTO.h);
+    closeCtx.drawImage(img.soft, 0, 0, closePlate.width, closePlate.height);
     // room darkness as a small ready-made picture, cheaper than a live gradient
     const shade = document.createElement('canvas');
     shade.width = shade.height = 128;
@@ -154,7 +158,10 @@ export async function createPrintScene(canvas, base) {
         ox = Math.max(0, Math.min(PHOTO.w - vw, cx - vw / 2));
         oy = Math.max(0, Math.min(PHOTO.h - vh, cy - vh / 2));
     };
-    const layer = (n, dx = 0, dy = 0) => ctx.drawImage(img[n], POS[n][0] + dx, POS[n][1] + dy);
+    // Layers are placed in photo pixels; the plate may be stored larger.
+    const layer = (n, dx = 0, dy = 0) => n === 'plate'
+        ? ctx.drawImage(img.plate, 0, 0, PHOTO.w, PHOTO.h)
+        : ctx.drawImage(img[n], POS[n][0] + dx, POS[n][1] + dy);
     const rope = (pts, passes, c = ctx) => {
         c.lineCap = 'butt';
         c.lineJoin = 'round';
@@ -387,7 +394,7 @@ export async function createPrintScene(canvas, base) {
         // The photo is enlarged in the close shots: use the best scaling there.
         ctx.imageSmoothingQuality = quality < 1 ? 'medium' : 'high';
         if (soft >= 1)
-            ctx.drawImage(closePlate, 0, 0);
+            ctx.drawImage(closePlate, 0, 0, PHOTO.w, PHOTO.h);
         else
             layer('plate');
         if (soft > 0 && soft < 1) {

@@ -89,6 +89,8 @@ export const deleteBanner = (bannerId) => remove(`/seller/banners/${bannerId}`);
 export const getSellerOrders = () => get("/seller/orders");
 export const getSellerOrder = (orderId) => get(`/seller/orders/${orderId}`);
 export const getSellerOrderInvoice = (orderId) => get(`/seller/orders/${orderId}/invoice`);
+// Links to the photos and videos sent with a personalised order (valid one hour).
+export const getSellerOrderFiles = (orderId) => get(`/seller/orders/${orderId}/customization-files`);
 export const updateOrderStatus = (orderId, body) => patch(`/seller/orders/${orderId}/status`, body);
 export const updateOrderShipment = (orderId, body) => patch(`/seller/orders/${orderId}/shipment`, body);
 // Refunds through Razorpay; leave amountPaise out to refund everything still unrefunded.

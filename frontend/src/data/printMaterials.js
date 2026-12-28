@@ -74,7 +74,7 @@ export const PRINT_MATERIALS = [
     fullName: "UV photopolymer",
     badge: "Ultra fine detail",
     rate: 10,
-    density: 1.1,
+    density: 1.15,
     colour: "#0f172a",
     use: "Fine detail: miniatures, jewellery",
     bestFor: "Miniatures, jewellery masters, highly detailed visual models, dental prototypes.",

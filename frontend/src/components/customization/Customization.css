@@ -258,6 +258,16 @@
   font-size: 11px;
 }
 
+.studio-choice--turn svg {
+  justify-self: center;
+  color: var(--jp-primary);
+}
+
+.studio-choice--turn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .studio-choice:hover {
   border-color: rgba(var(--jp-primary-rgb), 0.55);
 }
@@ -605,7 +615,11 @@ div.studio-file {
 
 .studio-details {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  /* One column per detail, however many there are; the first (size, or
+     the file count) gets more room. */
+  grid-auto-flow: column;
+  grid-template-columns: minmax(0, 1.7fr);
+  grid-auto-columns: minmax(0, 1fr);
   gap: 8px;
   margin: 0;
   padding: 12px 16px;
@@ -913,7 +927,13 @@ div.studio-file {
 
 @media (max-width: 640px) {
   .studio-details {
+    grid-auto-flow: row;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* The size is the longest line: give it the whole row. */
+  .studio-details div:first-child {
+    grid-column: 1 / -1;
   }
 
   .studio-card-head {
