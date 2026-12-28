@@ -348,6 +348,7 @@ const SellerDashboard = () => {
             </div>
 
             <select
+              aria-label="Chart period"
               value={chartPeriod}
               onChange={(e) => setChartPeriod(e.target.value)}
             >

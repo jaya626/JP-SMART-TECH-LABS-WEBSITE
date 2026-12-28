@@ -12,11 +12,13 @@ const {
 // Sort options for product listings.
 // Every option ends with "id" so the order is stable across pages:
 // infinite scroll never repeats or skips products with equal values.
-// Note: price sorting uses base_price_paise (sale prices are not considered).
+// What the shopper pays: the sale price when there is one (migration 042).
+const SELLING_PRICE = "selling_price_paise";
+
 const PRODUCT_SORTS = {
     newest: [["created_at", false], ["id", false]],
-    price_asc: [["base_price_paise", true], ["id", true]],
-    price_desc: [["base_price_paise", false], ["id", false]],
+    price_asc: [[SELLING_PRICE, true], ["id", true]],
+    price_desc: [[SELLING_PRICE, false], ["id", false]],
     name_asc: [["name", true], ["id", true]]
 };
 
@@ -119,16 +121,20 @@ const slugify = (value) =>
         .replace(/[^a-z0-9]+/g, "-")
         .replace(/^-|-$/g, "");
 
-const generateUniqueValue = async (table, column, baseValue) => {
+// exceptId: the product being edited, so it can keep its own value.
+const generateUniqueValue = async (table, column, baseValue, exceptId = null) => {
     let value = baseValue;
     let counter = 1;
 
     while (true) {
-        const { data, error } = await supabaseAdmin
+        let query = supabaseAdmin
             .from(table)
             .select("id")
-            .eq(column, value)
-            .limit(1);
+            .eq(column, value);
+
+        if (exceptId) query = query.neq("id", exceptId);
+
+        const { data, error } = await query.limit(1);
 
         if (error) {
             throw new ApiError(500, "Unable to verify product uniqueness");
@@ -351,7 +357,7 @@ const createProduct = async (input) => {
 // LIST PRODUCTS - OPTIMIZED
 // ==========================================
 
-const getProducts = async (filters = {}, isAdmin = false, columns = PRODUCT_LIST_SELECT) => {
+const getProducts = async (filters = {}, isAdmin = false, columns = PRODUCT_LIST_SELECT, priceColumn = SELLING_PRICE) => {
     const page = Math.max(1, Number(filters.page) || 1);
     const limit = Math.min(100, Math.max(1, Number(filters.limit) || 12));
     const from = (page - 1) * limit;
@@ -425,11 +431,11 @@ const getProducts = async (filters = {}, isAdmin = false, columns = PRODUCT_LIST
     }
 
     if (filters.minPrice !== undefined) {
-        query = query.gte("base_price_paise", Number(filters.minPrice));
+        query = query.gte(priceColumn, Number(filters.minPrice));
     }
 
     if (filters.maxPrice !== undefined) {
-        query = query.lte("base_price_paise", Number(filters.maxPrice));
+        query = query.lte(priceColumn, Number(filters.maxPrice));
     }
 
     if (filters.featured === "true") {
@@ -439,14 +445,28 @@ const getProducts = async (filters = {}, isAdmin = false, columns = PRODUCT_LIST
     const sortColumns = PRODUCT_SORTS[filters.sort] || PRODUCT_SORTS.newest;
 
     for (const [column, ascending] of sortColumns) {
-        query = query.order(column, { ascending });
+        query = query.order(column === SELLING_PRICE ? priceColumn : column, { ascending });
     }
 
     const { data, error, count, status } = await query.range(from, to);
 
+    // Migration 042 not applied yet: use the price before any sale.
+    if (error?.code === "42703" && priceColumn === SELLING_PRICE && String(error.message).includes(SELLING_PRICE)) {
+        return getProducts(filters, isAdmin, columns, "base_price_paise");
+    }
+
+    // A page past the last one is empty, not an error.
+    if (error?.code === "PGRST103" && page > 1) {
+        const { pagination } = await getProducts({ ...filters, page: 1, limit: 1 }, isAdmin, columns, priceColumn);
+        return {
+            products: [],
+            pagination: { page, limit, total: pagination.total, totalPages: Math.ceil(pagination.total / limit) }
+        };
+    }
+
     // Migration 041 not applied yet: list without the new column.
     if (isMissingCustomizationColumn(error) && columns === PRODUCT_LIST_SELECT) {
-        return getProducts(filters, isAdmin, withoutCustomizationColumn(columns));
+        return getProducts(filters, isAdmin, withoutCustomizationColumn(columns), priceColumn);
     }
 
     // Supabase's firewall answers some search text (anything that looks
@@ -539,6 +559,47 @@ const getProductById = async (id, isAdmin = false) => {
 // UPDATE PRODUCT
 // ==========================================
 
+// Changes only what was ticked or unticked, so the materials that stay
+// keep their extra price.
+const saveProductMaterials = async (productId, materialIds) => {
+    const table = () => supabaseAdmin.from("product_materials");
+
+    const { data: current, error: readError } = await table()
+        .select("material_id, is_active")
+        .eq("product_id", productId);
+
+    if (readError) {
+        throw new ApiError(500, "Unable to update product materials");
+    }
+
+    const saved = new Map((current || []).map((row) => [row.material_id, row.is_active]));
+    const added = materialIds.filter((materialId) => !saved.has(materialId));
+    const switchedOn = materialIds.filter((materialId) => saved.get(materialId) === false);
+    const removed = [...saved.keys()].filter((materialId) => !materialIds.includes(materialId));
+
+    if (added.length > 0) {
+        const { error } = await table()
+            .insert(added.map((materialId) => ({ product_id: productId, material_id: materialId })));
+        if (error) throw new ApiError(500, "Unable to assign product materials");
+    }
+
+    if (switchedOn.length > 0) {
+        const { error } = await table()
+            .update({ is_active: true })
+            .eq("product_id", productId)
+            .in("material_id", switchedOn);
+        if (error) throw new ApiError(500, "Unable to update product materials");
+    }
+
+    if (removed.length > 0) {
+        const { error } = await table()
+            .delete()
+            .eq("product_id", productId)
+            .in("material_id", removed);
+        if (error) throw new ApiError(500, "Unable to update product materials");
+    }
+};
+
 const updateProduct = async (id, input) => {
     const { data: existingProduct, error: findError } = await supabaseAdmin
         .from("products")
@@ -580,7 +641,8 @@ const updateProduct = async (id, input) => {
         updatePayload.slug = await generateUniqueValue(
             "products",
             "slug",
-            baseSlug
+            baseSlug,
+            id
         );
     }
 
@@ -588,7 +650,8 @@ const updateProduct = async (id, input) => {
         updatePayload.sku = await generateUniqueValue(
             "products",
             "sku",
-            input.sku.trim()
+            input.sku.trim(),
+            id
         );
     }
 
@@ -631,29 +694,7 @@ const updateProduct = async (id, input) => {
     }
 
     if (input.materialIds !== undefined) {
-        const { error: deleteError } = await supabaseAdmin
-            .from("product_materials")
-            .delete()
-            .eq("product_id", id);
-
-        if (deleteError) {
-            throw new ApiError(500, "Unable to update product materials");
-        }
-
-        if (input.materialIds.length > 0) {
-            const rows = input.materialIds.map((materialId) => ({
-                product_id: id,
-                material_id: materialId
-            }));
-
-            const { error: insertError } = await supabaseAdmin
-                .from("product_materials")
-                .insert(rows);
-
-            if (insertError) {
-                throw new ApiError(500, "Unable to assign product materials");
-            }
-        }
+        await saveProductMaterials(id, input.materialIds);
     }
 
     return getProductById(id, true);

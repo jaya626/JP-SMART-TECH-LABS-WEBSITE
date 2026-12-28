@@ -680,6 +680,12 @@ const requestPasswordReset = async (email) => {
     if (now - (lastResetEmailAt.get(email) || 0) < RESET_EMAIL_COOLDOWN_MS) {
         return { message: RESET_REQUEST_MESSAGE };
     }
+    // Forget addresses whose wait is over, so the list cannot keep growing.
+    for (const [address, sentAt] of lastResetEmailAt) {
+        if (now - sentAt < RESET_EMAIL_COOLDOWN_MS) break; // oldest first
+        lastResetEmailAt.delete(address);
+    }
+    lastResetEmailAt.delete(email);
     lastResetEmailAt.set(email, now);
 
     // Recovery links are never created for unknown emails (no account is made).

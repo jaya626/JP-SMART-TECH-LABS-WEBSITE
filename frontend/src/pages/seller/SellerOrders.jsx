@@ -573,6 +573,7 @@ function SellerOrders() {
           <div className="orders-filter">
             <Filter size={16} />
             <select
+              aria-label="Filter by order status"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
             >
@@ -588,6 +589,7 @@ function SellerOrders() {
           <div className="orders-filter">
             <CreditCard size={16} />
             <select
+              aria-label="Filter by payment status"
               value={paymentFilter}
               onChange={(e) => setPaymentFilter(e.target.value)}
             >

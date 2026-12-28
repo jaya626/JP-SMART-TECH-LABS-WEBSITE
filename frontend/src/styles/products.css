@@ -68,7 +68,7 @@
   min-width: 230px;
 }
 
-.shop-toolbar-title h2 {
+.shop-toolbar-title h1 {
   margin: 0;
   color: var(--jp-heading);
   font-size: clamp(22px, 2.5vw, 30px);
@@ -76,7 +76,7 @@
   letter-spacing: -0.5px;
 }
 
-.shop-toolbar-title h2 span {
+.shop-toolbar-title h1 span {
   color: var(--jp-accent-text);
 }
 
@@ -818,12 +818,12 @@ body:has(.shop-page) .navbar-container {
 }
 
 /* Heading */
-.shop-toolbar-title h2,
+.shop-toolbar-title h1,
 .shop-results-heading h2 {
   color: var(--jp-heading) !important;
 }
 
-.shop-toolbar-title h2 span {
+.shop-toolbar-title h1 span {
   color: var(--jp-accent-text) !important;
 }
 

@@ -151,7 +151,7 @@ const verifyPayment = async (userId, orderId, { razorpayOrderId, razorpayPayment
         p_razorpay_order_id: razorpayOrderId,
         p_razorpay_payment_id: razorpayPaymentId,
         p_payment_method: payment.method || "other",
-        p_metadata: { amount: payment.amount, bank: payment.bank || null, wallet: payment.wallet || null, vpa: payment.vpa || null, card_network: payment.card?.network || null }
+        p_metadata: { amount: payment.amount, fee: payment.fee || 0, tax: payment.tax || 0, bank: payment.bank || null, wallet: payment.wallet || null, vpa: payment.vpa || null, card_network: payment.card?.network || null }
     });
 
     if (error) rpcFail(error, "Payment received, but the order could not be updated. Please contact us.");

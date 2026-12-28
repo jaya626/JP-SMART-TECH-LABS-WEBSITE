@@ -23,6 +23,9 @@ const validateUUID = (value) => isUUID(value);
 // PRODUCT STATUSES
 // ==========================================
 
+// Largest price a filter may name (Rs. 100 crore).
+const MAX_PRICE_PAISE = 100000000000;
+
 const PRODUCT_STATUSES = ["draft", "active", "archived"];
 
 // ==========================================
@@ -339,9 +342,14 @@ const productIdValidator = [
 // ==========================================
 
 const listProductsValidator = [
+    // ?search=a&search=b arrives as a list; each filter takes one value.
+    query(["page", "limit", "search", "categoryId", "materialId", "status", "minPrice", "maxPrice", "featured", "sort"])
+        .custom((value) => !Array.isArray(value))
+        .withMessage("Send each filter once"),
+
     query("page")
         .optional()
-        .isInt({ min: 1 })
+        .isInt({ min: 1, max: 100000 })
         .withMessage("Page must be a positive integer"),
 
     query("limit")
@@ -372,12 +380,12 @@ const listProductsValidator = [
 
     query("minPrice")
         .optional()
-        .isInt({ min: 0 })
+        .isInt({ min: 0, max: MAX_PRICE_PAISE })
         .withMessage("Minimum price must be non-negative"),
 
     query("maxPrice")
         .optional()
-        .isInt({ min: 0 })
+        .isInt({ min: 0, max: MAX_PRICE_PAISE })
         .withMessage("Maximum price must be non-negative")
         .bail()
         .custom((value, { req }) => {

@@ -186,7 +186,7 @@ describe("Analytics periods", () => {
         const buckets = buildBuckets("weekly", now);
 
         expect(buckets).toHaveLength(12);
-        expect(buckets.every((bucket) => bucket.from.getDay() === 1)).toBe(true);
+        expect(buckets.every((bucket) => bucket.from.toLocaleDateString("en-US", { timeZone: "Asia/Kolkata", weekday: "short" }) === "Mon")).toBe(true);
         expect(buckets[11].from <= now && now < buckets[11].to).toBe(true);
     });
 
@@ -194,8 +194,8 @@ describe("Analytics periods", () => {
         const buckets = buildBuckets("monthly", now);
 
         expect(buckets).toHaveLength(12);
-        expect(buckets[0].from).toEqual(new Date(2026, 0, 1));
-        expect(buckets[11].to).toEqual(new Date(2027, 0, 1));
+        expect(buckets[0].from).toEqual(new Date("2026-01-01T00:00:00+05:30"));
+        expect(buckets[11].to).toEqual(new Date("2027-01-01T00:00:00+05:30"));
     });
 
     test("yearly: the last five years", () => {

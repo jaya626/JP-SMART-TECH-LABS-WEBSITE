@@ -1438,7 +1438,7 @@ export default function SellerAnalytics() {
             </div>
           </div>
 
-          <div className="analytics-table-wrap">
+          <div className="analytics-table-wrap" tabIndex={0} role="region" aria-label="Report table">
             <table className="analytics-table">
               <thead>
                 <tr>
@@ -1542,6 +1542,7 @@ export default function SellerAnalytics() {
             </div>
 
             <select
+              aria-label="Filter expenses by category"
               value={expenseFilter}
               onChange={(event) => setExpenseFilter(event.target.value)}
             >
@@ -1551,7 +1552,7 @@ export default function SellerAnalytics() {
             </select>
           </div>
 
-          <div className="analytics-table-wrap">
+          <div className="analytics-table-wrap" tabIndex={0} role="region" aria-label="Report table">
             <table className="analytics-table">
               <thead>
                 <tr>
@@ -1713,7 +1714,7 @@ export default function SellerAnalytics() {
 
           <div className="analytics-detail-section">
             <h3>Gross Revenue Sources</h3>
-            <div className="analytics-table-wrap">
+            <div className="analytics-table-wrap" tabIndex={0} role="region" aria-label="Report table">
               <table className="analytics-table">
                 <thead>
                   <tr>
@@ -1747,7 +1748,7 @@ export default function SellerAnalytics() {
 
           <div className="analytics-detail-section">
             <h3>Discount Records</h3>
-            <div className="analytics-table-wrap">
+            <div className="analytics-table-wrap" tabIndex={0} role="region" aria-label="Report table">
               <table className="analytics-table">
                 <thead>
                   <tr>
@@ -1779,7 +1780,7 @@ export default function SellerAnalytics() {
 
           <div className="analytics-detail-section">
             <h3>Refund & Return Records</h3>
-            <div className="analytics-table-wrap">
+            <div className="analytics-table-wrap" tabIndex={0} role="region" aria-label="Report table">
               <table className="analytics-table">
                 <thead>
                   <tr>
@@ -1815,7 +1816,7 @@ export default function SellerAnalytics() {
 
           <div className="analytics-detail-section">
             <h3>Payment Transactions</h3>
-            <div className="analytics-table-wrap">
+            <div className="analytics-table-wrap" tabIndex={0} role="region" aria-label="Report table">
               <table className="analytics-table">
                 <thead>
                   <tr>
@@ -1851,7 +1852,7 @@ export default function SellerAnalytics() {
 
           <div className="analytics-detail-section">
             <h3>Cost of Goods Sold Details</h3>
-            <div className="analytics-table-wrap">
+            <div className="analytics-table-wrap" tabIndex={0} role="region" aria-label="Report table">
               <table className="analytics-table">
                 <thead>
                   <tr>
@@ -1885,7 +1886,7 @@ export default function SellerAnalytics() {
 
           <div className="analytics-detail-section">
             <h3>Operating Expense Details</h3>
-            <div className="analytics-table-wrap">
+            <div className="analytics-table-wrap" tabIndex={0} role="region" aria-label="Report table">
               <table className="analytics-table">
                 <thead>
                   <tr>
@@ -1917,7 +1918,7 @@ export default function SellerAnalytics() {
 
           <div className="analytics-detail-section">
             <h3>Inventory Purchase Details</h3>
-            <div className="analytics-table-wrap">
+            <div className="analytics-table-wrap" tabIndex={0} role="region" aria-label="Report table">
               <table className="analytics-table">
                 <thead>
                   <tr>
@@ -1949,7 +1950,7 @@ export default function SellerAnalytics() {
 
           <div className="analytics-detail-section">
             <h3>Net Sales & Profit Details</h3>
-            <div className="analytics-table-wrap">
+            <div className="analytics-table-wrap" tabIndex={0} role="region" aria-label="Report table">
               <table className="analytics-table">
                 <thead>
                   <tr>
@@ -1981,7 +1982,7 @@ export default function SellerAnalytics() {
 
           <div className="analytics-detail-section">
             <h3>Final Profit Summary</h3>
-            <div className="analytics-table-wrap">
+            <div className="analytics-table-wrap" tabIndex={0} role="region" aria-label="Report table">
               <table className="analytics-table">
                 <thead>
                   <tr>

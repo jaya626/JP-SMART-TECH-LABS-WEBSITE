@@ -1228,8 +1228,8 @@
 }
 
 .jp-checkout-summary-heading span {
-  background: rgba(var(--jp-primary-rgb), 0.12);
-  color: var(--jp-primary);
+  background: rgba(var(--jp-primary-rgb), 0.08);
+  color: var(--jp-accent-text);
   font-weight: 700;
 }
 

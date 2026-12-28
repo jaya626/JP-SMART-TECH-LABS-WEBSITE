@@ -50,7 +50,7 @@
   --jp-heading: #0f172a;          /* deep technical indigo */
   --jp-text: #334155;
   --jp-muted: #5b6b7f;            /* 4.9:1 or better on every light surface */
-  --jp-light-text: #94a3b8;
+  --jp-light-text: #5f6b7d;       /* readable (4.5:1) on every light surface */
 
   /* Brand */
   --jp-primary: #ff5500;          /* electric kinetic orange - main actions */
@@ -83,7 +83,7 @@
   --jp-grid-line: rgba(226, 232, 240, 0.9);
 
   /* Status */
-  --jp-success: #4d7c0f;
+  --jp-success: #3f6a0b;
   --jp-danger: #be123c;
   --jp-warning: #b45309;
 
@@ -139,7 +139,7 @@
   --jp-heading: #f1f5f9;
   --jp-text: #cbd5e1;
   --jp-muted: #94a3b8;
-  --jp-light-text: #64748b;
+  --jp-light-text: #8b9ab0;
 
   --jp-primary: #ff6a1f;
   --jp-primary-2: #ff8a4c;

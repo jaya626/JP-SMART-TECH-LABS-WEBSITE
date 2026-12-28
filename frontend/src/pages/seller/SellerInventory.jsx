@@ -368,6 +368,7 @@ export default function SellerInventory() {
           <div className="inventory-filter">
             <SlidersHorizontal size={16} />
             <select
+              aria-label="Filter by category"
               value={categoryFilter}
               onChange={(event) => setCategoryFilter(event.target.value)}
             >
@@ -380,6 +381,7 @@ export default function SellerInventory() {
 
           <div className="inventory-filter">
             <select
+              aria-label="Filter by stock status"
               value={statusFilter}
               onChange={(event) => setStatusFilter(event.target.value)}
             >

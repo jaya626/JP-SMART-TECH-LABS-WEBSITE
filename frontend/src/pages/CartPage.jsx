@@ -311,7 +311,7 @@ export default function CartPage() {
                 <ShoppingBag size={34} strokeWidth={1.8} />
               </div>
 
-              <h2>Loading Your Cart</h2>
+              <h1>Loading Your Cart</h1>
 
               <p>Fetching your cart and product information...</p>
             </section>
@@ -323,7 +323,7 @@ export default function CartPage() {
                 <ShoppingBag size={34} strokeWidth={1.8} />
               </div>
 
-              <h2>Unable to Load Cart</h2>
+              <h1>Unable to Load Cart</h1>
 
               <p>{error}</p>
 
@@ -343,7 +343,7 @@ export default function CartPage() {
                 <ShoppingBag size={34} strokeWidth={1.8} />
               </div>
 
-              <h2>Your Cart is Empty</h2>
+              <h1>Your Cart is Empty</h1>
 
               <p>
                 Looks like you haven't added anything to

@@ -117,7 +117,7 @@ export default function VerifyEmailPage() {
             <span className="verify-sent-icon is-pending">
               <LoaderCircle size={30} className="spin" />
             </span>
-            <h2>Verifying your email…</h2>
+            <h1>Verifying your email…</h1>
             <p>This only takes a moment.</p>
           </>
         )}
@@ -128,7 +128,7 @@ export default function VerifyEmailPage() {
               <CircleCheck size={30} />
             </span>
             <span className="account-eyebrow">EMAIL VERIFIED</span>
-            <h2>Welcome{greetingName ? `, ${greetingName}` : ""}!</h2>
+            <h1>Welcome{greetingName ? `, ${greetingName}` : ""}!</h1>
             <p>Your account is active and you're signed in. Taking you to your account…</p>
 
             <Link to="/customer-account" replace className="create-account-button">
@@ -143,7 +143,7 @@ export default function VerifyEmailPage() {
             <span className="verify-sent-icon is-error">
               <CircleAlert size={30} />
             </span>
-            <h2>We couldn't verify your email</h2>
+            <h1>We couldn't verify your email</h1>
             <p className="account-message is-error" role="alert">{message}</p>
 
             <p>

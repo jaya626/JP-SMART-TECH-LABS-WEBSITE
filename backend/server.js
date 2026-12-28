@@ -15,4 +15,12 @@ const server = app.listen(PORT, "0.0.0.0", () => {
     console.log("---------------------------------------");
 });
 
+// Render sends SIGTERM on every deploy: finish requests in progress (an order
+// being placed, for example) before stopping.
+process.on("SIGTERM", () => {
+    server.close(() => process.exit(0));
+    server.closeIdleConnections();
+    setTimeout(() => process.exit(0), 25000).unref();
+});
+
 module.exports = server;

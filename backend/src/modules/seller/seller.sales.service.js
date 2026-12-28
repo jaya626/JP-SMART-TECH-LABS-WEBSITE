@@ -6,8 +6,13 @@ const { customizationItems } = require("../products/product-customization");
 const { isOwnPath, signFiles, signDownload } = require("../cart/customization.files");
 const { fail, requireRow, getProfilesByIds, isMissingTable, customerName } = require("./seller.helpers");
 
-// Orders count as revenue once paid, unless cancelled.
-const PAID_STATUSES = ["paid", "partially_refunded"];
+// Orders count as revenue once paid, unless cancelled. A refunded order
+// stays in: its refund is subtracted separately, so leaving the sale out
+// would count the refund twice.
+const PAID_STATUSES = ["paid", "partially_refunded", "refunded"];
+
+// Money that arrived, including payments refunded later.
+const COLLECTED_STATUSES = ["captured", "partially_refunded", "refunded"];
 
 const isRevenueOrder = (order) =>
     PAID_STATUSES.includes(order.payment_status) && order.status !== "cancelled";
@@ -195,7 +200,10 @@ const updateOrderStatus = async (supabase, userId, orderId, { status, note, canc
     // Tell the customer (not awaited: an email problem never blocks the update).
     notifyOrderStatus(order.user_id, order, status, {
         shipment: status === "shipped" ? { courierProvider: "self", ...shipment } : shipment,
-        reason: cancellationReason
+        reason: cancellationReason,
+        // A paid order still has to be refunded; the email must say so.
+        refundDue: ["paid", "partially_refunded"].includes(order.payment_status),
+        refundPaise: order.payment_status === "paid" ? order.total_paise : null
     });
 
     return getOrder(supabase, orderId);
@@ -285,6 +293,7 @@ const listPayments = async (supabase) => {
 
         return {
             ...payment,
+            // Razorpay's fee already includes the GST on it.
             fee_paise: Number(metadata.fee || 0),
             tax_on_fee_paise: Number(metadata.tax || 0),
             customer: {
@@ -294,7 +303,7 @@ const listPayments = async (supabase) => {
         };
     });
 
-    const captured = payments.filter((payment) => payment.payment_status === "captured");
+    const captured = payments.filter((payment) => COLLECTED_STATUSES.includes(payment.payment_status));
     const sum = (rows, pick) => rows.reduce((total, row) => total + Number(pick(row) || 0), 0);
     const refunded = sum(payments.flatMap((payment) => payment.refunds || []).filter((refund) => refund.refund_status === "processed"), (refund) => refund.amount_paise);
 
@@ -302,7 +311,7 @@ const listPayments = async (supabase) => {
         payments,
         summary: {
             collected_paise: sum(captured, (payment) => payment.amount_paise),
-            fees_paise: sum(captured, (payment) => payment.fee_paise + payment.tax_on_fee_paise),
+            fees_paise: sum(captured, (payment) => payment.fee_paise),
             refunded_paise: refunded,
             successful: captured.length,
             pending: payments.filter((payment) => ["created", "authorized"].includes(payment.payment_status)).length,
@@ -392,35 +401,43 @@ const deleteExpense = async (supabase, expenseId) => {
 // ANALYTICS
 // ==========================================
 
-const pad = (value) => String(value).padStart(2, "0");
-const dateKey = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+// Reports follow the Indian calendar; the server's own clock runs in UTC.
+const INDIA_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+const INDIA = { timeZone: "Asia/Kolkata" };
+
+// Midnight in India on the given date (month 0 = January; overflow is fine).
+const indiaDate = (year, month, day = 1) => new Date(Date.UTC(year, month, day) - INDIA_OFFSET_MS);
+
+const indiaParts = (date) => {
+    const shifted = new Date(date.getTime() + INDIA_OFFSET_MS);
+    return { year: shifted.getUTCFullYear(), month: shifted.getUTCMonth(), day: shifted.getUTCDate(), weekday: shifted.getUTCDay() };
+};
+
+const dateKey = (date) => new Date(date.getTime() + INDIA_OFFSET_MS).toISOString().slice(0, 10);
 
 // Time buckets for the chosen period, oldest first.
 const buildBuckets = (period, now = new Date()) => {
+    const { year, month, day, weekday } = indiaParts(now);
     const buckets = [];
 
     if (period === "weekly") {
         // Last 12 weeks, weeks starting Monday.
-        const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-        start.setDate(start.getDate() - ((start.getDay() + 6) % 7) - 7 * 11);
+        const monday = day - ((weekday + 6) % 7);
 
-        for (let i = 0; i < 12; i += 1) {
-            const from = new Date(start);
-            from.setDate(start.getDate() + i * 7);
-            const to = new Date(from);
-            to.setDate(from.getDate() + 7);
-            buckets.push({ label: from.toLocaleDateString("en-IN", { day: "numeric", month: "short" }), from, to });
+        for (let i = 11; i >= 0; i -= 1) {
+            const from = indiaDate(year, month, monday - i * 7);
+            const to = indiaDate(year, month, monday - i * 7 + 7);
+            buckets.push({ label: from.toLocaleDateString("en-IN", { ...INDIA, day: "numeric", month: "short" }), from, to });
         }
     } else if (period === "yearly") {
         for (let i = 4; i >= 0; i -= 1) {
-            const year = now.getFullYear() - i;
-            buckets.push({ label: String(year), from: new Date(year, 0, 1), to: new Date(year + 1, 0, 1) });
+            buckets.push({ label: String(year - i), from: indiaDate(year - i, 0), to: indiaDate(year - i + 1, 0) });
         }
     } else {
         for (let i = 11; i >= 0; i -= 1) {
-            const from = new Date(now.getFullYear(), now.getMonth() - i, 1);
-            const to = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
-            buckets.push({ label: from.toLocaleDateString("en-IN", { month: "short", year: "2-digit" }), from, to });
+            const from = indiaDate(year, month - i);
+            const to = indiaDate(year, month - i + 1);
+            buckets.push({ label: from.toLocaleDateString("en-IN", { ...INDIA, month: "short", year: "2-digit" }), from, to });
         }
     }
 
@@ -473,7 +490,7 @@ const getAnalytics = async (supabase, { period = "monthly" } = {}) => {
 
     const { data: refundRows, error: refundError } = await supabase
         .from("refunds")
-        .select("id, amount_paise, refund_status, refund_reason, requested_at, processed_at, payments ( order_id, payment_method, orders ( order_number, placed_at ) )")
+        .select("id, amount_paise, refund_status, refund_reason, requested_at, processed_at, payments ( order_id, payment_method, orders ( order_number, placed_at, status ) )")
         .eq("refund_status", "processed")
         .gte("processed_at", rangeStart.toISOString())
         .lt("processed_at", rangeEnd.toISOString())
@@ -583,7 +600,11 @@ const getAnalytics = async (supabase, { period = "monthly" } = {}) => {
         processed_at: refund.processed_at
     }));
 
-    for (const refund of refunds) {
+    // A cancelled order never counted as a sale, so its refund is listed but
+    // not subtracted.
+    const saleRefunds = refunds.filter((refund, index) => refundRows[index].payments?.orders?.status !== "cancelled");
+
+    for (const refund of saleRefunds) {
         const index = buckets.indexOf(findBucket(buckets, new Date(refund.processed_at)));
         if (index >= 0) series[index].refunds_paise += refund.amount_paise;
         totals.refunds_paise += refund.amount_paise;
@@ -591,7 +612,7 @@ const getAnalytics = async (supabase, { period = "monthly" } = {}) => {
 
     const expenseByCategory = {};
     for (const expense of expenses) {
-        const index = buckets.indexOf(findBucket(buckets, new Date(`${expense.expense_date}T00:00:00`)));
+        const index = buckets.indexOf(findBucket(buckets, new Date(`${expense.expense_date}T00:00:00+05:30`)));
         if (index >= 0) series[index].expenses_paise += Number(expense.amount_paise);
         totals.expenses_paise += Number(expense.amount_paise);
         expenseByCategory[expense.category] = (expenseByCategory[expense.category] || 0) + Number(expense.amount_paise);
@@ -649,7 +670,7 @@ const countRows = async (supabase, table, apply) => {
 
 const getDashboard = async (supabase) => {
     const now = new Date();
-    const yearAgo = new Date(now.getFullYear(), now.getMonth() - 11, 1);
+    const yearAgo = buildBuckets("monthly", now)[0].from;
 
     const [{ data: orders, error: orderError }, inventory, catalogue] = await Promise.all([
         supabase

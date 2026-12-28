@@ -393,6 +393,7 @@ export default function SellerCategories() {
           <div className="category-filter">
             <Filter size={17} />
             <select
+              aria-label="Filter by status"
               value={statusFilter}
               onChange={(event) => setStatusFilter(event.target.value)}
             >

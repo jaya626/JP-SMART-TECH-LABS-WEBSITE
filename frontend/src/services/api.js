@@ -7,10 +7,22 @@ import { invalidateCatalog, resetQueryCache } from "../lib/queryClient";
 // API CONFIGURATION
 // ==========================================
 
-export const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL ||
-  "http://localhost:5000/api/v1"
-).replace(/\/$/, "");
+// Sign-in cookies are SameSite=Lax, so browsers only accept them when the
+// API is on the same site as the page. On the real domain the api
+// subdomain is always used, even if the build was given another address
+// (such as the onrender.com one, where every login is lost).
+const LIVE_SITE = "jpsmarttechlabs.com";
+
+export const resolveApiBaseUrl = (hostname, configured) => {
+  const url = (configured || "http://localhost:5000/api/v1").replace(/\/$/, "");
+  const onLiveSite = hostname === LIVE_SITE || hostname === `www.${LIVE_SITE}`;
+  return onLiveSite ? `https://api.${LIVE_SITE}/api/v1` : url;
+};
+
+export const API_BASE_URL = resolveApiBaseUrl(
+  globalThis.window?.location?.hostname,
+  import.meta.env.VITE_API_BASE_URL
+);
 
 export const AUTH_STORAGE_KEY = "jp_auth_session";
 

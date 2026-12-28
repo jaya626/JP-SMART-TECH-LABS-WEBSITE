@@ -702,7 +702,7 @@ export default function ProductDetailsPage() {
         <Navbar />
 
         <main className="product-not-found" aria-busy="true">
-          <h2>Loading Product...</h2>
+          <h1>Loading Product...</h1>
           <p>Please wait while we retrieve the product details.</p>
         </main>
 
@@ -723,7 +723,7 @@ export default function ProductDetailsPage() {
         <Navbar />
 
         <main className="product-not-found">
-          <h2>{isNotFound ? "Product Not Found" : "Unable to Load Product"}</h2>
+          <h1>{isNotFound ? "Product Not Found" : "Unable to Load Product"}</h1>
 
           <p>{error || "The product you're looking for does not exist."}</p>
 

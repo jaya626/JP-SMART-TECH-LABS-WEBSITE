@@ -575,7 +575,7 @@
   text-align: center;
 }
 
-.product-not-found h2 {
+.product-not-found h1 {
   margin: 0 0 12px;
   color: var(--jp-heading);
   font-size: 28px;

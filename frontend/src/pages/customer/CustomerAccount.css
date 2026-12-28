@@ -85,7 +85,7 @@
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 1.5px;
-  color: #94a3b8;
+  color: var(--jp-light-text);
 }
 
 /* NAVIGATION */
@@ -223,7 +223,7 @@
 .account-breadcrumb {
   display: block;
   margin-bottom: 5px;
-  color: #94a3b8;
+  color: var(--jp-light-text);
   font-size: 11px;
   font-weight: 500;
 }
@@ -293,12 +293,12 @@
 .account-topbar-user span {
   display: block;
   margin-top: 4px;
-  color: #94a3b8;
+  color: var(--jp-light-text);
   font-size: 10px;
 }
 
 .account-topbar-profile > svg {
-  color: #94a3b8;
+  color: var(--jp-light-text);
 }
 
 /* CONTENT */
@@ -650,7 +650,7 @@
 
 .account-stat-info p {
   margin: 0;
-  color: #94a3b8;
+  color: var(--jp-light-text);
   font-size: 10px;
 }
 
@@ -693,7 +693,7 @@
 
 .account-section-heading p {
   margin: 6px 0 0;
-  color: #94a3b8;
+  color: var(--jp-light-text);
   font-size: 11px;
 }
 
@@ -759,7 +759,7 @@
 .account-order-details span {
   display: block;
   margin-top: 6px;
-  color: #94a3b8;
+  color: var(--jp-light-text);
   font-size: 10px;
 }
 
@@ -836,7 +836,7 @@
 
 .account-profile-email {
   margin: 0;
-  color: #94a3b8;
+  color: var(--jp-light-text);
   font-size: 11px;
 }
 
@@ -857,7 +857,7 @@
 }
 
 .account-profile-info span {
-  color: #94a3b8;
+  color: var(--jp-light-text);
 }
 
 .account-profile-info strong {
@@ -921,7 +921,7 @@
 
 .account-activity-card p {
   margin: 0;
-  color: #94a3b8;
+  color: var(--jp-light-text);
   font-size: 10px;
   line-height: 1.6;
 }
@@ -3355,6 +3355,10 @@ button.account-stat-card:hover {
   color: #4453c5;
 }
 
+[data-theme="dark"] :is(.order-status, .order-table-status):is(.pending, .confirmed) {
+  color: #a5b4fc;
+}
+
 .order-payment-status.pending {
   background: rgba(var(--jp-primary-rgb), 0.08);
   color: var(--jp-accent-text);
@@ -3393,13 +3397,13 @@ a.account-nav-item {
   gap: 7px;
   padding: 8px 12px;
   border-radius: 8px;
-  background: #25d366;
+  background: #0f7a3f;
   color: #ffffff;
   font-size: 11px;
 }
 
 .account-help-card a.account-whatsapp-link:hover {
-  background: #1ebe5b;
+  background: #0c6534;
 }
 
 /* Topbar shortcuts */
@@ -3468,7 +3472,7 @@ a.account-nav-item {
 .profile-field-hint {
   display: block;
   margin-top: 6px;
-  color: #94a3b8;
+  color: var(--jp-light-text);
   font-size: 11px;
 }
 

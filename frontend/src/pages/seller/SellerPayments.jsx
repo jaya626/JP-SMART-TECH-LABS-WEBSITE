@@ -63,7 +63,7 @@ const toViewTransaction = (payment) => ({
   method: payment.payment_method ? titleCase(payment.payment_method) : "—",
   date: payment.paid_at || payment.created_at,
   amount: Number(payment.amount_paise || 0),
-  fee: Number(payment.fee_paise || 0) + Number(payment.tax_on_fee_paise || 0),
+  fee: Number(payment.fee_paise || 0), // includes GST
   status: STATUS_LABELS[payment.payment_status] || titleCase(payment.payment_status),
   gateway: payment.payment_provider ? titleCase(payment.payment_provider) : "Razorpay",
   reference: payment.razorpay_payment_id || "—",
@@ -350,6 +350,7 @@ function SellerPayments() {
               <div className="payments-filter">
                 <Filter size={15} />
                 <select
+                  aria-label="Filter by payment status"
                   value={statusFilter}
                   onChange={(event) => setStatusFilter(event.target.value)}
                 >

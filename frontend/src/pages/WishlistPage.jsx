@@ -465,9 +465,9 @@ export default function WishlistPage() {
           <section className="shop-toolbar">
 
             <div className="shop-toolbar-title">
-              <h2>
+              <h1>
                 MY WISHLIST <span>COLLECTION</span>
-              </h2>
+              </h1>
 
               <p>Your favourite products in one place</p>
             </div>

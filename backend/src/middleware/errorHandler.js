@@ -1,4 +1,12 @@
+const { MulterError } = require("multer");
 const env = require("../config/env");
+
+// A rejected upload is the sender's mistake, not a server fault.
+const UPLOAD_MESSAGES = {
+    LIMIT_FILE_SIZE: "The file is too large",
+    LIMIT_FILE_COUNT: "Too many files",
+    LIMIT_UNEXPECTED_FILE: "Too many files, or a file in an unexpected field"
+};
 
 const errorHandler = (err, req, res, next) => {
 
@@ -17,6 +25,11 @@ const errorHandler = (err, req, res, next) => {
     ) {
         statusCode = 400;
         message = "Invalid JSON request body";
+    }
+
+    if (err instanceof MulterError) {
+        statusCode = 400;
+        message = UPLOAD_MESSAGES[err.code] || "Invalid file upload";
     }
 
     // Validate HTTP status code

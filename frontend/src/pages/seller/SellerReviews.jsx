@@ -68,7 +68,7 @@ const formatDate = (date) => formatDateTime(date);
 
 function RatingStars({ rating, size = 15 }) {
   return (
-    <div className="review-stars" aria-label={`${rating} out of 5 stars`}>
+    <div className="review-stars" role="img" aria-label={`${rating} out of 5 stars`}>
       {[1, 2, 3, 4, 5].map((star) => (
         <Star
           key={star}
@@ -483,6 +483,7 @@ function SellerReviews() {
           <div className="reviews-filter-control">
             <Filter size={14} />
             <select
+              aria-label="Filter by rating"
               value={ratingFilter}
               onChange={(event) => setRatingFilter(event.target.value)}
             >
@@ -497,6 +498,7 @@ function SellerReviews() {
 
           <div className="reviews-filter-control">
             <select
+              aria-label="Filter by status"
               value={statusFilter}
               onChange={(event) => setStatusFilter(event.target.value)}
             >
@@ -510,6 +512,7 @@ function SellerReviews() {
 
           <div className="reviews-filter-control sort-control">
             <select
+              aria-label="Sort reviews"
               value={sortOrder}
               onChange={(event) => setSortOrder(event.target.value)}
             >

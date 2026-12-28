@@ -66,6 +66,8 @@ const handleEvent = async (event) => {
         p_payment_method: payment.method || "other",
         p_metadata: {
             amount: payment.amount,
+            fee: payment.fee || 0,
+            tax: payment.tax || 0,
             bank: payment.bank || null,
             wallet: payment.wallet || null,
             vpa: payment.vpa || null,

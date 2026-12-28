@@ -536,6 +536,7 @@ export default function SellerCustomStudio() {
           <div className="custom-filter">
             <Filter size={16} />
             <select
+              aria-label="Filter by status"
               value={statusFilter}
               onChange={(event) => setStatusFilter(event.target.value)}
             >

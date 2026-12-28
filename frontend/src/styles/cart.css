@@ -381,7 +381,7 @@
 .jp-summary-row .jp-shipping-text {
   max-width: 145px;
 
-  color: var(--jp-accent-text);
+  color: #ff8a4c;
 
   font-size: 10px;
   font-weight: 700;
@@ -584,7 +584,7 @@
 
 /* EMPTY HEADING */
 
-.jp-empty-cart h2 {
+.jp-empty-cart h1 {
   margin-bottom: 10px;
 
   color: var(--jp-heading);
@@ -772,7 +772,7 @@
     height: 68px;
   }
 
-  .jp-empty-cart h2 {
+  .jp-empty-cart h1 {
     font-size: 24px;
   }
 

@@ -278,7 +278,7 @@ function Navbar() {
         <div className="navbar-actions">
 
           {/* BULK ORDER */}
-          <Link to="/bulk-order" className="navbar-bulk-btn" onClick={closeMenus}>
+          <Link to="/bulk-order" className="navbar-bulk-btn" aria-label="Bulk order" onClick={closeMenus}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M3 7.5 12 3l9 4.5-9 4.5-9-4.5Z" />
               <path d="m3 12 9 4.5 9-4.5" />

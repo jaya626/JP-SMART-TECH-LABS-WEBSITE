@@ -413,7 +413,7 @@ function SellerSettings() {
 
                 <div className="settings-field">
                   <label>Email Address</label>
-                  <input type="email" value={profile.email} readOnly disabled />
+                  <input type="email" aria-label="Email address" value={profile.email} readOnly disabled />
                   <small className="settings-field-hint">
                     Your login email. Contact support to change it.
                   </small>

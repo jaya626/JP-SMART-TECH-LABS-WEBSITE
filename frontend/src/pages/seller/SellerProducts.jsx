@@ -965,6 +965,7 @@ const SellerProducts = () => {
           </div>
 
           <select
+            aria-label="Filter by category"
             value={categoryFilter}
             onChange={(event) => setCategoryFilter(event.target.value)}
             className="product-filter"
@@ -978,6 +979,7 @@ const SellerProducts = () => {
           </select>
 
           <select
+            aria-label="Filter by status"
             value={statusFilter}
             onChange={(event) => setStatusFilter(event.target.value)}
             className="product-filter"
