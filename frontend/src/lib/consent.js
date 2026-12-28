@@ -3,15 +3,15 @@
 // Essential: always on, needed for the site to work (sign-in cookies,
 //   security checks, guest cart, payments).
 // Preferences: remembers choices such as light or dark theme.
-// Analytics: not used today. Any analytics added later must wait for
-//   hasConsent("analytics") or onConsent("analytics", ...).
+// Analytics: Google Analytics, loaded by lib/analytics.js. Anything added
+//   later must also wait for hasConsent("analytics") or onConsent(...).
 //
 // The choice is kept in this browser (localStorage) and can be changed
 // at any time from "Cookie settings" in the footer.
 
 export const CONSENT_KEY = "jp_cookie_consent";
 // Bump when the categories change so visitors are asked again.
-export const CONSENT_VERSION = 1;
+export const CONSENT_VERSION = 2; // 2: Google Analytics added
 export const CONSENT_EVENT = "jp:consent-change";
 export const OPEN_SETTINGS_EVENT = "jp:open-cookie-settings";
 

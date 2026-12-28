@@ -7,7 +7,7 @@ import "../styles/terms-conditions.css";
 import "../styles/privacy-policy.css";
 
 const CONTACT_EMAIL = "jpsmarttechlabs@gmail.com";
-const LAST_UPDATED = "28 December 2026";
+const LAST_UPDATED = "29 December 2026";
 
 // Written for the site as it works today: update it when a new service
 // provider, tracker or kind of personal data is added.
@@ -45,18 +45,18 @@ const sections = [
       "To meet legal, tax and accounting obligations, and to prevent fraud and misuse.",
     ],
     ending:
-      "We do not sell your personal data, and we do not use advertising or tracking cookies.",
+      "We do not sell your personal data, and we do not use advertising cookies. We use analytics cookies only if you allow them.",
   },
   {
     id: "cookies",
     title: "Cookies & Local Storage",
     paragraphs: [
-      "We do not use advertising, analytics or third-party tracking cookies. On your first visit we ask which optional cookies you allow, and you can change your choice at any time with \"Cookie settings\" at the bottom of every page.",
+      "We do not use advertising cookies. Analytics cookies are used only if you allow them. On your first visit we ask which optional cookies you allow, and you can change your choice at any time with \"Cookie settings\" at the bottom of every page.",
     ],
     bullets: [
       "Essential (always on): secure sign-in cookies that keep you signed in and protect your account (jp_at, jp_rt and jp_csrf, set by our API and not readable by page scripts); your guest cart and sign-in details in your browser's storage; Cloudflare Turnstile security checks; and Razorpay when you pay.",
       "Preferences (only if you allow them): your light or dark theme, and your cart and wishlist counts for the current browser tab.",
-      "Analytics (only if you allow them): not used at present. If we add analytics, it will stay off unless you allow it.",
+      "Analytics (only if you allow them): Google Analytics, loaded through Google Tag Manager, sets the _ga cookies and tells us which pages are visited, how visitors reach us, and their device type and approximate location. If you turn it off, it stops and we delete these cookies.",
     ],
     ending:
       "If you refuse preferences, the site still works; it simply forgets those choices when you leave. Sign-in cookies last for your browser session, or up to 30 days if you tick \"Remember me\", and are removed when you log out.",
@@ -70,7 +70,7 @@ const sections = [
       "Supabase: our database, sign-in and file storage provider.",
       "Razorpay: online payments and refunds.",
       "Resend: sending our service emails.",
-      "Google: only if you choose \"Sign in with Google\".",
+      "Google: when you choose \"Sign in with Google\", and for visit statistics (Google Analytics) if you allow analytics cookies.",
       "OpenStreetMap (Nominatim): turns your location into an address, only when you use \"use my location\".",
       "Cloudflare: CAPTCHA checks, if enabled.",
       "Courier partners: your name, phone number and delivery address, when an order is sent by courier. While we deliver orders ourselves, this information stays with us.",

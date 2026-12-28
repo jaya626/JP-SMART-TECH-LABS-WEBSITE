@@ -26,7 +26,7 @@ const CATEGORIES = [
   {
     id: "analytics",
     title: "Analytics",
-    text: "Help us see which pages are useful. We do not use analytics today; if we add it, it stays off unless you allow it here.",
+    text: "Help us see which pages are useful. Uses Google Analytics, and stays off unless you allow it.",
   },
 ];
 
@@ -107,7 +107,8 @@ export default function CookieConsent() {
         </h2>
         <p id={textId} className="jp-consent__text">
           We use essential cookies to run the shop. With your permission we also
-          remember preferences such as your theme. Nothing optional is stored until
+          remember preferences such as your theme, and use Google Analytics to see
+          which pages are useful. Nothing optional is stored until
           you choose. Read more in our{" "}
           <Link to="/privacy-policy#cookies" onClick={close}>
             privacy policy
