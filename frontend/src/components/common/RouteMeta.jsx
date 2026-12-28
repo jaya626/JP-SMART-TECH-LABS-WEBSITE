@@ -14,7 +14,7 @@ const PAGES = [
   ["/", "Custom 3D Printing, Smart Products & Automation", DEFAULT_DESCRIPTION],
   ["/shop", "Shop 3D Printed Products", "Shop precision 3D printed parts, kits and smart products made in India."],
   ["/customize", "Customize Your 3D Print", "Upload an STL file, choose material, colour and infill, and get an instant 3D printing estimate."],
-  ["/bulk-order", "Bulk Orders", "Bulk 3D printing and product orders from 20 pieces, with GST invoices and business pricing."],
+  ["/bulk-order", "Bulk Orders", "Bulk 3D printing and product orders from 20 pieces, with business pricing and an invoice for every order."],
   ["/services", "Our Services", "3D printing, prototyping, product design and automation services."],
   ["/materials", "3D Printing Materials", "Compare PLA, ABS, PETG, Nylon, TPU and Resin for your 3D prints."],
   ["/gallery", "Project Gallery", "See 3D printed projects and products made by JP Smart Tech Labs."],

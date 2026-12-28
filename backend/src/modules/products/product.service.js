@@ -8,6 +8,7 @@ const {
     withoutCustomizationColumn,
     selectWithCustomization
 } = require("./product-customization");
+const { getAvailableStock } = require("../../utils/stock");
 
 // Sort options for product listings.
 // Every option ends with "id" so the order is stable across pages:
@@ -552,7 +553,13 @@ const getProductById = async (id, isAdmin = false) => {
         throw new ApiError(404, "Product not found");
     }
 
-    return attachImageUrls(data);
+    const stock = await getAvailableStock([data.id]);
+
+    return {
+        ...attachImageUrls(data),
+        // null: stock is not tracked, so there is no limit.
+        available_quantity: stock[data.id] ?? null
+    };
 };
 
 // ==========================================

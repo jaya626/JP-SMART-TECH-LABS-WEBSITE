@@ -6,4 +6,10 @@ export const getPromoBanners = async () => {
   return Array.isArray(response.data?.data) ? response.data.data : [];
 };
 
-export default { getPromoBanners };
+// Facts about the store that public pages may state: { gstInvoices: bool }.
+export const getStoreInfo = async () => {
+  const response = await api.get("/promotions/store");
+  return response.data?.data || {};
+};
+
+export default { getPromoBanners, getStoreInfo };

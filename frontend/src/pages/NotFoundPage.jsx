@@ -4,10 +4,12 @@ import { Home, ShoppingBag, Upload } from "lucide-react";
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 import useDocumentTitle from "../hooks/useDocumentTitle";
+import useNoIndex from "../hooks/useNoIndex";
 import "../styles/not-found.css";
 
 function NotFoundPage() {
   useDocumentTitle("Page Not Found");
+  useNoIndex();
 
   return (
     <>

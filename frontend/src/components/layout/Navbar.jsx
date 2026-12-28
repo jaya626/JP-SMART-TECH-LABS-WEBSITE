@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import useShopCountsStore from "../../store/shopCountsStore";
 import useAuthSession from "../../hooks/useAuthSession";
+import { usesSellerPortal } from "../../services/api";
 import { logoutUser } from "../../services/authService";
 import { NavLink, Link, useLocation, useNavigate } from "react-router-dom";
 import ThemeToggle from "../common/ThemeToggle";
@@ -105,7 +106,7 @@ function Navbar() {
     "Account";
   const displayEmail = session?.profile?.email || session?.user?.email || "";
   const initial = displayName.charAt(0).toUpperCase();
-  const menuLinks = accountLinks[userRole] || [];
+  const menuLinks = accountLinks[usesSellerPortal(userRole) ? "seller" : userRole] || [];
 
   // Live counts for the signed-in customer (0 for guests and sellers).
   const cartCount = useShopCountsStore((state) => state.cartCount);
@@ -367,7 +368,7 @@ function Navbar() {
                         <span className="profile-welcome">{displayName}</span>
                         <p>
                           {displayEmail ||
-                            (userRole === "seller" ? "Seller account" : "Customer account")}
+                            (usesSellerPortal(userRole) ? "Seller account" : "Customer account")}
                         </p>
                       </div>
                     </div>

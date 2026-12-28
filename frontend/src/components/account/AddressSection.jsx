@@ -23,6 +23,7 @@ import {
   setDefaultAddress as setDefaultAddressRequest,
 } from "../../services/accountService";
 import { getApiErrorMessage } from "../../services/api";
+import { isValidPhone, PHONE_MESSAGE } from "../../utils/phone";
 import {
   getCurrentPosition,
   reverseGeocode,
@@ -71,8 +72,7 @@ const hasCoordinates = (item) =>
 
 const validate = (form) => {
   if (form.fullName.trim().length < 2) return "Enter the full name for delivery.";
-  if (!/^\+?[0-9]{10,15}$/.test(form.phone.replace(/[\s\-()]/g, "")))
-    return "Enter a valid phone number (10 to 15 digits).";
+  if (!isValidPhone(form.phone)) return PHONE_MESSAGE;
   if (!form.addressLine1.trim()) return "Enter the street address.";
   if (!form.city.trim()) return "Enter the city.";
   if (!form.state.trim()) return "Enter the state.";

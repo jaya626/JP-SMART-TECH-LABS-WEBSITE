@@ -42,8 +42,7 @@ describe("registration input rules", () => {
     test.each([
         ["98765 43210", "+919876543210"],
         ["(987) 654-3210", "+919876543210"],
-        ["+91 98765 43210", "+919876543210"],
-        ["+14155550123", "+14155550123"]
+        ["+91 98765 43210", "+919876543210"]
     ])("normalizes phone %s to %s", async (phone, expected) => {
         const response = await request(app)
             .post("/register")

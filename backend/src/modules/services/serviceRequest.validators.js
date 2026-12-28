@@ -1,5 +1,7 @@
 const { body } = require("express-validator");
 
+const { INDIAN_MOBILE, PHONE_MESSAGE, compactPhone } = require("../../utils/phone");
+
 // Multipart forms send every field as text, so numbers are converted here.
 const optionalText = (field, max, label) =>
     body(field)
@@ -47,8 +49,9 @@ const createServiceRequestValidator = [
     body("phone")
         .optional({ values: "falsy" })
         .trim()
-        .matches(/^(\+91[\s-]?)?[6-9]\d{9}$/)
-        .withMessage("Enter a valid 10-digit mobile number"),
+        .customSanitizer(compactPhone)
+        .matches(INDIAN_MOBILE)
+        .withMessage(PHONE_MESSAGE),
 
     body("quantity")
         .optional({ values: "falsy" })

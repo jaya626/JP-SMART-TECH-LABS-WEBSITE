@@ -39,6 +39,7 @@ const toCouponRow = (input) => {
         minOrderPaise: "min_order_paise",
         maxUses: "max_uses",
         maxUsesPerUser: "max_uses_per_user",
+        firstOrderOnly: "first_order_only",
         startsAt: "starts_at",
         expiresAt: "expires_at",
         isActive: "is_active"
@@ -131,7 +132,17 @@ const fileMissingRequests = async (messages) => {
 
     if (error || !requests?.length) return 0;
 
-    const filed = (request) => messages.some((message) =>
+    // The inbox shows the latest 500 messages, so look the links up in the
+    // whole table: an old request must not be added again.
+    const { data: links, error: linkError } = await supabaseAdmin
+        .from("contact_messages")
+        .select("service_request_id")
+        .in("service_request_id", requests.map((request) => request.id));
+
+    if (linkError && !["PGRST204", "42703"].includes(linkError.code)) return 0;
+    const linked = new Set((links || []).map((row) => row.service_request_id));
+
+    const filed = (request) => linked.has(request.id) || messages.some((message) =>
         message.service_request_id === request.id ||
         (message.user_id === request.user_id && String(message.subject || "").endsWith(`: ${request.title}`.slice(0, 200)))
     );
@@ -166,6 +177,8 @@ const fileMissingRequests = async (messages) => {
             ({ error: insertError } = await supabaseAdmin.from("contact_messages").insert(row));
         }
 
+        // 23505: another request filed it a moment ago.
+        if (insertError?.code === "23505") continue;
         if (insertError) console.error("[INBOX] Request not filed:", insertError.code, insertError.message);
         else added += 1;
     }

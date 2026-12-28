@@ -22,7 +22,7 @@ const PEOPLE = [
   },
   {
     who: "Businesses",
-    need: "Batches of 20 or more, enclosures, fixtures and branded items, with GST invoices.",
+    need: "Batches of 20 or more, enclosures, fixtures and branded items, with business pricing.",
     path: "/bulk-order",
     action: "Bulk orders",
   },

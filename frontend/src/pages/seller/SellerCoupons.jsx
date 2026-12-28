@@ -37,6 +37,7 @@ const emptyForm = {
   maxDiscount: "",
   usageLimit: "",
   perCustomer: "1",
+  firstOrderOnly: false,
   startDate: "",
   expiryDate: "",
   status: "Active",
@@ -75,6 +76,7 @@ const toViewCoupon = (coupon) => {
     usageLimit: coupon.max_uses || 0,
     usedCount: coupon.usage_count || 0,
     perCustomer: coupon.max_uses_per_user || 1,
+    firstOrderOnly: Boolean(coupon.first_order_only),
     startDate: toDateInput(coupon.starts_at),
     expiryDate: toDateInput(coupon.expires_at),
     status: coupon.is_active ? "Active" : "Inactive",
@@ -173,6 +175,7 @@ export default function SellerCoupons() {
       maxDiscount: coupon.maxDiscount ? String(coupon.maxDiscount) : "",
       usageLimit: coupon.usageLimit ? String(coupon.usageLimit) : "",
       perCustomer: String(coupon.perCustomer),
+      firstOrderOnly: coupon.firstOrderOnly,
       startDate: coupon.startDate,
       expiryDate: coupon.expiryDate,
       status: coupon.status,
@@ -269,6 +272,10 @@ export default function SellerCoupons() {
       minOrderPaise: toPaise(minOrder),
       maxUses: usageLimit > 0 ? usageLimit : null,
       maxUsesPerUser: perCustomer,
+      // Sent only when it is on or was changed.
+      ...(form.firstOrderOnly || editingCoupon?.firstOrderOnly
+        ? { firstOrderOnly: form.firstOrderOnly }
+        : {}),
       startsAt: startOfDay(form.startDate),
       expiresAt: form.expiryDate ? endOfDay(form.expiryDate) : null,
       isActive: form.status === "Active",
@@ -765,6 +772,15 @@ export default function SellerCoupons() {
                     />
                   </div>
                 </div>
+
+                <label className="coupon-check">
+                  <input
+                    type="checkbox"
+                    checked={form.firstOrderOnly}
+                    onChange={(event) => updateField("firstOrderOnly", event.target.checked)}
+                  />
+                  First order only: refuse customers who have ordered before
+                </label>
 
                 <span className="coupon-field-hint">
                   Set total usage to 0 for unlimited coupon usage.

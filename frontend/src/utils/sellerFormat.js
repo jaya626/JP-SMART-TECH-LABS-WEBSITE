@@ -1,3 +1,5 @@
+import { safeCell } from "./csv";
+
 // Money and date helpers for the seller panel. Amounts are stored in paise.
 
 export const toPaise = (rupees) => {
@@ -45,8 +47,8 @@ export const downloadCsv = (filename, rows) => {
   if (!rows.length) return;
   const headers = Object.keys(rows[0]);
   const escape = (value) => {
-    const text = value === null || value === undefined ? "" : String(value);
-    return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+    const text = safeCell(value);
+    return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   };
   const csv = [headers.join(","), ...rows.map((row) => headers.map((h) => escape(row[h])).join(","))].join("\n");
   const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));

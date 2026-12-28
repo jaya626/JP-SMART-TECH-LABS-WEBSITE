@@ -114,6 +114,7 @@ const couponRules = (optional) => {
         body("minOrderPaise").optional().isInt({ min: 0 }).withMessage("Minimum order must be 0 or more").toInt(),
         body("maxUses").optional({ values: "null" }).isInt({ min: 1 }).withMessage("Usage limit must be at least 1").toInt(),
         body("maxUsesPerUser").optional().isInt({ min: 1, max: 100 }).withMessage("Uses per customer must be 1 to 100").toInt(),
+        body("firstOrderOnly").optional().isBoolean().withMessage("firstOrderOnly must be true or false").toBoolean(),
         body("startsAt").optional().isISO8601().withMessage("Start date is not valid"),
         body("expiresAt")
             .optional({ values: "null" })

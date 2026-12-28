@@ -9,6 +9,7 @@ const { supabaseAdmin } = require("../../database/supabase");
 const service = require("./serviceRequest.service");
 const { createServiceRequestValidator } = require("./serviceRequest.validators");
 const { uploadRequestFile } = require("./serviceRequest.upload");
+const { limitUpload } = require("../../middleware/uploadLimits");
 
 const router = express.Router();
 
@@ -37,6 +38,7 @@ router.get("/", async (req, res, next) => {
 router.post(
     "/",
     submitLimiter,
+    limitUpload,
     uploadRequestFile,
     createServiceRequestValidator,
     validateRequest,

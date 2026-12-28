@@ -2,6 +2,7 @@ import { queryClient } from "../lib/queryClient";
 import { catalogKeys } from "../queries/catalog";
 import { getProductById } from "./productService";
 import { requiredFields } from "../utils/customization";
+import { stockOf } from "../utils/stock";
 
 // ==========================================
 // GUEST CART (signed-out visitors)
@@ -153,6 +154,7 @@ export const buildGuestCart = async () => {
           : null,
         material: selection?.materials ? { id: selection.materials.id, name: selection.materials.name } : null,
         is_available: available,
+        available_quantity: stockOf(product?.available_quantity),
         needs_customization: needsCustomization,
         unit_price_paise: unit,
         line_total_paise: available ? unit * item.quantity : null,

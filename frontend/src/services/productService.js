@@ -6,9 +6,49 @@ import api from "./api";
 // ==========================================
 
 // Get all products with optional filters
+const NO_PRODUCTS = {
+  success: true,
+  data: [],
+  pagination: { page: 1, limit: 0, total: 0, totalPages: 0 },
+};
+
+// Punctuation never matches a product name, and some of it looks like an
+// attack to the firewall in front of the API.
+export const cleanSearch = (text) =>
+  String(text || "")
+    .replace(/[^\p{L}\p{M}\p{N}\s.&+-]/gu, " ")
+    .replace(/-{2,}/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
 export const getProducts = async (params = {}) => {
-  const response = await api.get("/products", { params });
-  return response.data;
+  if (!params.search) {
+    const response = await api.get("/products", { params });
+    return response.data;
+  }
+
+  const search = cleanSearch(params.search);
+  if (!search) return NO_PRODUCTS;
+  const request = { ...params, search };
+
+  try {
+    // No slow retries here: they are for a waking server, checked below.
+    const response = await api.get("/products", { params: request, _readRetries: Infinity });
+    return response.data;
+  } catch (error) {
+    if (error?.status) throw error;
+
+    // No answer at all: either the server is asleep, or the firewall in front
+    // of it refused the words typed. A plain request tells which.
+    await api.get("/products", { params: { page: 1, limit: 1 } });
+    try {
+      const response = await api.get("/products", { params: request, _readRetries: Infinity });
+      return response.data;
+    } catch (again) {
+      if (again?.status) throw again;
+      return NO_PRODUCTS;
+    }
+  }
 };
 
 // Get a single product by ID

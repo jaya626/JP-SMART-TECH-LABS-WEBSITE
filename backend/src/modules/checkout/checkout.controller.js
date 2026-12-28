@@ -1,6 +1,6 @@
 const checkoutService = require("./checkout.service");
 const { supabaseAdmin } = require("../../database/supabase");
-const { notifyOrderPlaced } = require("../../services/orderEmails");
+const { notifyOrderPlaced, notifyStoreOfNewOrder } = require("../../services/orderEmails");
 
 const send = (res, status, message, data) => res.status(status).json({ success: true, message, data });
 
@@ -28,6 +28,7 @@ const placeOrder = async (req, res, next) => {
         // Online orders are emailed once the payment is confirmed.
         if (req.body.paymentMethod === "cod") {
             notifyOrderPlaced(req.user.id, { ...order, payment_method: "cod" });
+            notifyStoreOfNewOrder({ ...order, payment_method: "cod" });
         }
 
         send(res, 201, "Order placed", order);
@@ -41,15 +42,23 @@ const verifyPayment = async (req, res, next) => {
     try {
         const result = await checkoutService.verifyPayment(req.user.id, req.params.orderId, req.body);
 
-        const { data: order } = await req.supabase
-            .from("orders")
-            .select("order_number, total_paise, payment_method")
-            .eq("id", req.params.orderId)
-            .maybeSingle();
+        // Razorpay's own message may have confirmed (and emailed) it first.
+        const { first_confirmation: first, ...answer } = result;
 
-        if (order) notifyOrderPlaced(req.user.id, order);
+        if (first) {
+            const { data: order } = await req.supabase
+                .from("orders")
+                .select("order_number, total_paise, payment_method")
+                .eq("id", req.params.orderId)
+                .maybeSingle();
 
-        send(res, 200, "Payment confirmed", result);
+            if (order) {
+                notifyOrderPlaced(req.user.id, order);
+                notifyStoreOfNewOrder(order);
+            }
+        }
+
+        send(res, 200, "Payment confirmed", answer);
     } catch (error) {
         next(error);
     }

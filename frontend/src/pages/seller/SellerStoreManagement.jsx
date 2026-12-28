@@ -104,6 +104,9 @@ const toViewLocation = (zone) => ({
 export default function SellerStoreManagement() {
   const [activeTab, setActiveTab] = useState("payments");
   const [payments, setPayments] = useState([]);
+  // Largest Cash on Delivery order in rupees, as typed ("" = no limit).
+  const [codMax, setCodMax] = useState("");
+  const [savedCodMax, setSavedCodMax] = useState(null);
   const [filaments, setFilaments] = useState([]);
   const [locations, setLocations] = useState([]);
   // Shipping charge in rupees, as typed (saved in paise).
@@ -128,6 +131,8 @@ export default function SellerStoreManagement() {
     try {
       const [settings, zones] = await Promise.all([getStoreSettings(), getDeliveryZones()]);
       setPayments(settings.payment_methods?.methods || []);
+      setSavedCodMax(settings.payment_methods?.codMaxPaise || null);
+      setCodMax(settings.payment_methods?.codMaxPaise ? String(settings.payment_methods.codMaxPaise / 100) : "");
       setShipping({
         charge: String(Number(settings.shipping?.chargePaise || 0) / 100),
         freeAbove: settings.shipping?.freeAbovePaise ? String(Number(settings.shipping.freeAbovePaise) / 100) : "",
@@ -183,11 +188,37 @@ export default function SellerStoreManagement() {
     try {
       const saved = await saveStoreSetting("payment_methods", {
         methods: next.map(({ id: methodId, enabled }) => ({ id: methodId, enabled })),
+        codMaxPaise: savedCodMax || 0,
       });
       setPayments(saved.methods || next);
       showNotice("Payment method setting updated.");
     } catch (error) {
       showError(error, "Unable to update the payment methods.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const saveCodMax = async (event) => {
+    event.preventDefault();
+    const rupees = Number(codMax || 0);
+
+    if (!Number.isFinite(rupees) || rupees < 0 || rupees > 100000) {
+      showNotice("Enter an amount between ₹0 and ₹1,00,000.", "error");
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const saved = await saveStoreSetting("payment_methods", {
+        methods: payments.map(({ id, enabled }) => ({ id, enabled })),
+        codMaxPaise: rupees > 0 ? Math.round(rupees * 100) : 0,
+      });
+      setSavedCodMax(saved.codMaxPaise || null);
+      setCodMax(saved.codMaxPaise ? String(saved.codMaxPaise / 100) : "");
+      showNotice("Cash on Delivery limit saved.");
+    } catch (error) {
+      showError(error, "Unable to save the Cash on Delivery limit.");
     } finally {
       setSaving(false);
     }
@@ -521,6 +552,30 @@ export default function SellerStoreManagement() {
               </div>
             ))}
           </div>
+
+          <form className="store-shipping-form" onSubmit={saveCodMax}>
+            <div className="store-form-grid">
+              <label>Largest Cash on Delivery order (₹)
+                <input
+                  type="number"
+                  min="0"
+                  max="100000"
+                  step="1"
+                  value={codMax}
+                  onChange={(e) => setCodMax(e.target.value)}
+                  placeholder="Optional, leave empty for no limit"
+                />
+              </label>
+            </div>
+            <p className="store-cod-note">
+              A customer can also have at most 3 Cash on Delivery orders waiting for your confirmation.
+            </p>
+            <div className="store-modal-actions">
+              <button type="submit" className="store-primary-button" disabled={saving}>
+                <Save size={16} /> {saving ? "Saving..." : "Save Limit"}
+              </button>
+            </div>
+          </form>
         </section>
       )}
 

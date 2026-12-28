@@ -6,6 +6,7 @@ const {
     isComplete,
     selectWithCustomization
 } = require("../products/product-customization");
+const { getAvailableStock } = require("../../utils/stock");
 const files = require("./customization.files");
 
 // Current price and availability of one cart line.
@@ -183,7 +184,11 @@ const getCart = async (supabase, userId) => {
         throw new ApiError(500, "Unable to retrieve cart items");
     }
 
-    const describedItems = await withPreviews(userId, (items || []).map(describeCartItem));
+    const stock = await getAvailableStock((items || []).map((item) => item.product_id));
+    const describedItems = await withPreviews(userId, (items || []).map((item) => ({
+        ...describeCartItem(item),
+        available_quantity: stock[item.product_id] ?? null
+    })));
     const availableItems = describedItems.filter((item) => item.is_available);
 
     return {
@@ -291,6 +296,34 @@ const checkCartProduct = async (supabase, productId, materialId) => {
     return { price: finalPrice, fields: requiredFields(product) };
 };
 
+// Refuses more units than the store has, counting the customer's other
+// cart lines of the same product (another material, for example).
+const checkStock = async (supabase, cartId, productId, quantity, exceptItemId = null) => {
+    const available = (await getAvailableStock([productId]))[productId];
+    if (available === undefined) return;
+
+    const { data, error } = await supabase
+        .from("cart_items")
+        .select("id, quantity")
+        .eq("cart_id", cartId)
+        .eq("product_id", productId);
+
+    if (error) {
+        console.error("[CART STOCK CHECK ERROR]:", error);
+        throw new ApiError(500, "Unable to check your cart");
+    }
+
+    const inCart = (data || [])
+        .filter((item) => item.id !== exceptItemId)
+        .reduce((total, item) => total + item.quantity, 0);
+
+    if (quantity + inCart <= available) return;
+
+    throw new ApiError(400, available === 0
+        ? "This product is out of stock"
+        : `Only ${available} left in stock${inCart ? `, and ${inCart} already in your cart` : ""}`);
+};
+
 // ==========================================
 // FIND EXISTING CART ITEM
 // Plain lines only: personalised lines are never combined, each one
@@ -350,6 +383,8 @@ const addItem = async (
     }
 
     const cart = await getOrCreateCart(supabase, userId);
+
+    await checkStock(supabase, cart.id, productId, quantity);
 
     const existingItem = await findCartItem(
         supabase,
@@ -449,6 +484,7 @@ const addCustomItem = async (
     });
 
     const cart = await getOrCreateCart(supabase, userId);
+    await checkStock(supabase, cart.id, productId, quantity);
     const items = [];
 
     try {
@@ -500,6 +536,18 @@ const updateItemQuantity = async (
     }
 
     const cart = await getOrCreateCart(supabase, userId);
+
+    const { data: current } = await supabase
+        .from("cart_items")
+        .select("product_id, quantity")
+        .eq("id", itemId)
+        .eq("cart_id", cart.id)
+        .maybeSingle();
+
+    // Fewer units are always fine, also when the stock has dropped.
+    if (current && quantity > current.quantity) {
+        await checkStock(supabase, cart.id, current.product_id, quantity, itemId);
+    }
 
     const { data, error } = await supabase
         .from("cart_items")

@@ -1,5 +1,6 @@
 const { supabaseAdmin } = require("../../database/supabase");
 const ApiError = require("../../utils/ApiError");
+const { notifyStoreOfEnquiry } = require("../../services/orderEmails");
 
 // Public submissions are inserted with the service role: the table has no
 // INSERT policy, so visitors can never write to it directly.
@@ -28,6 +29,8 @@ const createContactMessage = async ({
         console.error("[CREATE CONTACT MESSAGE ERROR]:", error.code, error.message);
         throw new ApiError(500, "Unable to send your message. Please try again.");
     }
+
+    notifyStoreOfEnquiry({ name, subject });
 
     return { created: true };
 };
@@ -106,6 +109,8 @@ const fileRequestInInbox = async ({ request, user, input }) => {
         }
 
         if (error) console.error("[INBOX] Request not filed:", error.code, error.message);
+
+        notifyStoreOfEnquiry(row);
     } catch (error) {
         console.error("[INBOX] Request not filed:", error?.message);
     }

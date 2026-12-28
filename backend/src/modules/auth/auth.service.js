@@ -5,6 +5,7 @@ const {
 } = require("../../database/supabase");
 
 const crypto = require("crypto");
+const validator = require("validator");
 
 const ApiError = require("../../utils/ApiError");
 const env = require("../../config/env");
@@ -164,6 +165,33 @@ const PENDING_VERIFICATION_MESSAGE =
 const EXISTING_ACCOUNT_MESSAGE =
     "An account with this email already exists. Please log in instead.";
 
+// Accounts made before December 2026 were saved without Gmail's dots and
+// "+tag" (john.doe@gmail.com as johndoe@gmail.com). Returns that older form,
+// or null when it is the same address.
+const olderEmailForm = (email) => {
+    const older = validator.normalizeEmail(email);
+    return older && older !== email ? older : null;
+};
+
+// The address an account is saved under: as typed, or in its older form.
+const savedEmail = async (email) => {
+    const older = olderEmailForm(email);
+    if (!older) return email;
+
+    const { data, error } = await supabaseAdmin
+        .from("profiles")
+        .select("email")
+        .in("email", [email, older]);
+
+    if (error) {
+        console.error("[AUTH LOOKUP ERROR]:", error.code, error.message);
+        return email;
+    }
+
+    const saved = (data || []).map((profile) => profile.email);
+    return !saved.includes(email) && saved.includes(older) ? older : email;
+};
+
 const findAuthUserByEmail = async (email) => {
     const { data: profile, error } = await supabaseAdmin
         .from("profiles")
@@ -226,10 +254,13 @@ const cleanUpUnfinishedSignup = async (userId) => {
 
 const registerCustomer = async ({
     fullName,
-    email,
+    email: typedEmail,
     phone,
     password
 }) => {
+    // The same mailbox may already have an account in the older form.
+    const email = await savedEmail(typedEmail);
+
     if (!isEmailConfigured()) {
         return registerWithSupabaseEmail({ fullName, email, phone, password });
     }
@@ -455,7 +486,9 @@ const issueVerificationEmail = async ({ email, password }) => {
     return true;
 };
 
-const resendVerification = async ({ email, password }) => {
+const resendVerification = async ({ email: typedEmail, password }) => {
+    const email = await savedEmail(typedEmail);
+
     if (!isEmailConfigured()) {
         const { error } = await createSupabaseAuthClient().auth.resend({
             type: "signup",
@@ -478,6 +511,10 @@ const resendVerification = async ({ email, password }) => {
 // CUSTOMER / SELLER LOGIN
 // ==========================================
 
+// Admins work in the seller panel.
+const canUsePortal = (role, portal) =>
+    role === portal || (role === "admin" && portal === "seller");
+
 const loginCustomer = async ({
     email,
     password,
@@ -489,11 +526,18 @@ const loginCustomer = async ({
 
     const authClient = createSupabaseAuthClient();
 
-    const { data, error } =
+    let { data, error } =
         await authClient.auth.signInWithPassword({
             email,
             password
         });
+
+    // Both forms can have an account (one made with Google): try the older
+    // one when the password does not fit the address as typed.
+    const older = olderEmailForm(email);
+    if (error?.code === "invalid_credentials" && older) {
+        ({ data, error } = await authClient.auth.signInWithPassword({ email: older, password }));
+    }
 
     // Supabase only reports an unconfirmed email after the password matched.
     if (error?.code === "email_not_confirmed") {
@@ -528,7 +572,7 @@ const loginCustomer = async ({
         throw profileError;
     }
 
-    if (profile.role !== expectedRole) {
+    if (!canUsePortal(profile.role, expectedRole)) {
         await supabaseAdmin.auth.admin.signOut(
             data.session.access_token,
             "local"
@@ -670,7 +714,9 @@ const requestPasswordResetWithSupabase = async (email) => {
 
 // The link in the email goes straight to /reset-password?token=..., so it
 // does not depend on Supabase's mailer or its redirect URL list.
-const requestPasswordReset = async (email) => {
+const requestPasswordReset = async (typedEmail) => {
+    const email = await savedEmail(typedEmail);
+
     if (!isEmailConfigured()) {
         await requestPasswordResetWithSupabase(email);
         return { message: RESET_REQUEST_MESSAGE };
@@ -1031,7 +1077,7 @@ const completeGoogleSignIn = async ({ code, codeVerifier, accountType = "custome
         throw profileError;
     }
 
-    if (profile.role !== accountType) {
+    if (!canUsePortal(profile.role, accountType)) {
         await supabaseAdmin.auth.admin
             .signOut(session.access_token, "local")
             .catch(() => {});

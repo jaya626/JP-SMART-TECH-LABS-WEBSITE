@@ -141,8 +141,9 @@ const TurnstileWidget = forwardRef(function TurnstileWidget({ onToken }, ref) {
 
       {status === "error" && (
         <p className="turnstile-error" role="alert">
-          The security check couldn&apos;t finish. Check your connection, or
-          allow this site in your ad or tracker blocker, then{" "}
+          The security check couldn&apos;t finish. If you opened this page inside
+          Instagram, Facebook or another app, open it in Chrome or your usual
+          browser. Otherwise check your connection or ad blocker, then{" "}
           <button type="button" className="turnstile-retry" onClick={retry}>
             try again
           </button>

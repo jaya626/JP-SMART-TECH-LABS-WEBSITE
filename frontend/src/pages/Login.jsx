@@ -12,6 +12,7 @@ import {
   isSessionExpired,
   isUsableSession,
   saveAuthSession,
+  usesSellerPortal,
 } from "../services/api";
 import {
   beginGoogleSignIn,
@@ -40,7 +41,7 @@ const getPostLoginPath = (from, role) => {
   const requestedPath = getSafeRedirectPath(from);
   const isSellerPath = requestedPath?.startsWith("/seller");
 
-  return requestedPath && isSellerPath === (role === "seller")
+  return requestedPath && isSellerPath === usesSellerPortal(role)
     ? requestedPath
     : getHomePathForRole(role);
 };
@@ -140,7 +141,7 @@ export default function Login() {
       }
 
       // Check the trusted role returned by the backend.
-      if (profile.role !== role) {
+      if ((usesSellerPortal(profile.role) ? "seller" : profile.role) !== role) {
         throw new Error(
           "Your account does not have permission to access this login portal."
         );
@@ -150,7 +151,7 @@ export default function Login() {
         throw new Error("Your account is inactive.");
       }
 
-      if (!["customer", "seller"].includes(profile.role)) {
+      if (!["customer", "seller", "admin"].includes(profile.role)) {
         throw new Error("This account type is not supported.");
       }
 

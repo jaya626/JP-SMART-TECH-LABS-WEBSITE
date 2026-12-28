@@ -16,6 +16,8 @@ const crypto = require("crypto");
 
 const { CSRF_COOKIE, CSRF_HEADER, readCookies, hasSessionCookie } = require("../config/cookies");
 
+const { bearerToken } = require("../utils/session");
+
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 const NO_TOKEN_NEEDED = [
@@ -42,7 +44,7 @@ const csrfProtection = ({ isAllowedOrigin }) => (req, res, next) => {
     const origin = req.get("origin");
     if (origin && !isAllowedOrigin(origin)) return refuse(res);
 
-    if (req.headers.authorization || !hasSessionCookie(req)) return next();
+    if (bearerToken(req) || !hasSessionCookie(req)) return next();
     if (NO_TOKEN_NEEDED.some((pattern) => pattern.test(req.path))) return next();
 
     const cookie = readCookies(req)[CSRF_COOKIE];

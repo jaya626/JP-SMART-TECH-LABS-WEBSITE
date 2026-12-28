@@ -59,6 +59,23 @@ export default function CookieConsent() {
     return () => window.removeEventListener(OPEN_SETTINGS_EVENT, show);
   }, []);
 
+  // Room under the page for the panel, so it never hides the last buttons
+  // or the end of the footer.
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!open || !panel) return undefined;
+    const makeRoom = () => {
+      document.body.style.paddingBottom = `${panel.offsetHeight + 24}px`;
+    };
+    makeRoom();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(makeRoom);
+    observer?.observe(panel);
+    return () => {
+      observer?.disconnect();
+      document.body.style.paddingBottom = "";
+    };
+  }, [open]);
+
   // Move focus into the panel when the visitor opened it themselves.
   useEffect(() => {
     if (open && openedFromSettings.current) panelRef.current?.focus();
@@ -90,7 +107,7 @@ export default function CookieConsent() {
   return (
     <section
       ref={panelRef}
-      className="jp-consent"
+      className={`jp-consent${customizing ? "" : " is-short"}`}
       role="dialog"
       aria-modal="false"
       aria-labelledby={titleId}
@@ -107,9 +124,8 @@ export default function CookieConsent() {
         </h2>
         <p id={textId} className="jp-consent__text">
           We use essential cookies to run the shop. With your permission we also
-          remember preferences such as your theme, and use Google Analytics to see
-          which pages are useful. Nothing optional is stored until
-          you choose. Read more in our{" "}
+          remember your theme and use Google Analytics. Nothing optional is
+          stored until you choose. Read our{" "}
           <Link to="/privacy-policy#cookies" onClick={close}>
             privacy policy
           </Link>

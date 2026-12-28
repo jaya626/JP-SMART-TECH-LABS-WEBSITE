@@ -10,6 +10,7 @@ import {
   QUOTE_FILE_EXTENSIONS,
   submitQuoteRequest,
 } from "../../services/quoteService";
+import { isTotalTooLarge, TOTAL_UPLOAD_MESSAGE } from "../../utils/uploadLimits";
 
 const SERVICES = [
   ["3d-model-printing", "3D model printing"],
@@ -97,6 +98,7 @@ export default function QuoteRequestForm({
     if (fields.requiredDate && fields.requiredDate < todayIso()) next.requiredDate = "Pick today or a later date.";
     if (fields.budgetRupees !== "" && !(Number(fields.budgetRupees) >= 0)) next.budgetRupees = "Enter a valid amount.";
     if (file && file.size > MAX_QUOTE_FILE_BYTES) next.file = "The file must be 20 MB or smaller.";
+    if (attachedFiles?.length && isTotalTooLarge(attachedFiles)) next.file = TOTAL_UPLOAD_MESSAGE;
 
     return next;
   };

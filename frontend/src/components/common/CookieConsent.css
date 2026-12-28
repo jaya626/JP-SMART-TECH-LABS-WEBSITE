@@ -161,21 +161,32 @@
   color: var(--jp-primary-hover);
 }
 
-@media (max-width: 480px) {
+/* Phones: a short strip, so the page behind stays usable. */
+@media (max-width: 600px) {
   .jp-consent {
     left: 8px;
     right: 8px;
     bottom: 8px;
-    padding: 16px;
+    padding: 12px;
   }
 
-  .jp-consent__btn--primary,
-  .jp-consent__btn--secondary {
-    flex: 1 1 calc(50% - 4px);
+  .jp-consent.is-short .jp-consent__title {
+    display: none;
+  }
+
+  .jp-consent.is-short .jp-consent__text {
+    font-size: var(--jp-text-xs);
+    line-height: 1.45;
+  }
+
+  .jp-consent__actions {
+    gap: 6px;
+    margin-top: 10px;
+  }
+
+  .jp-consent__btn {
+    flex: 1 1 auto;
     padding: 0 10px;
-  }
-
-  .jp-consent__btn--ghost {
-    flex: 1 1 100%;
+    font-size: var(--jp-text-xs);
   }
 }

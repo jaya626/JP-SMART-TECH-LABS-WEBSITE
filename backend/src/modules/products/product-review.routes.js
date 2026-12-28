@@ -15,6 +15,7 @@ const {
     removeReviewMedia,
     withMediaUrls
 } = require("./review-media");
+const { limitUpload } = require("../../middleware/uploadLimits");
 
 // Product reviews (migration 035). Writes go through database functions
 // that only accept customers who received the product. Reviews can carry
@@ -108,6 +109,7 @@ router.post(
     reviewLimiter,
     authenticate,
     authorize("customer"),
+    limitUpload,
     parseReviewMedia,
     productIdRule,
     body("rating").isInt({ min: 1, max: 5 }).withMessage("Choose a rating from 1 to 5 stars").toInt(),

@@ -17,7 +17,7 @@ import {
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 
-import { useCategories, useProductPages } from "../queries/catalog";
+import { useCategories, useGstInvoices, useProductPages } from "../queries/catalog";
 import { getAuthSession, isSignedIn } from "../services/api";
 import useShopCountsStore from "../store/shopCountsStore";
 
@@ -214,6 +214,7 @@ const formatPrice = (price) =>
 ========================================= */
 
 export default function ProductsPage() {
+  const gstInvoices = useGstInvoices();
   /* ROUTER */
 
   const navigate = useNavigate();
@@ -813,7 +814,7 @@ export default function ProductsPage() {
                 </li>
               )}
               <li>Materials: {PRINT_MATERIAL_NAMES}</li>
-              <li>GST invoices</li>
+              <li>{gstInvoices ? "GST invoices" : "Invoice with every order"}</li>
               <li>Made in Coimbatore</li>
             </ul>
           </div>
@@ -886,7 +887,7 @@ export default function ProductsPage() {
           </section>
 
           <p className="shop-bulk-strip">
-            <strong>Bulk orders (20+ pieces):</strong> business pricing and GST tax invoices.{" "}
+            <strong>Bulk orders (20+ pieces):</strong> {gstInvoices ? "business pricing and GST tax invoices." : "business pricing on every quote."}{" "}
             <Link to="/bulk-order">Ask for a bulk quote</Link>
           </p>
 

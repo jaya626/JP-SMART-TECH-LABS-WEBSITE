@@ -49,7 +49,7 @@ const PRINT_COLOURS = [
 const CALLOUTS = [
   { id: "svc-print", side: "left", code: "SVC-01 · SERVICE", title: "3D MODEL PRINTING", subtitle: "STL & CAD to real parts", to: "/services/3d-model-printing", anchorX: 1178, anchorY: 722, labelY: 195 },
   { id: "svc-proto", side: "left", code: "SVC-02 · SERVICE", title: "ENGINEERING PROTOTYPING", subtitle: "Fit, form & functional testing", to: "/services/engineering-prototyping", anchorX: 1117, anchorY: 734, labelY: 315 },
-  { id: "svc-bulk", side: "left", code: "SVC-03 · SERVICE", title: "BULK ORDERS (20+)", subtitle: "Batch pricing & GST invoices", to: "/bulk-order", anchorX: 1088, anchorY: 815, labelY: 435 },
+  { id: "svc-bulk", side: "left", code: "SVC-03 · SERVICE", title: "BULK ORDERS (20+)", subtitle: "Batch pricing & fast quotes", to: "/bulk-order", anchorX: 1088, anchorY: 815, labelY: 435 },
   { id: "svc-mat", side: "left", code: "SVC-04 · SERVICE", title: "MATERIALS CONSULTING", subtitle: MATERIAL_NAMES, to: "/materials", anchorX: 1135, anchorY: 893, labelY: 555 },
   { id: "svc-quote", side: "left", code: "SVC-05 · SERVICE", title: "INSTANT STL QUOTES", subtitle: "Upload STL & price online", to: "/customize", anchorX: 1160, anchorY: 950, labelY: 665 },
   { id: "prod-decor", side: "right", code: "PROD-01 · PRODUCT", title: "HOME DECOR & VASES", subtitle: "Spiral vases, planters & coasters", to: "/shop?category=home-decor", anchorX: 1434, anchorY: 722, labelY: 195 },

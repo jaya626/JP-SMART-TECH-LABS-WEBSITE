@@ -27,6 +27,10 @@ import LoginPrompt from "../components/common/LoginPrompt";
 import PersonalizeForm from "../components/product/PersonalizeForm";
 import { missingDetails, requiredFields } from "../utils/customization";
 import { formatRupeeAmount } from "../utils/money";
+import { lineLimit, stockMessage, stockOf } from "../utils/stock";
+import { productSchema } from "../utils/productSchema";
+import { isTotalTooLarge, TOTAL_UPLOAD_MESSAGE } from "../utils/uploadLimits";
+import useNoIndex from "../hooks/useNoIndex";
 
 const tabs = [
   "Description",
@@ -36,7 +40,6 @@ const tabs = [
 ];
 
 const NOTICE_DURATION_MS = 3500;
-const MAX_CART_QUANTITY = 99;
 
 /* =========================================
    ICONS
@@ -187,6 +190,7 @@ export default function ProductDetailsPage() {
     error = productResponse.message || "Product not found.";
   }
   const { refetch: reloadProduct } = productQuery;
+  useNoIndex(!currentProductId || [400, 404].includes(productQuery.error?.status));
 
   // A different product: start on its first photo and first material.
   const productIdShown = product?.id;
@@ -320,6 +324,16 @@ export default function ProductDetailsPage() {
     : 0;
 
   const cartQuantity = cartLine?.quantity || 0;
+
+  // Limited stock (null when the product is made to order without a limit).
+  const stock = stockOf(product?.available_quantity);
+  const inCart = cartItems
+    .filter((item) => item.product_id === currentProductId)
+    .reduce((total, item) => total + Number(item.quantity || 0), 0);
+  const maxQuantity = lineLimit(stock, inCart - cartQuantity);
+  const wantedQuantity = Math.max(1, Math.min(addQuantity, maxQuantity));
+  const soldOut = maxQuantity === 0;
+  const stockNote = stockMessage(stock);
   const isBusy = Boolean(pendingAction);
 
   /* ---------------------------------------
@@ -393,6 +407,11 @@ export default function ProductDetailsPage() {
       return false;
     }
 
+    if (isTotalTooLarge(customFields.map((field) => details[field.id]).filter((value) => value?.size))) {
+      setNotice(TOTAL_UPLOAD_MESSAGE);
+      return false;
+    }
+
     setUploadProgress(0);
     const added = await runCartAction(
       key,
@@ -401,7 +420,7 @@ export default function ProductDetailsPage() {
           {
             productId: product.id,
             materialId: selectedMaterialId,
-            quantity: addQuantity,
+            quantity: wantedQuantity,
             // Only what is asked for now (the seller may have changed the list).
             values: Object.fromEntries(customFields.map((field) => [field.id, details[field.id]])),
           },
@@ -434,14 +453,14 @@ export default function ProductDetailsPage() {
         addCartItem({
           productId: product.id,
           materialId: selectedMaterialId,
-          quantity: addQuantity,
+          quantity: wantedQuantity,
         }),
       `${product.name} added to your cart.`
     );
   };
 
   const increaseQuantity = () => {
-    if (!cartLine || cartQuantity >= MAX_CART_QUANTITY) return;
+    if (!cartLine || cartQuantity >= maxQuantity) return;
 
     runCartAction("cart", () =>
       updateCartItem(cartLine.id, cartQuantity + 1)
@@ -483,7 +502,7 @@ export default function ProductDetailsPage() {
       addCartItem({
         productId: product.id,
         materialId: selectedMaterialId,
-        quantity: addQuantity,
+        quantity: wantedQuantity,
       })
     );
 
@@ -755,6 +774,16 @@ export default function ProductDetailsPage() {
     <>
       <Navbar />
 
+      {/* Name, price and stock for search results */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(
+            productSchema(product, { pricePaise: unitPricePaise, stock })
+          ).replace(/</g, "\\u003c"),
+        }}
+      />
+
       <main className="product-details-page">
         <div className="product-details-container">
 
@@ -875,7 +904,7 @@ export default function ProductDetailsPage() {
                   </span>
                 )}
               </p>
-              <p className="details-tax-note">Includes GST</p>
+              <p className="details-tax-note">Price includes all taxes</p>
 
               <p className="details-description">
                 {product.short_description ||
@@ -948,9 +977,9 @@ export default function ProductDetailsPage() {
 
               {/* AVAILABILITY */}
 
-              <div className="details-stock">
+              <div className={`details-stock${stock === 0 ? " is-out" : stockNote ? " is-low" : ""}`}>
                 <span className="stock-dot" />
-                Printed to order in our Coimbatore workshop
+                {stockNote || "Printed to order in our Coimbatore workshop"}
               </div>
 
               {/* PURCHASE ACTIONS */}
@@ -962,8 +991,8 @@ export default function ProductDetailsPage() {
                     <div className="details-quantity-control is-picker" role="group" aria-label="Quantity">
                       <button
                         type="button"
-                        onClick={() => setAddQuantity((value) => Math.max(1, value - 1))}
-                        disabled={isBusy || addQuantity <= 1}
+                        onClick={() => setAddQuantity(Math.max(1, wantedQuantity - 1))}
+                        disabled={isBusy || wantedQuantity <= 1}
                         aria-label="Decrease quantity"
                       >
                         −
@@ -971,15 +1000,13 @@ export default function ProductDetailsPage() {
 
                       <span aria-live="polite">
                         <span className="sr-only">Quantity: </span>
-                        {addQuantity}
+                        {wantedQuantity}
                       </span>
 
                       <button
                         type="button"
-                        onClick={() =>
-                          setAddQuantity((value) => Math.min(MAX_CART_QUANTITY, value + 1))
-                        }
-                        disabled={isBusy || addQuantity >= MAX_CART_QUANTITY}
+                        onClick={() => setAddQuantity(wantedQuantity + 1)}
+                        disabled={isBusy || wantedQuantity >= maxQuantity}
                         aria-label="Increase quantity"
                       >
                         +
@@ -990,14 +1017,16 @@ export default function ProductDetailsPage() {
                       type="button"
                       className="details-add-cart"
                       onClick={handleAddToCart}
-                      disabled={isBusy}
+                      disabled={isBusy || soldOut}
                     >
                       <CartIcon />
                       {pendingAction === "cart"
                         ? isPersonalized && uploadProgress > 0 && uploadProgress < 100
                           ? `Uploading ${uploadProgress}%`
                           : "Adding…"
-                        : "Add to cart"}
+                        : soldOut
+                          ? stock === 0 ? "Out of stock" : "All in your cart"
+                          : "Add to cart"}
                     </button>
                   </>
                 ) : (
@@ -1024,7 +1053,7 @@ export default function ProductDetailsPage() {
                     <button
                       type="button"
                       onClick={increaseQuantity}
-                      disabled={isBusy || cartQuantity >= MAX_CART_QUANTITY}
+                      disabled={isBusy || cartQuantity >= maxQuantity}
                       aria-label="Increase quantity"
                     >
                       +
@@ -1036,7 +1065,7 @@ export default function ProductDetailsPage() {
                   type="button"
                   className="details-buy-now"
                   onClick={handleBuyNow}
-                  disabled={isBusy}
+                  disabled={isBusy || (soldOut && !cartLine)}
                 >
                   {pendingAction === "buy"
                     ? isPersonalized && uploadProgress > 0 && uploadProgress < 100

@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 
 import useDocumentTitle from "../hooks/useDocumentTitle";
+import useNoIndex from "../hooks/useNoIndex";
 import "../styles/services.css";
 import "../styles/service-detail.css";
 
@@ -162,6 +163,7 @@ const serviceDetails = {
 function ServiceDetailPage() {
   const { serviceSlug } = useParams();
   const service = serviceDetails[serviceSlug];
+  useNoIndex(!service);
   useDocumentTitle(service ? service.title : "Service Not Found");
 
   if (!service) {

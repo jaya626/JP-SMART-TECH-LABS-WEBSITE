@@ -5,6 +5,7 @@ import { CircleCheck, FileUp, Send } from "lucide-react";
 import "./QuoteRequestForm.css";
 
 import useAuthSession from "../../hooks/useAuthSession";
+import { useGstInvoices } from "../../queries/catalog";
 import { getApiErrorMessage, isSignedIn } from "../../services/api";
 import {
   MAX_QUOTE_FILE_BYTES,
@@ -28,6 +29,7 @@ const todayIso = () => new Date().toISOString().slice(0, 10);
 export default function BulkOrderForm({ product = null }) {
   const location = useLocation();
   const session = useAuthSession();
+  const gstInvoices = useGstInvoices();
   const role = session?.profile?.role;
 
   const [fields, setFields] = useState({
@@ -249,7 +251,7 @@ export default function BulkOrderForm({ product = null }) {
         </label>
 
         <label className="quote-field">
-          <span>GSTIN (optional, for GST invoice)</span>
+          <span>{gstInvoices ? "GSTIN (optional, for GST invoice)" : "GSTIN (optional)"}</span>
           <input
             value={fields.gstin}
             onChange={update("gstin")}

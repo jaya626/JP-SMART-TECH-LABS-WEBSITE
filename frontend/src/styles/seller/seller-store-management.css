@@ -991,3 +991,9 @@
 .store-stats-grid {
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
 }
+
+.store-cod-note {
+  margin: 10px 0 0;
+  color: var(--jp-muted);
+  font-size: 13px;
+}

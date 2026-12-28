@@ -3,7 +3,7 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { CATALOG_KEY } from "../lib/queryClient";
 import { getCategories } from "../services/categoryService";
 import { getProductById, getProducts } from "../services/productService";
-import { getPromoBanners } from "../services/promotionService";
+import { getPromoBanners, getStoreInfo } from "../services/promotionService";
 
 // ==========================================
 // PUBLIC CATALOGUE QUERIES
@@ -13,6 +13,7 @@ import { getPromoBanners } from "../services/promotionService";
 export const catalogKeys = {
   categories: () => [CATALOG_KEY, "categories"],
   banners: () => [CATALOG_KEY, "banners"],
+  storeInfo: () => [CATALOG_KEY, "store-info"],
   products: (params) => [CATALOG_KEY, "products", params],
   productPages: (params) => [CATALOG_KEY, "product-pages", params],
   product: (id) => [CATALOG_KEY, "product", id],
@@ -40,6 +41,17 @@ export const usePromoBanners = (options = {}) =>
     queryFn: getPromoBanners,
     ...options,
   });
+
+// True only when the store has a GSTIN and a GST rate saved, so the site never
+// promises GST invoices that would come out as plain ones.
+export const useGstInvoices = () => {
+  const { data } = useQuery({
+    queryKey: catalogKeys.storeInfo(),
+    queryFn: getStoreInfo,
+    staleTime: 10 * 60 * 1000,
+  });
+  return data?.gstInvoices === true;
+};
 
 // One page of products: the raw API answer ({ data, pagination }).
 export const useProducts = (params, options = {}) =>

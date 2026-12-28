@@ -32,6 +32,7 @@ import {
   registerCustomer,
   resendVerificationEmail,
 } from "../services/authService";
+import { compactPhone, isValidPhone, PHONE_MESSAGE } from "../utils/phone";
 
 // ==========================================
 // VALIDATION (mirrors the server rules)
@@ -40,14 +41,13 @@ import {
 const RESEND_COOLDOWN_SECONDS = 60;
 const NAME_PATTERN = /^\p{L}[\p{L}\p{M} .'-]*$/u;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE_PATTERN = /^\+?[1-9]\d{7,14}$/;
 
 const cleanName = (value) => value.trim().replace(/\s+/g, " ");
 
 // Strips spaces, dashes and brackets; a 10-digit Indian mobile
 // number gets the +91 country code.
 const normalizePhone = (value) => {
-  const compact = value.replace(/[\s()-]/g, "");
+  const compact = compactPhone(value);
   return /^[6-9]\d{9}$/.test(compact) ? `+91${compact}` : compact;
 };
 
@@ -78,8 +78,8 @@ const validateForm = (form) => {
 
   if (!form.phone.trim()) {
     errors.phone = "Please enter your phone number.";
-  } else if (!PHONE_PATTERN.test(normalizePhone(form.phone))) {
-    errors.phone = "Enter a 10-digit mobile number, or include the country code.";
+  } else if (!isValidPhone(form.phone)) {
+    errors.phone = PHONE_MESSAGE;
   }
 
   if (!form.password) {
@@ -565,7 +565,7 @@ export default function CreateAccountPage() {
                         renderError("phone")
                       ) : (
                         <small className="field-hint">
-                          Indian numbers get +91 automatically.
+                          A 10-digit Indian mobile number; +91 is added for you.
                         </small>
                       )}
                     </div>

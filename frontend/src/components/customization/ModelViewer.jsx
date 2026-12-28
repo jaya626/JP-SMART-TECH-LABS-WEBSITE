@@ -3,9 +3,10 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { STLLoader } from "three/addons/loaders/STLLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { PRINT_AREA_MM } from "./printArea";
 
 // Build plate drawn under the models (mm), the size of a common Bambu plate.
-const PLATE_MM = 256;
+const PLATE_MM = PRINT_AREA_MM;
 const GAP_MM = 12;
 
 /**

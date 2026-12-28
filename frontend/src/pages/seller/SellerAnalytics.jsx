@@ -14,6 +14,8 @@ import {
   YAxis,
 } from "recharts";
 
+import { safeCell } from "../../utils/csv";
+
 import {
   Activity,
   AlertCircle,
@@ -87,7 +89,7 @@ const downloadText = (content, filename, type = "text/plain") => {
 };
 
 const csvValue = (value) => {
-  const text = String(value ?? "");
+  const text = safeCell(value);
   return `"${text.replace(/"/g, '""')}"`;
 };
 

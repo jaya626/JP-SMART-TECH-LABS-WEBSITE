@@ -28,11 +28,11 @@ const match = (value, pattern, label) => {
 };
 
 // GST slab included in product prices; 0 means invoices show no tax breakup.
-const GST_RATES = [0, 5, 12, 18, 28];
+const GST_RATES = [0, 5, 18, 40];
 const gstRate = (value) => {
     if (value === undefined || value === null || value === "") return 0;
     const rate = Number(value);
-    if (!GST_RATES.includes(rate)) throw new ApiError(400, "GST rate must be 0, 5, 12, 18 or 28");
+    if (!GST_RATES.includes(rate)) throw new ApiError(400, "GST rate must be 0, 5, 18 or 40");
     return rate;
 };
 
@@ -175,7 +175,8 @@ const SETTINGS = {
     },
 
     payment_methods: {
-        defaults: { methods: DEFAULT_PAYMENT_METHODS },
+        // codMaxPaise: largest Cash on Delivery order; 0 = no maximum.
+        defaults: { methods: DEFAULT_PAYMENT_METHODS, codMaxPaise: 0 },
         normalize: (value) => ({ ...value, methods: normalizePaymentMethods(value.methods) }),
         sanitize: (v) => {
             const methods = normalizePaymentMethods(v.methods);
@@ -184,7 +185,7 @@ const SETTINGS = {
                 throw new ApiError(400, "Keep at least one payment method switched on");
             }
 
-            return { methods };
+            return { methods, codMaxPaise: paise(v.codMaxPaise, "Cash on Delivery maximum") };
         }
     },
 

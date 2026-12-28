@@ -3,6 +3,7 @@ import { Box, Check, Cog, Gift, Package, Settings2 } from "lucide-react";
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 import HowItWorks from "../components/home/HowItWorks";
+import { useGstInvoices } from "../queries/catalog";
 import { CONTACT_WHATSAPP, WHATSAPP_NUMBER } from "../data/contact";
 import { PRINT_MATERIALS } from "../data/printMaterials";
 
@@ -39,7 +40,7 @@ const SERVICES = [
     title: "Bulk and business orders",
     subtitle: "Batch manufacturing",
     tag: "20+ pieces · bulk pricing",
-    text: "Need 20, 100 or 1,000 pieces of a custom component, corporate gift or enclosure? Volume discounts, scheduled print runs and commercial GST invoicing.",
+    text: "Need 20, 100 or 1,000 pieces of a custom component, corporate gift or enclosure? Volume discounts, scheduled print runs and an invoice with every order.",
     points: ["Tiered bulk pricing per piece", "Custom colours, branding and finishing", "Delivery timeline agreed with your quote"],
     primary: { label: "Get bulk quotation", to: "/bulk-order" },
   },
@@ -67,6 +68,8 @@ const SERVICES = [
 ];
 
 function ServicesPage() {
+  const gstInvoices = useGstInvoices();
+
   return (
     <>
       <Navbar />
@@ -86,7 +89,7 @@ function ServicesPage() {
               <li>FDM and resin printing</li>
               <li>Layers down to 0.12 mm</li>
               <li>{PRINT_MATERIALS.length} technical materials</li>
-              <li>GST tax invoices</li>
+              <li>{gstInvoices ? "GST tax invoices" : "Invoice with every order"}</li>
             </ul>
           </div>
         </section>

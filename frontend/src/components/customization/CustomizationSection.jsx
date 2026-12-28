@@ -19,6 +19,8 @@ import {
 import { figuresFromLayers } from "./layerEstimate";
 import { bestTurn, combineTurns, isTurned, NO_TURN, turnModel, TURNS } from "./orientation";
 import { readStl } from "./stlInfo";
+import { isOversize, PRINT_AREA_MM } from "./printArea";
+import { isTotalTooLarge, TOTAL_UPLOAD_MESSAGE } from "../../utils/uploadLimits";
 import { colorHex, DEFAULT_SETTINGS, fixSettings, PrintOptionsPanel } from "./PrintSettings";
 
 import "./Customization.css";
@@ -342,6 +344,10 @@ function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
         problems.push(`${file.name}: files must be 20 MB or smaller.`);
         continue;
       }
+      if (isTotalTooLarge([...models, ...added, file])) {
+        problems.push(`${file.name}: not added. ${TOTAL_UPLOAD_MESSAGE}`);
+        continue;
+      }
       try {
         const buffer = await file.arrayBuffer();
         const result = readStl(buffer);
@@ -425,9 +431,14 @@ function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
   // ---------- price ----------
   const lines = models.map((model) => {
     const figures = figuresFor(model, estimates[model.id]);
-    return { model, figures, price: priceFile(figures, model.settings, pricing) };
+    // Too big for the printer in one piece: priced by hand, not here.
+    const oversize = isOversize(model.info);
+    return { model, figures, oversize, price: oversize ? null : priceFile(figures, model.settings, pricing) };
   });
+  const oversizeCount = lines.filter((line) => line.oversize).length;
   const order = priceOrder(lines.map((line) => line.price), pricing);
+  const allWeight = lines.reduce((sum, { figures, model }) => sum + (figures?.weightGrams || 0) * model.settings.quantity, 0);
+  const allSeconds = lines.reduce((sum, { figures, model }) => sum + (figures?.printSeconds || 0) * model.settings.quantity, 0);
   const slicing = models.some((model) =>
     ["queued", "running"].includes(model.slice.status) ||
     (model.slice.status !== "done" && !figuresFor(model, estimates[model.id]) && estimates[model.id]?.status !== "failed"));
@@ -460,7 +471,8 @@ function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
             `- ${model.name}: ${model.settings.material}, ${model.settings.color}, ` +
             `${model.settings.layer.toFixed(2)} mm layers, ${model.settings.infill}% infill, ` +
             `${model.settings.nozzle} mm nozzle, quantity ${model.settings.quantity}` +
-            (isTurned(model.turn) ? ", orientation changed (the attached file is already turned)" : ""),
+            (isTurned(model.turn) ? ", orientation changed (the attached file is already turned)" : "") +
+            (isOversize(model.info) ? `, larger than ${PRINT_AREA_MM} mm so it needs splitting` : ""),
         )
         .join("\n")
     : "";
@@ -518,6 +530,8 @@ function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
               <span>
                 {models.length === 0
                   ? "Estimated total"
+                  : oversizeCount > 0
+                    ? "Total"
                   : slicing
                     ? models.some((model) => ["queued", "running"].includes(model.slice.status))
                       ? "Slicing in Bambu Studio…"
@@ -526,7 +540,7 @@ function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
                       ? "Total from Bambu Studio"
                       : "Estimated total"}
               </span>
-              <strong>{!models.length ? "₹ —" : order.count < models.length ? "₹ …" : formatRupees(order.total)}</strong>
+              <strong>{!models.length ? "₹ —" : oversizeCount > 0 ? "On request" : order.count < models.length ? "₹ …" : formatRupees(order.total)}</strong>
             </div>
             <div className="studio-actions">
               <button type="button" className="studio-secondary" disabled={!models.length} onClick={() => setShowPrice(true)}>
@@ -688,12 +702,20 @@ function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
                 <>
                   <div><dt>Files</dt><dd>{models.length}</dd></div>
                   <div><dt>Parts</dt><dd>{models.reduce((sum, model) => sum + model.settings.quantity, 0)}</dd></div>
-                  <div><dt>Weight</dt><dd>{slicing ? "Measuring…" : `${order.weightGrams.toFixed(1)} g`}</dd></div>
-                  <div><dt>Print time</dt><dd>{slicing ? "Measuring…" : formatDuration(order.printSeconds)}</dd></div>
+                  <div><dt>Weight</dt><dd>{slicing ? "Measuring…" : `${allWeight.toFixed(1)} g`}</dd></div>
+                  <div><dt>Print time</dt><dd>{slicing ? "Measuring…" : formatDuration(allSeconds)}</dd></div>
                   <div><dt>Source</dt><dd>{allBambu ? <span className="studio-status done"><CheckCircle2 size={13} /> Bambu Studio</span> : slicing ? <span className="studio-status busy"><LoaderCircle size={13} className="studio-spin" /> Working</span> : <span className="studio-status">Estimate</span>}</dd></div>
                 </>
               )}
             </dl>
+          )}
+          {(selected ? selectedLine?.oversize : oversizeCount > 0) && (
+            <p className="studio-error studio-error--soft" role="status">
+              {selected || models.length === 1
+                ? "We need to split this model"
+                : `We need to split ${oversizeCount} of your models`}
+              {`: our printer fits up to ${PRINT_AREA_MM} × ${PRINT_AREA_MM} × ${PRINT_AREA_MM} mm. Request a quote and we'll reply with the price.`}
+            </p>
           )}
           {selected?.slice.status === "failed" && (
             <p className="studio-error studio-error--soft">{selected.slice.error}</p>
@@ -716,7 +738,7 @@ function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
             </div>
 
             <div className="studio-price-files">
-              {lines.map(({ model, figures, price }) => (
+              {lines.map(({ model, figures, oversize, price }) => (
                 <div className="studio-price-file" key={model.id}>
                   <div className="studio-price-file-head">
                     <span className="studio-dot" style={{ background: colorHex(model.settings.color) }} />
@@ -727,6 +749,11 @@ function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
                     {model.settings.material} · {model.settings.layer.toFixed(2)} mm · {model.settings.infill}% infill ·
                     {" "}× {model.settings.quantity}
                   </p>
+                  {oversize && (
+                    <p className="studio-price-spec">
+                      We need to split this model. The price comes with your quote.
+                    </p>
+                  )}
                   {price && (
                     <dl>
                       {show.weight && <div><dt>Weight (each)</dt><dd>{weightText(figures)}</dd></div>}
@@ -750,7 +777,7 @@ function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
               )}
               <div className="studio-grand-total">
                 <dt>{allBambu ? "Total" : "Estimated total"}</dt>
-                <dd>{formatRupees(order.total)}</dd>
+                <dd>{oversizeCount > 0 ? "On request" : formatRupees(order.total)}</dd>
               </div>
             </dl>
 
@@ -813,7 +840,7 @@ function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
                 infill: models.length === 1 ? models[0].settings.infill : undefined,
                 layerHeight: models.length === 1 ? models[0].settings.layer : undefined,
                 quantity: Math.min(1000, models.reduce((sum, model) => sum + model.settings.quantity, 0)),
-                estimatePaise: Math.round(order.total || 0),
+                estimatePaise: oversizeCount > 0 ? undefined : Math.round(order.total || 0),
                 parts: JSON.stringify(quoteParts),
               }}
               onCancel={() => setShowQuote(false)}

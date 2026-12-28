@@ -485,9 +485,8 @@ function SellerSettings() {
                   >
                     <option value="0">Not shown on invoices</option>
                     <option value="5">5%</option>
-                    <option value="12">12%</option>
                     <option value="18">18%</option>
-                    <option value="28">28%</option>
+                    <option value="40">40%</option>
                   </select>
                 </div>
 
@@ -616,9 +615,8 @@ function SellerSettings() {
               <div className="settings-section-heading">
                 <h3>Notification Preferences</h3>
                 <p>
-                  Choose which updates you want to receive for your seller
-                  account. Your choices are saved now; email alerts start once
-                  email delivery is set up for the store.
+                  Choose which emails the store sends you. They go to the
+                  sign-in email of every active seller and admin account.
                 </p>
               </div>
 
@@ -630,71 +628,18 @@ function SellerSettings() {
 
                 {renderToggle(
                   "New Orders",
-                  "Get notified when a customer places a new order.",
+                  "An email for every new order, once it is placed or paid.",
                   notifications.newOrders,
                   (value) =>
                     updateField(setNotifications, "newOrders", value)
                 )}
 
                 {renderToggle(
-                  "Payment Updates",
-                  "Receive payment success, pending and failure updates.",
-                  notifications.paymentUpdates,
-                  (value) =>
-                    updateField(setNotifications, "paymentUpdates", value)
-                )}
-
-                {renderToggle(
-                  "Order Status Updates",
-                  "Get updates when an order changes its status.",
-                  notifications.orderUpdates,
-                  (value) =>
-                    updateField(setNotifications, "orderUpdates", value)
-                )}
-
-                {renderToggle(
                   "Customer Enquiries",
-                  "Receive alerts for new Contact Us enquiries.",
+                  "An email for new contact messages, quotes and bulk order requests.",
                   notifications.customerEnquiries,
                   (value) =>
                     updateField(setNotifications, "customerEnquiries", value)
-                )}
-
-                {renderToggle(
-                  "Low Stock Alerts",
-                  "Get notified when product inventory reaches its threshold.",
-                  notifications.lowStock,
-                  (value) =>
-                    updateField(setNotifications, "lowStock", value)
-                )}
-              </div>
-
-              <div className="settings-section-divider" />
-
-              <div className="settings-notification-group">
-                <div className="settings-notification-heading">
-                  <Bell size={17} />
-                  <strong>Reports & Marketing</strong>
-                </div>
-
-                {renderToggle(
-                  "Weekly Business Reports",
-                  "Receive weekly sales and performance summaries.",
-                  notifications.weeklyReports,
-                  (value) =>
-                    updateField(setNotifications, "weeklyReports", value)
-                )}
-
-                {renderToggle(
-                  "Promotional Emails",
-                  "Receive product updates and promotional announcements.",
-                  notifications.promotionalEmails,
-                  (value) =>
-                    updateField(
-                      setNotifications,
-                      "promotionalEmails",
-                      value
-                    )
                 )}
               </div>
             </div>
@@ -773,18 +718,10 @@ function SellerSettings() {
               <div className="settings-section-heading">
                 <h3>Store Availability</h3>
                 <p>
-                  Control the visibility and order acceptance of your store.
-                  These switches take effect when online checkout goes live.
+                  Stop taking new orders for a while, for example during a
+                  holiday. Customers can still see your products.
                 </p>
               </div>
-
-              {renderToggle(
-                "Store Visibility",
-                "Allow customers to view your store and products.",
-                store.storeVisibility,
-                (value) =>
-                  updateField(setStore, "storeVisibility", value)
-              )}
 
               {renderToggle(
                 "Accept New Orders",

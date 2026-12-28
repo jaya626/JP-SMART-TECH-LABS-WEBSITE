@@ -178,8 +178,11 @@ export const isSessionExpired = (session, skewSeconds = 0) =>
   );
 
 // Where a signed-in account belongs by default.
+// Admins use the seller portal: everything a seller can do, they can too.
+export const usesSellerPortal = (role) => role === "seller" || role === "admin";
+
 export const getHomePathForRole = (role) => {
-  if (role === "seller") return "/seller/dashboard";
+  if (usesSellerPortal(role)) return "/seller/dashboard";
   if (role === "customer") return "/customer-account";
   return "/";
 };

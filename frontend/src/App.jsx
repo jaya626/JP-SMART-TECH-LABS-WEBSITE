@@ -247,9 +247,9 @@ function App() {
       />
       <Route path="/contact" element={<ContactPage />} />
 
-      {/* SELLER ACCOUNT - SELLER ROLE ONLY */}
+      {/* SELLER ACCOUNT - SELLERS AND ADMINS */}
 
-      <Route element={<ProtectedRoute allowedRoles={["seller"]} />}>
+      <Route element={<ProtectedRoute allowedRoles={["seller", "admin"]} />}>
         <Route path="/seller" element={<SellerLayout />}>
           <Route index element={<SellerDashboard />} />
           <Route path="dashboard" element={<SellerDashboard />} />

@@ -122,7 +122,7 @@ const publicCache = ({ ttlMs = DEFAULT_TTL_MS } = {}) => async (req, res, next) 
 
 // Writes that cannot change anything the public catalogue shows: a
 // visitor's own cart, wishlist, login, profile, addresses, contact form
-// and STL price checks. Every other successful write clears the cache
+// STL price checks and checkout price quotes. Every other successful write clears the cache
 // (seller changes, orders and cancellations move stock, reviews move
 // ratings), so an unknown route errs on the side of fresh data.
 const NO_CATALOGUE_EFFECT = [
@@ -131,7 +131,8 @@ const NO_CATALOGUE_EFFECT = [
     /\/wishlist(\/|$)/,
     /\/contact(\/|$)/,
     /\/account\/(profile|addresses)(\/|$)/,
-    /\/custom-print\/slice$/
+    /\/custom-print\/slice$/,
+    /\/checkout\/quote$/
 ];
 
 const clearCacheOnWrite = (req, res, next) => {

@@ -10,6 +10,7 @@ import {
   getHomePathForRole,
   isCompleteSignIn,
   saveAuthSession,
+  usesSellerPortal,
 } from "../services/api";
 import {
   completeGoogleSignIn,
@@ -105,7 +106,7 @@ export default function AuthCallbackPage() {
         const requested = safePath(state.from);
         const isSellerPath = requested?.startsWith("/seller");
         const destination =
-          requested && isSellerPath === (profile.role === "seller")
+          requested && isSellerPath === usesSellerPortal(profile.role)
             ? requested
             : getHomePathForRole(profile.role);
 

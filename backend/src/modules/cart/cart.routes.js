@@ -7,6 +7,7 @@ const authorize = require("../../middleware/authorize");
 
 const cartController = require("./cart.controller");
 const { parseCustomizationUpload } = require("./customization.files");
+const { limitUpload } = require("../../middleware/uploadLimits");
 const {
     cartItemIdValidator,
     addCartItemValidator,
@@ -38,6 +39,7 @@ router.post("/items", addCartItemValidator, cartController.addItem);
 router.post(
     "/items/custom",
     customItemLimiter,
+    limitUpload,
     parseCustomizationUpload,
     addCustomCartItemValidator,
     cartController.addCustomItem

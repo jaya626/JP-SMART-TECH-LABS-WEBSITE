@@ -2,11 +2,7 @@ const { body, param } = require("express-validator");
 
 const validateRequest = require("../../middleware/validateRequest");
 
-const PHONE_PATTERN = /^\+?[0-9]{10,15}$/;
-
-// Strips spaces, dashes and brackets so "+91 83006-35597" is accepted.
-const normalisePhone = (value) =>
-    typeof value === "string" ? value.replace(/[\s\-()]/g, "") : value;
+const { INDIAN_MOBILE, PHONE_MESSAGE, compactPhone } = require("../../utils/phone");
 
 const updateProfileValidator = [
     body("fullName")
@@ -19,9 +15,9 @@ const updateProfileValidator = [
 
     body("phone")
         .optional({ values: "falsy" })
-        .customSanitizer(normalisePhone)
-        .matches(PHONE_PATTERN)
-        .withMessage("Enter a valid phone number (10 to 15 digits)"),
+        .customSanitizer(compactPhone)
+        .matches(INDIAN_MOBILE)
+        .withMessage(PHONE_MESSAGE),
 
     validateRequest
 ];
@@ -65,9 +61,9 @@ const addressFieldRules = (optional) => {
         text("fullName", "Full name", 100),
 
         field("phone")
-            .customSanitizer(normalisePhone)
-            .matches(PHONE_PATTERN)
-            .withMessage("Enter a valid phone number (10 to 15 digits)"),
+            .customSanitizer(compactPhone)
+            .matches(INDIAN_MOBILE)
+            .withMessage(PHONE_MESSAGE),
 
         text("addressLine1", "Street address", 255),
         text("addressLine2", "Address line 2", 255, false),

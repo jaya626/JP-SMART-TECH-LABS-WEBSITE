@@ -15,7 +15,11 @@ const mockBucket = {
 };
 
 jest.mock("../src/database/supabase", () => ({
-    supabaseAdmin: { storage: { from: () => mockBucket } },
+    // Stock is not tracked in these tests.
+    supabaseAdmin: {
+        storage: { from: () => mockBucket },
+        from: () => require("./seller/fakeSupabase").createFakeSupabase().from("inventory")
+    },
     createSupabaseUserClient: jest.fn()
 }));
 jest.mock("../src/modules/products/product-image.service", () => ({ withImageUrls: (images) => images || [] }));

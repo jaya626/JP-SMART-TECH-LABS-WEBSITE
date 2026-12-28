@@ -26,8 +26,8 @@ import CustomizationDetails from "../components/common/CustomizationDetails";
 
 import "../styles/cart.css";
 import { formatRupeeAmount } from "../utils/money";
+import { lineLimit, stockOf } from "../utils/stock";
 
-const MAX_CART_QUANTITY = 99;
 // Fast taps on +/- are batched into one request after this pause.
 const QUANTITY_SAVE_DELAY_MS = 400;
 
@@ -58,6 +58,7 @@ function normalizeCartItem(item) {
     unavailable: !item.is_available,
     needsDetails: Boolean(item.needs_customization),
     customization: item.customization,
+    stock: stockOf(item.available_quantity),
   };
 }
 
@@ -185,10 +186,20 @@ export default function CartPage() {
     }
   };
 
+  // Every line of one product shares its stock.
+  const productTotals = cartProducts.reduce((totals, item) => {
+    totals[item.productId] = (totals[item.productId] || 0) + item.quantity;
+    return totals;
+  }, {});
+  const limitFor = (item) =>
+    lineLimit(item.stock, productTotals[item.productId] - item.quantity);
+  const isOverStock = (item) =>
+    !item.unavailable && item.stock !== null && productTotals[item.productId] > item.stock;
+
   const handleUpdateQuantity = (itemId, quantity) => {
     if (clearing || pendingIds.has(itemId)) return;
 
-    const next = Math.min(MAX_CART_QUANTITY, Math.max(1, quantity));
+    const next = Math.max(1, quantity);
     setError("");
 
     setCartProducts((items) =>
@@ -289,6 +300,7 @@ export default function CartPage() {
     ? localItemCount
     : summary?.item_count ?? localItemCount;
   const hasUnavailableProducts = cartProducts.some((item) => item.unavailable);
+  const hasOverStock = cartProducts.some(isOverStock);
   const hasPriceChanges = cartProducts.some((item) => item.priceChanged);
   const isCartEmpty = cartProducts.length === 0;
 
@@ -470,6 +482,14 @@ export default function CartPage() {
                             </p>
                           )}
 
+                          {isOverStock(item) && (
+                            <p className="jp-cart-stock-note" role="status">
+                              {item.stock === 0
+                                ? "Out of stock. Remove it to check out."
+                                : `Only ${item.stock} left in stock. Lower the quantity to check out.`}
+                            </p>
+                          )}
+
                           {/* QUANTITY AND REMOVE */}
 
                           <div className="jp-cart-controls">
@@ -494,7 +514,7 @@ export default function CartPage() {
                                 <button
                                   type="button"
                                   disabled={
-                                    pending || item.quantity >= MAX_CART_QUANTITY
+                                    pending || item.quantity >= limitFor(item)
                                   }
                                   onClick={() =>
                                     handleUpdateQuantity(item.id, item.quantity + 1)
@@ -594,6 +614,10 @@ export default function CartPage() {
                   {hasUnavailableProducts ? (
                     <button type="button" className="jp-cart-checkout" disabled>
                       Remove Unavailable Products
+                    </button>
+                  ) : hasOverStock ? (
+                    <button type="button" className="jp-cart-checkout" disabled>
+                      Lower Quantity to Check Out
                     </button>
                   ) : (
                     <Link

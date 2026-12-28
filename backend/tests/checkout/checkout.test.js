@@ -11,8 +11,12 @@ jest.mock("../../src/config/env", () => ({
 }));
 
 const mockAdminRpc = jest.fn();
+let mockPaymentStatus = "created";
 jest.mock("../../src/database/supabase", () => ({
-    supabaseAdmin: { rpc: (...args) => mockAdminRpc(...args) }
+    supabaseAdmin: {
+        rpc: (...args) => mockAdminRpc(...args),
+        from: () => require("../seller/fakeSupabase").createFakeSupabase({ payments: { data: { payment_status: mockPaymentStatus }, error: null } }).from("payments")
+    }
 }));
 
 const mockRazorpay = {

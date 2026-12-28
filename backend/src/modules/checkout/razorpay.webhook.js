@@ -3,6 +3,7 @@ const express = require("express");
 
 const env = require("../../config/env");
 const { supabaseAdmin } = require("../../database/supabase");
+const { notifyOrderPlaced, notifyStoreOfNewOrder } = require("../../services/orderEmails");
 
 // Razorpay webhook: marks an order paid even when the customer closes the
 // browser before the checkout page can confirm the payment.
@@ -36,7 +37,7 @@ const handleEvent = async (event) => {
 
     const { data: record, error: findError } = await supabaseAdmin
         .from("payments")
-        .select("order_id, amount_paise")
+        .select("order_id, amount_paise, payment_status")
         .eq("razorpay_order_id", payment.order_id)
         .maybeSingle();
 
@@ -51,7 +52,7 @@ const handleEvent = async (event) => {
 
     const { data: order, error: orderError } = await supabaseAdmin
         .from("orders")
-        .select("id, user_id")
+        .select("id, user_id, order_number, total_paise, payment_method")
         .eq("id", record.order_id)
         .maybeSingle();
 
@@ -81,6 +82,11 @@ const handleEvent = async (event) => {
     if (result === "cancelled") {
         // Paid after the order was cancelled: the seller must refund it.
         console.error("[RAZORPAY WEBHOOK] Payment received for cancelled order", order.id, "- refund needed");
+    } else if (!["captured", "partially_refunded", "refunded"].includes(record.payment_status)) {
+        // First confirmation: the customer may have closed the page, so the
+        // emails are sent from here.
+        notifyOrderPlaced(order.user_id, order);
+        notifyStoreOfNewOrder(order);
     }
 
     return result || "paid";

@@ -14,6 +14,7 @@ import {
 
 import { updateProfile } from "../../services/accountService";
 import { getApiErrorMessage } from "../../services/api";
+import { isValidPhone, PHONE_MESSAGE } from "../../utils/phone";
 
 const toForm = (profile) => ({
   fullName: profile?.full_name || "",
@@ -73,8 +74,8 @@ const ProfileSection = ({ profile, onProfileUpdated, onNavigate }) => {
       return;
     }
 
-    if (phone && !/^\+?[0-9]{10,15}$/.test(phone.replace(/[\s\-()]/g, ""))) {
-      setMessage({ type: "error", text: "Enter a valid phone number (10 to 15 digits)." });
+    if (phone && !isValidPhone(phone)) {
+      setMessage({ type: "error", text: PHONE_MESSAGE });
       return;
     }
 

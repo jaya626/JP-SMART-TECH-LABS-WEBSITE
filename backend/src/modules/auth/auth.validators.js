@@ -1,6 +1,8 @@
 
 const { body } = require("express-validator");
 
+const { INDIAN_MOBILE, PHONE_MESSAGE, compactPhone } = require("../../utils/phone");
+
 // ==========================================
 // SHARED RULES
 // ==========================================
@@ -39,12 +41,14 @@ const emailRule = () =>
         .bail()
         .isEmail()
         .withMessage("Please provide a valid email address")
-        .normalizeEmail();
+        // Lower case only. Dots and "+tag" stay as typed, like Google sign-in
+        // keeps them; older accounts are found by their old form in auth.service.
+        .toLowerCase();
 
 // Strips spaces, dashes and brackets; a 10-digit Indian mobile
 // number gets the +91 country code.
 const normalizePhone = (value) => {
-    const compact = String(value).replace(/[\s()-]/g, "");
+    const compact = compactPhone(String(value));
     return /^[6-9]\d{9}$/.test(compact) ? `+91${compact}` : compact;
 };
 
@@ -83,8 +87,8 @@ const registerValidationRules = [
         .bail()
         .trim()
         .customSanitizer(normalizePhone)
-        .matches(/^\+?[1-9]\d{7,14}$/)
-        .withMessage("Please provide a valid phone number"),
+        .matches(INDIAN_MOBILE)
+        .withMessage(PHONE_MESSAGE),
 
     newPasswordRule(),
 

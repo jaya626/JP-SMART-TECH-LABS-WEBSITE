@@ -21,6 +21,10 @@ const newRequestNumber = (now = new Date()) => {
     return `CR-${date}-${random}`;
 };
 
+// The storage bucket accepts these types; ZIP and 3D files are stored as
+// plain binary, whatever type the browser gave them.
+const STORED_AS_IS = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
+
 // Keeps letters, digits, dots, dashes and underscores.
 const safeFileName = (name) => {
     const extension = path.extname(name || "").toLowerCase();
@@ -91,7 +95,7 @@ const createServiceRequest = async (supabase, user, input, files) => {
         const { error: uploadError } = await supabase.storage
             .from(BUCKET)
             .upload(filePath, file.buffer, {
-                contentType: file.mimetype || "application/octet-stream",
+                contentType: STORED_AS_IS.includes(file.mimetype) ? file.mimetype : "application/octet-stream",
                 upsert: false
             });
 

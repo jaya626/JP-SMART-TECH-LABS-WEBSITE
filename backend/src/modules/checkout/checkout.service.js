@@ -124,6 +124,18 @@ const isValidSignature = (razorpayOrderId, razorpayPaymentId, signature, secret 
         crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(given));
 };
 
+// The page and Razorpay's webhook both confirm a payment; only the first
+// one sends the emails.
+const isPaymentRecorded = async (razorpayOrderId) => {
+    const { data } = await supabaseAdmin
+        .from("payments")
+        .select("payment_status")
+        .eq("razorpay_order_id", razorpayOrderId)
+        .maybeSingle();
+
+    return ["captured", "partially_refunded", "refunded"].includes(data?.payment_status);
+};
+
 const verifyPayment = async (userId, orderId, { razorpayOrderId, razorpayPaymentId, razorpaySignature }) => {
     if (!isRazorpayConfigured()) throw new ApiError(400, "Online payment is not available right now.");
 
@@ -145,6 +157,8 @@ const verifyPayment = async (userId, orderId, { razorpayOrderId, razorpayPayment
         throw new ApiError(400, "Payment was not completed. If money was taken, contact us with your order number.");
     }
 
+    const alreadyConfirmed = await isPaymentRecorded(razorpayOrderId);
+
     const { data: result, error } = await supabaseAdmin.rpc("confirm_razorpay_payment", {
         p_order_id: orderId,
         p_user_id: userId,
@@ -160,7 +174,7 @@ const verifyPayment = async (userId, orderId, { razorpayOrderId, razorpayPayment
         throw new ApiError(409, "Your payment arrived after the order was cancelled. We will refund it; please contact us with your order number.");
     }
 
-    return { order_id: orderId, payment_status: "paid" };
+    return { order_id: orderId, payment_status: "paid", first_confirmation: !alreadyConfirmed };
 };
 
 const cancelPayment = async (supabase, orderId) => {

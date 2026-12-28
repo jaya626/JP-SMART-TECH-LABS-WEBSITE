@@ -111,7 +111,29 @@ const loadIssuer = async () => {
     };
 };
 
-// HSN codes and weights from the products (specifications.hsn when set).
+// HSN from a product's specifications: a list of { label, value } rows, or
+// { hsn } on older products.
+const specificationHsn = (specifications) => {
+    if (Array.isArray(specifications)) {
+        return specifications.find((row) => /^hsn( code)?$/i.test(String(row?.label || "").trim()))?.value || "";
+    }
+    return specifications?.hsn || specifications?.HSN || "";
+};
+
+// The running number given when the order was confirmed (migration 043).
+// Orders confirmed before that keep the number already on their invoice.
+const loadInvoiceNumber = async (order) => {
+    const { data } = await supabaseAdmin
+        .from("orders")
+        .select("invoice_number")
+        .eq("id", order.id)
+        .maybeSingle();
+
+    if (data?.invoice_number) return data.invoice_number;
+    return `${order.status === "pending" ? "DRAFT" : "INV"}-${order.order_number}`;
+};
+
+// HSN codes and weights from the products.
 const loadProducts = async (productIds) => {
     const ids = [...new Set(productIds.filter(Boolean))];
     if (ids.length === 0) return {};
@@ -124,19 +146,16 @@ const loadProducts = async (productIds) => {
     return Object.fromEntries((data || []).map((row) => [row.id, row]));
 };
 
-const buildInvoice = (order, issuer, products, customer = {}) => {
+const buildInvoice = (order, issuer, products, customer = {}, invoiceNumber = `INV-${order.order_number}`) => {
     const address = order.shipping_address || {};
     const shipment = (order.shipments || [])[0] || null;
     const items = (order.order_items || []).map((item) => {
         const product = products[item.product_id] || {};
-        const specHsn = product.specifications && typeof product.specifications === "object"
-            ? product.specifications.hsn || product.specifications.HSN
-            : "";
         return {
             name: item.product_name,
             sku: item.product_sku || "",
             material: item.material_name || "",
-            hsn: String(specHsn || issuer.defaultHsn || ""),
+            hsn: String(specificationHsn(product.specifications) || issuer.defaultHsn || ""),
             quantity: item.quantity,
             unitPaise: Number(item.unit_price_paise),
             amountPaise: Number(item.line_total_paise),
@@ -148,7 +167,7 @@ const buildInvoice = (order, issuer, products, customer = {}) => {
     const registered = Boolean(issuer.gstin) && issuer.gstRate > 0;
 
     return {
-        invoiceNumber: `INV-${order.order_number}`,
+        invoiceNumber,
         invoiceDate: order.placed_at || order.created_at,
         orderId: order.id,
         orderNumber: order.order_number,
@@ -216,12 +235,13 @@ const getCustomerInvoice = async (supabase, userId, orderId) => {
             : "The invoice is ready once the store confirms your order.");
     }
 
-    const [issuer, products] = await Promise.all([
+    const [issuer, products, invoiceNumber] = await Promise.all([
         loadIssuer(),
-        loadProducts((data.order_items || []).map((item) => item.product_id))
+        loadProducts((data.order_items || []).map((item) => item.product_id)),
+        loadInvoiceNumber(data)
     ]);
 
-    return buildInvoice(data, issuer, products);
+    return buildInvoice(data, issuer, products, {}, invoiceNumber);
 };
 
 // Seller: any order except cancelled ones (invoice and parcel label).
@@ -236,17 +256,18 @@ const getSellerInvoice = async (supabase, orderId) => {
     if (!data) throw new ApiError(404, "Order not found");
     if (data.status === "cancelled") throw new ApiError(400, "Cancelled orders have no invoice.");
 
-    const [issuer, products, profile] = await Promise.all([
+    const [issuer, products, profile, invoiceNumber] = await Promise.all([
         loadIssuer(),
         loadProducts((data.order_items || []).map((item) => item.product_id)),
-        supabaseAdmin.from("profiles").select("full_name, email, phone").eq("id", data.user_id).maybeSingle()
+        supabaseAdmin.from("profiles").select("full_name, email, phone").eq("id", data.user_id).maybeSingle(),
+        loadInvoiceNumber(data)
     ]);
 
     const customer = profile?.data
         ? { name: profile.data.full_name, email: profile.data.email, phone: profile.data.phone }
         : {};
 
-    return buildInvoice(data, issuer, products, customer);
+    return buildInvoice(data, issuer, products, customer, invoiceNumber);
 };
 
 module.exports = {

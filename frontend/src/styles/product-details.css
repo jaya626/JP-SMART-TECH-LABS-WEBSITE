@@ -1144,3 +1144,13 @@
     font-size: 13px;
   }
 }
+
+.details-stock.is-low,
+.details-stock.is-out {
+  color: var(--jp-danger) !important;
+}
+
+.details-stock.is-low .stock-dot,
+.details-stock.is-out .stock-dot {
+  background: var(--jp-danger);
+}

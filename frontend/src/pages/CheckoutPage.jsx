@@ -551,7 +551,7 @@ export default function CheckoutPage() {
     ? ""
     : quote.cod_enabled === false
       ? "Switched off by the store right now."
-      : "Not available for this delivery address.";
+      : quote.cod_message || "Not available for this delivery address.";
   const blockedReason = !quote.accept_orders
     ? "The store is not taking orders right now. Please try again later."
     : problems.length > 0

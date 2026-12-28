@@ -5,7 +5,7 @@ import { BadgePercent, Building2, Palette, Receipt, Truck } from "lucide-react";
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
 import BulkOrderForm, { BULK_MIN_QUANTITY } from "../components/quote/BulkOrderForm";
-import { useProduct } from "../queries/catalog";
+import { useGstInvoices, useProduct } from "../queries/catalog";
 
 import "../styles/quote.css";
 import { CONTACT_WHATSAPP, WHATSAPP_NUMBER } from "../data/contact";
@@ -15,12 +15,13 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3
 const BENEFITS = [
   { icon: BadgePercent, title: "Bulk pricing", text: "Lower prices per piece as the quantity grows." },
   { icon: Palette, title: "Your branding", text: "Custom colours, logos and packaging for gifts and events." },
-  { icon: Receipt, title: "GST invoice", text: "Add your GSTIN and we invoice your business." },
+  { icon: Receipt, title: "Invoice included", text: "Every order comes with an invoice for your records.", gstTitle: "GST invoice", gstText: "Add your GSTIN and we invoice your business." },
   { icon: Truck, title: "Delivered to you", text: "We deliver ourselves, or by courier for other cities." },
 ];
 
 export default function BulkOrderPage() {
   const [searchParams] = useSearchParams();
+  const gstInvoices = useGstInvoices();
   const productId = searchParams.get("product");
   // Opened from a product page: prefill that product (usually already cached).
   const isProductId = UUID_PATTERN.test(productId || "");
@@ -53,12 +54,12 @@ export default function BulkOrderPage() {
           </p>
 
           <ul className="quote-page-steps">
-            {BENEFITS.map(({ icon: Icon, title, text }) => (
+            {BENEFITS.map(({ icon: Icon, title, text, gstTitle, gstText }) => (
               <li key={title}>
                 <Icon size={20} aria-hidden="true" />
                 <div>
-                  <strong>{title}</strong>
-                  <span>{text}</span>
+                  <strong>{(gstInvoices && gstTitle) || title}</strong>
+                  <span>{(gstInvoices && gstText) || text}</span>
                 </div>
               </li>
             ))}
