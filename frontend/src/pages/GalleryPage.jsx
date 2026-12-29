@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Loader2, RefreshCw } from "lucide-react";
 
@@ -57,10 +57,6 @@ export default function GalleryPage() {
     : "";
   const { refetch } = galleryQuery;
   const load = useCallback(() => refetch(), [refetch]);
-
-  useEffect(() => {
-    document.title = "Gallery | JP Smart Tech Labs";
-  }, []);
 
   const close = useCallback(() => setOpenIndex(null), []);
 
