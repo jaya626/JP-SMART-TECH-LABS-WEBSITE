@@ -4,15 +4,17 @@ import {
   ArrowRight,
   BadgeIndianRupee,
   Box,
+  ChevronRight,
   HeartHandshake,
   Layers,
   MapPin,
+  Mouse,
   MoveVertical,
   Ruler,
   Scissors
 } from "lucide-react";
 import { PRINT_MATERIALS } from "../../data/printMaterials";
-import { COLOURS, TIMELINE, clamp01, createPrintScene, ease, range } from "./printScene";
+import { FILAMENTS, LAYERS, TIMELINE, clamp01, colourAt, ease, printedAt, range } from "./hero3d/timeline";
 import "./Hero.css";
 
 const MATERIAL_NAMES = PRINT_MATERIALS.map((m) => m.name).join(", ");
@@ -31,86 +33,64 @@ const FEATURES = [
   { icon: Ruler, title: "Live 3D preview", text: "See and price your model before you order" }
 ];
 
-// Swatches shown while the finished stag changes colour.
-const PRINT_COLOURS = [
-  { id: "white", hex: "#f4f4f2" },
-  { id: "black", hex: "#1c1c1e" },
-  { id: "grey", hex: "#8a8f98" },
-  { id: "red", hex: "#e53935" },
-  { id: "orange", hex: "#ff6a1f" },
-  { id: "yellow", hex: "#f5c518" },
-  { id: "green", hex: "#2e9e57" },
-  { id: "blue", hex: "#2563eb" }
-];
-
-// Labels shown around the finished stag at the end of the scroll.
-// anchorX/anchorY are points on the stag in photo pixels (see printScene.js);
-// labelY is the label's height on an 820 px tall screen.
-const CALLOUTS = [
-  { id: "svc-print", side: "left", code: "SVC-01 · SERVICE", title: "3D MODEL PRINTING", subtitle: "STL & CAD to real parts", to: "/services/3d-model-printing", anchorX: 1178, anchorY: 722, labelY: 195 },
-  { id: "svc-proto", side: "left", code: "SVC-02 · SERVICE", title: "ENGINEERING PROTOTYPING", subtitle: "Fit, form & functional testing", to: "/services/engineering-prototyping", anchorX: 1117, anchorY: 734, labelY: 315 },
-  { id: "svc-bulk", side: "left", code: "SVC-03 · SERVICE", title: "BULK ORDERS (20+)", subtitle: "Batch pricing & fast quotes", to: "/bulk-order", anchorX: 1088, anchorY: 815, labelY: 435 },
-  { id: "svc-mat", side: "left", code: "SVC-04 · SERVICE", title: "MATERIALS CONSULTING", subtitle: MATERIAL_NAMES, to: "/materials", anchorX: 1135, anchorY: 893, labelY: 555 },
-  { id: "svc-quote", side: "left", code: "SVC-05 · SERVICE", title: "INSTANT STL QUOTES", subtitle: "Upload STL & price online", to: "/customize", anchorX: 1160, anchorY: 950, labelY: 665 },
-  { id: "prod-decor", side: "right", code: "PROD-01 · PRODUCT", title: "HOME DECOR & VASES", subtitle: "Spiral vases, planters & coasters", to: "/shop?category=home-decor", anchorX: 1434, anchorY: 722, labelY: 195 },
-  { id: "prod-desk", side: "right", code: "PROD-02 · PRODUCT", title: "DESK & OFFICE", subtitle: "Organizers, phone & headphone stands", to: "/shop?category=desk-office-accessories", anchorX: 1497, anchorY: 736, labelY: 315 },
-  { id: "prod-lighting", side: "right", code: "PROD-03 · PRODUCT", title: "LIGHTING & LAMPS", subtitle: "3D moon lamps & photo lithophanes", to: "/shop?category=lighting", anchorX: 1523, anchorY: 815, labelY: 435 },
-  { id: "prod-utility", side: "right", code: "PROD-04 · PRODUCT", title: "ORGANIZERS & UTILITY", subtitle: "Cable clips, hooks & keychains", to: "/shop?category=organizers-utility", anchorX: 1474, anchorY: 893, labelY: 555 },
-  { id: "prod-hobby", side: "right", code: "PROD-05 · PRODUCT", title: "TOYS, GAMES & HOBBY", subtitle: "Chess sets, gears & FPV drone guards", to: "/shop?category=toys-games-hobby", anchorX: 1455, anchorY: 950, labelY: 665 }
-];
-
-const SCRAMBLE_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#/-";
-
-// Reveals a label letter by letter, with random characters for the rest.
-function scrambleText(target, ratio, seed) {
-  if (ratio >= 0.99) return target;
-  if (ratio <= 0.02) return "";
-  const revealed = Math.floor(target.length * ratio);
-  let out = "";
-  for (let i = 0; i < target.length; i++) {
-    const ch = target[i];
-    if (ch === " ") out += " ";
-    else if (i < revealed) out += ch;
-    else {
-      const idx = Math.floor(Math.abs(Math.sin((i + 1) * 19.3 + seed * 47.7)) * SCRAMBLE_CHARS.length) % SCRAMBLE_CHARS.length;
-      out += SCRAMBLE_CHARS[idx];
-    }
+// Shown on both sides of the finished lantern at the end of the scroll.
+const LINK_PANELS = [
+  {
+    id: "services",
+    title: "Services",
+    links: [
+      { title: "3D model printing", text: "STL and CAD to real parts", to: "/services/3d-model-printing" },
+      { title: "Engineering prototyping", text: "Fit, form and functional testing", to: "/services/engineering-prototyping" },
+      { title: "Bulk orders (20+)", text: "Batch pricing and fast quotes", to: "/bulk-order" },
+      { title: "Materials consulting", text: MATERIAL_NAMES, to: "/materials" },
+      { title: "Instant STL quotes", text: "Upload an STL and price it online", to: "/customize" }
+    ]
+  },
+  {
+    id: "products",
+    title: "Products",
+    links: [
+      { title: "Home decor and vases", text: "Spiral vases, planters and coasters", to: "/shop?category=home-decor" },
+      { title: "Desk and office", text: "Organizers, phone and headphone stands", to: "/shop?category=desk-office-accessories" },
+      { title: "Lighting and lamps", text: "3D moon lamps and photo lithophanes", to: "/shop?category=lighting" },
+      { title: "Organizers and utility", text: "Cable clips, hooks and keychains", to: "/shop?category=organizers-utility" },
+      { title: "Toys, games and hobby", text: "Chess sets, gears and FPV drone guards", to: "/shop?category=toys-games-hobby" }
+    ]
   }
-  return out;
-}
+];
 
-const BASE = import.meta.env.BASE_URL;
+const isLight = () => document.documentElement.getAttribute("data-theme") !== "dark";
 
 const prefersReducedMotion = () =>
   typeof window !== "undefined" &&
   window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
-// Home page hero: a photo of the workshop printer. As the visitor scrolls,
-// the printer prints a stag layer by layer, the stag changes colour, and
-// labels for our services and product ranges appear around it.
+// Home page hero: a real-time 3D scene (see hero3d/). As the visitor scrolls,
+// an open-frame printer prints a lantern layer by layer, the machine comes
+// apart around it, the lantern changes colour and lights up, and links to our
+// services and products appear beside it.
 function Hero() {
   const wrapperRef = useRef(null);
-  const canvasRef = useRef(null);
-  const overlayRef = useRef(null);
+  const stageRef = useRef(null);
+  const nightRef = useRef(null);
   const copyRef = useRef(null);
+  const cueRef = useRef(null);
   const layersRef = useRef(null);
+  const layerCountRef = useRef(null);
+  const layerBarRef = useRef(null);
   const coloursRef = useRef(null);
-  const calloutsRef = useRef(null);
+  const linksRef = useRef(null);
   const [reduced] = useState(prefersReducedMotion);
 
   useEffect(() => {
     const wrapper = wrapperRef.current;
-    const canvas = canvasRef.current;
-    const overlay = overlayRef.current;
-    const copy = copyRef.current;
-    const callouts = calloutsRef.current;
-    if (!wrapper || !canvas || !overlay || !copy || !callouts) return undefined;
+    const stage = stageRef.current;
+    if (!wrapper || !stage) return undefined;
 
-    const scrim = callouts.querySelector(".print-hero-scrim");
-    const labels = Array.from(callouts.querySelectorAll(".exploded-label-node"));
-    const titles = labels.map((l) => l.querySelector(".exploded-label-title"));
-    const groups = Array.from(callouts.querySelectorAll("g"));
-    const swatches = Array.from(coloursRef.current?.querySelectorAll("i") ?? []);
+    const swatches = Array.from(coloursRef.current.querySelectorAll("i"));
+    const panels = Array.from(linksRef.current.children);
+    const pointer = { x: 0, y: 0 };
+    const look = { x: 0, y: 0 };
 
     let scene = null;
     let alive = true;
@@ -119,73 +99,59 @@ function Hero() {
     let last = 0;
     let current = -1;
     let velocity = 0;
+    let resting = false;
+    let day = isLight() ? 1 : 0;
 
-    const note = (el, p, t) => {
-      if (!el) return;
-      const o = ease(range(p, t[0], t[1])) * (1 - ease(range(p, t[2], t[3])));
+    // opacity, plus visibility so hidden links cannot be focused or clicked
+    const show = (el, o, x = 0, y = 0) => {
       el.style.opacity = String(o);
       el.style.visibility = o > 0.01 ? "visible" : "hidden";
-      el.style.translate = `0 ${(p < t[2] ? 1 - o : o - 1) * 34}px`;
+      el.style.translate = `${x}px ${y}px`;
+    };
+
+    const note = (el, p, [a, b, c, d]) => {
+      const o = ease(range(p, a, b)) * (1 - ease(range(p, c, d)));
+      show(el, o, 0, (p < c ? 1 - o : o - 1) * 40);
     };
 
     const scrollTarget = () => {
-      const maxScroll = Math.max(wrapper.offsetHeight - window.innerHeight, 1);
-      return clamp01(-wrapper.getBoundingClientRect().top / maxScroll);
+      const distance = Math.max(wrapper.offsetHeight - stage.clientHeight, 1);
+      return clamp01(-wrapper.getBoundingClientRect().top / distance);
     };
 
-    // Text, lines and labels follow the same scroll value as the photo.
+    // The text follows the same scroll value as the 3D scene.
     const layout = (p) => {
-      const out = ease(range(p, ...TIMELINE.heroOut));
-      copy.style.opacity = String(1 - out);
-      copy.style.visibility = out > 0.98 ? "hidden" : "visible";
-      copy.style.transform = `translate(-50%, calc(-50% - ${out * 46}px))`;
-      overlay.style.opacity = String(0.62 * (1 - out));
+      const out = ease(range(p, ...TIMELINE.copyOut));
+      show(copyRef.current, 1 - out, out * -60);
+      show(cueRef.current, 1 - ease(range(p, 0.005, 0.03)));
 
       note(layersRef.current, p, TIMELINE.noteLayers);
+      const done = printedAt(p);
+      layerCountRef.current.textContent = String(Math.round(done * LAYERS));
+      layerBarRef.current.style.transform = `scaleX(${done})`;
+
+      nightRef.current.style.opacity = String(ease(range(p, ...TIMELINE.lampOn)));
+
       note(coloursRef.current, p, TIMELINE.noteColours);
-      let active = "orange";
-      for (const [name, a, b] of COLOURS) if (p > (a + b) / 2) active = name;
+      const active = colourAt(p);
       swatches.forEach((sw) => sw.classList.toggle("on", sw.dataset.colour === active));
 
-      const line = ease(range(p, ...TIMELINE.lines));
-      callouts.style.visibility = line > 0.02 ? "visible" : "hidden";
-      if (scrim) scrim.style.opacity = String(line);
-      if (line <= 0.02 || !scene) return;
-
-      const w = canvas.clientWidth;
-      const h = canvas.clientHeight;
-      const progress = range(p, ...TIMELINE.labels);
-      CALLOUTS.forEach((c, i) => {
-        const [ax, ay] = scene.project(c.anchorX, c.anchorY);
-        const left = c.side === "left";
-        const ly = (c.labelY / 820) * h;
-        const endX = left ? w * 0.035 + 250 : w * 0.965 - 250;
-        const elbowX = endX + (ax - endX) * 0.32;
-        const [dot, path] = Array.from(groups[i].children);
-        dot.setAttribute("cx", String(ax));
-        dot.setAttribute("cy", String(ay));
-        dot.setAttribute("opacity", String(line));
-        path.setAttribute("d", `M ${ax} ${ay} L ${elbowX} ${ly} L ${endX} ${ly}`);
-        path.setAttribute("stroke-dashoffset", String(1 - line));
-        const r = clamp01((progress - i * 0.03) * 1.45);
-        labels[i].style.opacity = String(clamp01(r * 1.4));
-        labels[i].style.pointerEvents = r > 0.35 ? "auto" : "none";
-        labels[i].style.transform = `translateY(-50%) translateX(${(1 - r) * (left ? -14 : 14)}px)`;
-        if (titles[i]) titles[i].textContent = scrambleText(c.title, r, i + p * 6) || c.title;
-      });
+      const shown = ease(range(p, ...TIMELINE.links));
+      panels.forEach((el, i) => show(el, shown, (i ? 1 : -1) * (1 - shown) * 60));
     };
 
     const tick = (now) => {
       rafId = requestAnimationFrame(tick);
-      const dt = Math.min((now - last) / 1000, 0.05);
+      const elapsed = (now - last) / 1000;
       last = now;
       if (!scene || !visible) return;
+      const dt = Math.min(elapsed, 0.05);
       const target = scrollTarget();
       const before = current;
       if (current < 0) current = target;
       else {
         // Critically damped spring: starts and stops gently, never overshoots.
-        const w = 6.5;
+        const w = 7;
         const x = current - target;
         const e = Math.exp(-w * dt);
         const v = (velocity + w * x) * dt;
@@ -196,16 +162,33 @@ function Hero() {
           velocity = 0;
         }
       }
-      // Once the print is finished nothing moves by itself, so only redraw on scroll.
-      if (current === before && current > TIMELINE.print[1] + 0.1) return;
-      scene.draw(current, dt);
-      layout(current);
+      const follow = 1 - Math.exp(-4 * dt);
+      const dx = (pointer.x - look.x) * follow;
+      const dy = (pointer.y - look.y) * follow;
+      look.x += dx;
+      look.y += dy;
+      // Once the print is finished nothing moves by itself: redraw only when
+      // the visitor scrolls or moves the pointer.
+      const dayBefore = day;
+      day += Math.max(-dt * 2, Math.min(dt * 2, (isLight() ? 1 : 0) - day));
+      const still = current === before && day === dayBefore && Math.abs(dx) + Math.abs(dy) < 0.0002;
+      if (still && current > TIMELINE.print[1]) {
+        if (!resting) scene.rest(current, look, day);
+        resting = true;
+        return;
+      }
+      resting = false;
+      scene.draw(current, dt, look, day);
+      if (current !== before) layout(current);
     };
 
-    const still = () => {
-      scene?.draw(1, 0);
-      callouts.style.visibility = "hidden";
+    const onPointer = (e) => {
+      if (e.pointerType !== "mouse") return;
+      pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointer.y = (e.clientY / window.innerHeight) * 2 - 1;
     };
+
+    const drawNow = () => scene.draw(Math.max(current, 0), 0, look, isLight() ? 1 : 0);
 
     const io = new IntersectionObserver(([entry]) => {
       visible = entry.isIntersecting;
@@ -215,138 +198,143 @@ function Hero() {
     const ro = new ResizeObserver(() => {
       if (!scene) return;
       scene.resize();
-      if (reduced) still();
-      else {
-        scene.draw(Math.max(current, 0), 0);
-        layout(Math.max(current, 0));
-      }
+      drawNow();
     });
-    ro.observe(canvas);
+    ro.observe(stage);
 
-    createPrintScene(canvas, BASE)
+    const themes = new MutationObserver(() => {
+      if (scene && reduced) drawNow();
+    });
+    themes.observe(document.documentElement, { attributeFilter: ["data-theme"] });
+
+    if (!reduced) {
+      window.addEventListener("pointermove", onPointer, { passive: true });
+      layout(scrollTarget());
+    }
+
+    // three.js is large, so it loads after the text is on screen.
+    import("./hero3d/scene")
+      .then(({ createHeroScene }) => (alive ? createHeroScene(stage) : null))
       .then((s) => {
-        if (!alive) return;
+        if (!s) return;
+        if (!alive) {
+          s.dispose();
+          return;
+        }
         scene = s;
-        if (reduced) still();
+        if (reduced) drawNow();
         else rafId = requestAnimationFrame(tick);
-        canvas.style.opacity = "1";
+        stage.classList.add("is-ready");
       })
       .catch((err) => {
-        // The photo underneath stays visible, so the page still looks right.
+        // No WebGL: show the rendered picture without the scroll animation.
+        if (!alive) return;
+        wrapper.classList.add("is-still", "no-3d");
+        show(copyRef.current, 1);
         if (import.meta.env.DEV) console.error("Hero animation could not start:", err);
       });
 
     return () => {
       alive = false;
       cancelAnimationFrame(rafId);
+      window.removeEventListener("pointermove", onPointer);
       io.disconnect();
       ro.disconnect();
+      themes.disconnect();
+      scene?.dispose();
+      stage.classList.remove("is-ready");
     };
   }, [reduced]);
 
   return (
-    <>
+    <div className="hero3d">
       <section
         ref={wrapperRef}
-        className={`exploded-hero-wrapper${reduced ? " is-still" : ""}`}
+        className={`hero3d-scroll${reduced ? " is-still" : ""}`}
         aria-labelledby="hero-title"
       >
-        <div className="exploded-hero-sticky">
-          {/* The real desk photo; the canvas prints the stag on it as you scroll. */}
-          <img
-            src={`${BASE}hero-print/${reduced ? "end" : "start"}.webp`}
-            alt="3D printer on a studio desk in our Coimbatore workshop"
-            className="print-hero-photo"
-            fetchPriority="high"
-          />
-          <canvas ref={canvasRef} className="print-hero-photo print-hero-canvas" aria-hidden="true" />
+        <div className="hero3d-sticky">
+          <div ref={nightRef} className="hero3d-night" aria-hidden="true" />
+          <div ref={stageRef} className="hero3d-stage" aria-hidden="true" />
 
-          <div ref={overlayRef} className="landing-hero-overlay" style={{ opacity: 0.62 }} aria-hidden="true" />
-
-          <div ref={copyRef} className="exploded-hero-center">
-            <h1 className="hero-title exploded-title" id="hero-title">
-              Precision by Tech.
-              <span className="hero-title-accent">Made by Us.</span>
+          <div ref={copyRef} className="hero3d-copy hero3d-glass">
+            <h1 className="hero3d-title" id="hero-title">
+              Precision by Tech. <span>Made by Us.</span>
             </h1>
-
-            <p className="exploded-subtitle">
+            <p className="hero3d-lead">
               Custom 3D printing and smart products, directly from our Coimbatore
               workshop to your doorstep.
             </p>
-
-            <ul className="exploded-highlights">
+            <div className="hero3d-buttons">
+              <Link to="/customize" className="hero3d-btn hero3d-btn-main">
+                Upload STL / price print <ArrowRight size={18} aria-hidden="true" />
+              </Link>
+              <Link to="/about" className="hero3d-btn hero3d-btn-glass">
+                About our workshop
+              </Link>
+            </div>
+            <ul className="hero3d-highlights">
               {HIGHLIGHTS.map(({ icon: Icon, label }) => (
                 <li key={label}>
-                  <Icon size={15} aria-hidden="true" />
+                  <Icon size={16} aria-hidden="true" />
                   {label}
                 </li>
               ))}
             </ul>
+          </div>
 
-            <div className="hero-buttons">
-              <Link to="/customize" className="hero-primary-btn">
-                Upload STL / price print <ArrowRight size={16} aria-hidden="true" />
-              </Link>
-              <Link to="/about" className="hero-secondary-btn">
-                About our workshop
-              </Link>
+          <p ref={cueRef} className="hero3d-cue hero3d-glass" aria-hidden="true">
+            <Mouse size={16} /> Scroll to print
+          </p>
+
+          <div ref={layersRef} className="hero3d-note hero3d-glass" aria-hidden="true">
+            <h2>Great things are built layer by layer</h2>
+            <p>As fine as 0.12 mm, printed by our own team in Coimbatore.</p>
+            <p className="hero3d-count">
+              Layer <strong ref={layerCountRef}>0</strong> of {LAYERS}
+            </p>
+            <div className="hero3d-bar">
+              <i ref={layerBarRef} />
             </div>
           </div>
 
-          <div ref={layersRef} className="print-hero-note" aria-hidden="true">
-            <h2>Built layer by layer</h2>
-            <p>As fine as 0.12 mm, printed by our own team in Coimbatore.</p>
-          </div>
-          <div ref={coloursRef} className="print-hero-note" aria-hidden="true">
+          <div ref={coloursRef} className="hero3d-note hero3d-glass" aria-hidden="true">
             <h2>In the colour you want</h2>
-            <p>Same print, different filament. Choose from {PRINT_COLOURS.length} colours.</p>
-            <div className="print-hero-swatches">
-              {PRINT_COLOURS.map((c) => (
+            <p>Same print, different filament. Choose from {FILAMENTS.length} colours.</p>
+            <div className="hero3d-swatches">
+              {FILAMENTS.map((c) => (
                 <i key={c.id} data-colour={c.id} style={{ background: c.hex }} />
               ))}
             </div>
           </div>
 
-          {/* Leader lines and labels around the finished stag */}
-          <div ref={calloutsRef} className="exploded-callouts-layer" style={{ visibility: "hidden" }}>
-            <div className="print-hero-scrim" aria-hidden="true" />
-            <svg className="exploded-leaders-svg" aria-hidden="true">
-              {CALLOUTS.map((c) => (
-                <g key={c.id}>
-                  <circle r={4} fill="#ff6a1f" />
-                  <path
-                    fill="none"
-                    stroke="rgba(244, 181, 154, 0.78)"
-                    strokeWidth={1.35}
-                    pathLength={1}
-                    strokeDasharray={1}
-                    strokeDashoffset={1}
-                  />
-                </g>
-              ))}
-            </svg>
-
-            {CALLOUTS.map((c) => (
-              <Link
-                key={c.id}
-                to={c.to}
-                aria-label={`${c.title}: ${c.subtitle}`}
-                className={`exploded-label-node exploded-label-${c.side}`}
-                style={{ top: `${(c.labelY / 820) * 100}%`, opacity: 0 }}
-              >
-                <span className="exploded-label-code">{c.code}</span>
-                <strong className="exploded-label-title">{c.title}</strong>
-                <span className="exploded-label-sub">{c.subtitle}</span>
-              </Link>
+          <div ref={linksRef} className="hero3d-links">
+            {LINK_PANELS.map((panel) => (
+              <nav key={panel.id} className="hero3d-panel hero3d-glass" aria-label={panel.title}>
+                <h2>{panel.title}</h2>
+                <ul>
+                  {panel.links.map((l) => (
+                    <li key={l.to}>
+                      <Link to={l.to}>
+                        <span>
+                          <strong>{l.title}</strong>
+                          <small>{l.text}</small>
+                        </span>
+                        <ChevronRight size={18} aria-hidden="true" />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
             ))}
           </div>
         </div>
       </section>
 
-      <section className="hero-features" aria-label="Why print with us">
-        <ul className="hero-features-list">
+      <section className="hero3d-features" aria-label="Why print with us">
+        <ul>
           {FEATURES.map(({ icon: Icon, title, text }) => (
-            <li key={title}>
+            <li key={title} className="hero3d-glass">
               <Icon size={26} strokeWidth={1.6} aria-hidden="true" />
               <span>
                 <strong>{title}</strong>
@@ -356,7 +344,7 @@ function Hero() {
           ))}
         </ul>
       </section>
-    </>
+    </div>
   );
 }
 
