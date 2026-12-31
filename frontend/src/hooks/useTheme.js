@@ -5,6 +5,8 @@ import { CONSENT_EVENT, hasConsent } from "../lib/consent";
 // Light / dark theme, stored in localStorage ("jp-theme") and applied as
 // <html data-theme="...">. public/theme-init.js sets it before the first
 // paint; this hook keeps React components in step with it.
+// The device setting is the default. Picking the other theme overrides it;
+// switching back to the device's own theme makes the site follow it again.
 // The choice is saved only with consent for "preferences"; otherwise it
 // lasts for this visit, and is saved if the visitor agrees later.
 const STORAGE_KEY = "jp-theme";
@@ -18,6 +20,17 @@ const saveTheme = (theme) => {
     // Private mode: the choice lasts for this visit only.
   }
 };
+
+const forgetTheme = () => {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Storage unavailable: nothing was saved.
+  }
+};
+
+const deviceTheme = () =>
+  window.matchMedia?.("(prefers-color-scheme: dark)")?.matches ? "dark" : "light";
 
 if (typeof window !== "undefined") {
   window.addEventListener(CONSENT_EVENT, (event) => {
@@ -37,8 +50,13 @@ export function setTheme(theme) {
   root.setAttribute("data-theme", next);
   window.setTimeout(() => root.classList.remove("theme-transition"), 350);
 
-  chosenThisVisit = next;
-  if (hasConsent("preferences")) saveTheme(next);
+  if (next === deviceTheme()) {
+    chosenThisVisit = null;
+    forgetTheme();
+  } else {
+    chosenThisVisit = next;
+    if (hasConsent("preferences")) saveTheme(next);
+  }
 
   listeners.forEach((listener) => listener());
 }

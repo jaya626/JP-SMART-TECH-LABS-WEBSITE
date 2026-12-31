@@ -18,11 +18,12 @@ import {
   AlertCircle,
   ToggleLeft,
   ToggleRight,
+  Trash2,
   Loader2,
 } from "lucide-react";
 
 import "../../styles/seller/seller-coupons.css";
-import { getCoupons, createCoupon, updateCoupon } from "../../services/sellerService";
+import { getCoupons, createCoupon, updateCoupon, deleteCoupon } from "../../services/sellerService";
 import { getApiErrorMessage } from "../../services/api";
 import { fromPaise, toDateInput, toPaise } from "../../utils/sellerFormat";
 import { SellerError, SellerLoading, SellerNotice } from "../../components/seller/SellerState";
@@ -303,7 +304,7 @@ export default function SellerCoupons() {
     }
   };
 
-  // Sellers switch coupons off rather than deleting them (orders keep a record).
+  // Used coupons are switched off rather than deleted (orders keep a record).
   const toggleStatus = async (coupon) => {
     setBusyId(coupon.id);
     try {
@@ -315,6 +316,31 @@ export default function SellerCoupons() {
       await loadCoupons();
     } catch (toggleError) {
       setNotice({ type: "error", text: getApiErrorMessage(toggleError, "Unable to change the coupon.") });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDelete = async (coupon) => {
+    if (coupon.usedCount > 0) {
+      setNotice({
+        type: "error",
+        text: `${coupon.code} has been used on an order, so it cannot be deleted. Deactivate it instead.`,
+      });
+      return;
+    }
+
+    if (!window.confirm(`Delete the coupon ${coupon.code}? Any offer banner showing it will lose its code. This cannot be undone.`)) {
+      return;
+    }
+
+    setBusyId(coupon.id);
+    try {
+      await deleteCoupon(coupon.id);
+      setNotice({ type: "success", text: `${coupon.code} deleted.` });
+      await loadCoupons();
+    } catch (deleteError) {
+      setNotice({ type: "error", text: getApiErrorMessage(deleteError, "Unable to delete the coupon.") });
     } finally {
       setBusyId(null);
     }
@@ -598,6 +624,15 @@ export default function SellerCoupons() {
                           )}
                         </button>
 
+                        <button
+                          className="delete"
+                          title="Delete coupon"
+                          aria-label={`Delete ${coupon.code}`}
+                          disabled={busyId === coupon.id}
+                          onClick={() => handleDelete(coupon)}
+                        >
+                          <Trash2 size={16} />
+                        </button>
                       </div>
                     </td>
                   </tr>

@@ -34,14 +34,16 @@
   letter-spacing: 2px;
 }
 
+/* The banner is dark in both themes, so its text colours are fixed. */
 .seller-welcome-content h2 {
   margin: 12px 0 10px;
+  color: var(--jp-on-ink);
   font-size: clamp(23px, 3vw, 32px);
   font-weight: 800;
 }
 
 .seller-welcome-content h2 span {
-  color: var(--jp-accent-text);
+  color: #FF8A4C;
 }
 
 .seller-welcome-content p {

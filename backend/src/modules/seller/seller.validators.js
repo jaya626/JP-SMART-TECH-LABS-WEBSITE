@@ -129,6 +129,7 @@ const couponRules = (optional) => {
 
 const createCouponValidator = [...couponRules(false), validateRequest];
 const updateCouponValidator = [uuidParam("couponId", "coupon"), ...couponRules(true), validateRequest];
+const couponIdValidator = [uuidParam("couponId", "coupon"), validateRequest];
 
 // ==========================================
 // HOME PAGE OFFER BANNERS (multipart form: every field arrives as text)
@@ -368,6 +369,7 @@ module.exports = {
     createCategoryValidator,
     updateCategoryValidator,
     categoryIdValidator,
+    couponIdValidator,
     createCouponValidator,
     updateCouponValidator,
     updateMessageValidator,

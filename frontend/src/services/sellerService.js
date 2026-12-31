@@ -41,6 +41,7 @@ export const updateStockSettings = (productId, settings) => patch(`/seller/inven
 export const getSellerCategories = () => get("/seller/categories");
 export const createCategory = (category) => post("/seller/categories", category);
 export const updateCategory = (categoryId, category) => patch(`/seller/categories/${categoryId}`, category);
+export const deleteCategory = (categoryId) => remove(`/seller/categories/${categoryId}`);
 export const uploadCategoryImage = (categoryId, file) => {
   const form = new FormData();
   form.append("image", file);
@@ -54,6 +55,7 @@ export const uploadCategoryImage = (categoryId, file) => {
 export const getCoupons = () => get("/seller/coupons");
 export const createCoupon = (coupon) => post("/seller/coupons", coupon);
 export const updateCoupon = (couponId, coupon) => patch(`/seller/coupons/${couponId}`, coupon);
+export const deleteCoupon = (couponId) => remove(`/seller/coupons/${couponId}`);
 
 // Inbox
 export const getInboxMessages = () => get("/seller/inbox");

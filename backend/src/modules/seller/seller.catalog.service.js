@@ -238,6 +238,59 @@ const uploadCategoryImage = async (supabase, categoryId, file) => {
     return updated;
 };
 
+// Only an empty category can be deleted: products (archived ones too) keep
+// a link to their category.
+const deleteCategory = async (supabase, categoryId) => {
+    const { data: existing, error: readError } = await supabase
+        .from("categories")
+        .select("id, image_url")
+        .eq("id", categoryId)
+        .maybeSingle();
+
+    if (readError) fail(readError, "Unable to load category");
+    requireRow(existing, "Category not found");
+
+    const { data: products, error: productError } = await supabaseAdmin
+        .from("products")
+        .select("status")
+        .eq("category_id", categoryId);
+
+    if (productError) fail(productError, "Unable to check category products");
+
+    const total = (products || []).length;
+    if (total > 0) {
+        const archived = products.filter((product) => product.status === "archived").length;
+        throw new ApiError(
+            409,
+            `This category has ${total} product${total === 1 ? "" : "s"}${archived ? ` (${archived} archived)` : ""}. ` +
+                "Move them to another category first, or make this category inactive."
+        );
+    }
+
+    const { data, error } = await supabase
+        .from("categories")
+        .delete()
+        .eq("id", categoryId)
+        .select("id");
+
+    // A product was added to it a moment ago.
+    if (error?.code === "23503") {
+        throw new ApiError(409, "This category has products. Move them to another category first.");
+    }
+    if (error) fail(error, "Unable to delete category");
+    // The category exists but the database did not allow the delete.
+    if (!data || data.length === 0) {
+        throw new ApiError(503, "Deleting categories needs the latest database update (migration 044).");
+    }
+
+    const marker = "/product-images/";
+    if (existing.image_url && existing.image_url.includes(`${marker}categories/`)) {
+        await deleteProductImage(existing.image_url.split(marker)[1]).catch(() => {});
+    }
+
+    return { id: categoryId, deleted: true };
+};
+
 // ==========================================
 // INVENTORY
 // ==========================================
@@ -430,6 +483,7 @@ module.exports = {
     listCategories,
     createCategory,
     updateCategory,
+    deleteCategory,
     uploadCategoryImage,
     listInventory,
     getMovements,

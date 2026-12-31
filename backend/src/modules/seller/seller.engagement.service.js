@@ -102,6 +102,36 @@ const updateCoupon = async (supabase, couponId, input) => {
     return { ...coupon, state: couponState(coupon) };
 };
 
+const COUPON_USED = "This coupon has been used on an order, so it cannot be deleted. Deactivate it instead.";
+
+// Only an unused coupon can be deleted: orders keep a record of the coupon.
+const deleteCoupon = async (supabase, couponId) => {
+    const { data: existing, error: readError } = await supabase
+        .from("coupons")
+        .select("id, usage_count")
+        .eq("id", couponId)
+        .maybeSingle();
+
+    if (readError) fail(readError, "Unable to load coupon");
+    requireRow(existing, "Coupon not found");
+    if (existing.usage_count > 0) throw new ApiError(409, COUPON_USED);
+
+    const { data, error } = await supabase
+        .from("coupons")
+        .delete()
+        .eq("id", couponId)
+        .select("id");
+
+    if (error?.code === "23503") throw new ApiError(409, COUPON_USED);
+    if (error) fail(error, "Unable to delete coupon");
+    // The coupon exists but the database did not allow the delete.
+    if (!data || data.length === 0) {
+        throw new ApiError(503, "Deleting coupons needs the latest database update (migration 044).");
+    }
+
+    return { id: couponId, deleted: true };
+};
+
 // ==========================================
 // INBOX (contact form messages)
 // ==========================================
@@ -411,6 +441,7 @@ module.exports = {
     listCoupons,
     createCoupon,
     updateCoupon,
+    deleteCoupon,
     listMessages,
     updateMessage,
     listReviews,

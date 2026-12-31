@@ -14,6 +14,7 @@ import {
   XCircle,
   AlertCircle,
   Power,
+  Trash2,
   Loader2,
 } from "lucide-react";
 
@@ -22,6 +23,7 @@ import {
   getSellerCategories,
   createCategory,
   updateCategory,
+  deleteCategory,
   uploadCategoryImage,
 } from "../../services/sellerService";
 import { getApiErrorMessage } from "../../services/api";
@@ -253,7 +255,7 @@ export default function SellerCategories() {
     }
   };
 
-  // Sellers cannot delete categories; they switch them on or off instead.
+  // Hides a category from the shop, or shows it again.
   const handleToggleStatus = async (category) => {
     const activate = category.status !== "Active";
 
@@ -276,6 +278,30 @@ export default function SellerCategories() {
       await loadCategories();
     } catch (toggleError) {
       setNotice({ type: "error", text: getApiErrorMessage(toggleError, "Unable to change the category status.") });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  // The server also refuses while archived products still use the category.
+  const handleDelete = async (category) => {
+    if (category.products > 0) {
+      setNotice({
+        type: "error",
+        text: `"${category.name}" has ${category.products} product(s). Move them to another category before deleting it.`,
+      });
+      return;
+    }
+
+    if (!window.confirm(`Delete the category "${category.name}"? This cannot be undone.`)) return;
+
+    setBusyId(category.id);
+    try {
+      await deleteCategory(category.id);
+      setNotice({ type: "success", text: `Category "${category.name}" deleted.` });
+      await loadCategories();
+    } catch (deleteError) {
+      setNotice({ type: "error", text: getApiErrorMessage(deleteError, "Unable to delete the category.") });
     } finally {
       setBusyId(null);
     }
@@ -488,6 +514,16 @@ export default function SellerCategories() {
                           onClick={() => handleToggleStatus(category)}
                         >
                           <Power size={17} />
+                        </button>
+
+                        <button
+                          className="delete"
+                          title="Delete category"
+                          aria-label={`Delete ${category.name}`}
+                          disabled={busyId === category.id}
+                          onClick={() => handleDelete(category)}
+                        >
+                          <Trash2 size={17} />
                         </button>
                       </div>
                     </td>

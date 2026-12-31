@@ -62,6 +62,7 @@ router.patch(
 router.get("/categories", handle("Categories loaded", (req) => catalog.listCategories(req.supabase)));
 router.post("/categories", v.createCategoryValidator, handle("Category created", (req) => catalog.createCategory(req.supabase, req.body), 201));
 router.patch("/categories/:categoryId", v.updateCategoryValidator, handle("Category updated", (req) => catalog.updateCategory(req.supabase, req.params.categoryId, req.body)));
+router.delete("/categories/:categoryId", v.categoryIdValidator, handle("Category deleted", (req) => catalog.deleteCategory(req.supabase, req.params.categoryId)));
 router.post(
     "/categories/:categoryId/image",
     v.categoryIdValidator,
@@ -74,6 +75,7 @@ router.post(
 router.get("/coupons", handle("Coupons loaded", (req) => engagement.listCoupons(req.supabase)));
 router.post("/coupons", v.createCouponValidator, handle("Coupon created", (req) => engagement.createCoupon(req.supabase, req.body), 201));
 router.patch("/coupons/:couponId", v.updateCouponValidator, handle("Coupon updated", (req) => engagement.updateCoupon(req.supabase, req.params.couponId, req.body)));
+router.delete("/coupons/:couponId", v.couponIdValidator, handle("Coupon deleted", (req) => engagement.deleteCoupon(req.supabase, req.params.couponId)));
 
 // ---------- Home page offer banners (shown on the Coupons page) ----------
 router.get("/banners", handle("Banners loaded", (req) => banners.listBanners(req.supabase)));

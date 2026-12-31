@@ -130,7 +130,7 @@
 }
 
 .seller-nav-link.active svg {
-  color: var(--jp-accent-text);
+  color: inherit;
 }
 
 .seller-store-toggle {
