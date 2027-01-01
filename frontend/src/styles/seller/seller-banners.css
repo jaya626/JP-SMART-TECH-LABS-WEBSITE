@@ -102,11 +102,14 @@
 
 .banner-thumb {
   position: relative;
-  aspect-ratio: 21 / 8;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
   background: var(--jp-ink);
 }
 
 .banner-thumb img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -191,7 +194,7 @@
 }
 
 .banner-modal {
-  width: min(680px, 100%);
+  width: min(860px, 100%);
   max-height: calc(100dvh - 32px);
   overflow-y: auto;
   padding: 20px;
@@ -225,7 +228,7 @@
   position: relative;
   display: grid;
   place-items: center;
-  aspect-ratio: 21 / 8;
+  min-height: 190px;
   overflow: hidden;
   margin-bottom: 16px;
   color: var(--jp-muted);
@@ -247,12 +250,6 @@
   gap: 8px;
   padding: 12px;
   font-size: 13px;
-}
-
-.banner-drop img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
 }
 
 .banner-drop input {
@@ -343,4 +340,199 @@
 
 .banner-public-note {
   color: var(--jp-muted);
+}
+
+/* ---- Placing the picture ---- */
+
+.banner-adjust {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 16px;
+}
+
+.banner-adjust-frame {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--jp-border);
+  border-radius: 12px;
+}
+
+/* Always 16:9. Covers a taller box by running over its sides. */
+.banner-frame {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #ffffff;
+  transform: translateX(-50%);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.banner-frame:active {
+  cursor: grabbing;
+}
+
+.banner-frame:focus-visible {
+  outline: 3px solid var(--jp-primary);
+  outline-offset: -3px;
+}
+
+.banner-frame img {
+  position: absolute;
+  max-width: none;
+  pointer-events: none;
+}
+
+.banner-frame .banner-frame-blur {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(16px);
+  transform: scale(1.1);
+}
+
+.banner-adjust-side p {
+  display: flex;
+  gap: 7px;
+  margin: 0 0 12px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.banner-adjust-side p svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.banner-adjust-side > label {
+  display: grid;
+  gap: 4px;
+  color: var(--jp-heading);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.banner-adjust-side input[type="range"] {
+  width: 100%;
+  accent-color: var(--jp-primary-fill);
+}
+
+.banner-adjust-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.banner-adjust-buttons button,
+.banner-replace,
+.offer-preview-devices button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 11px;
+  color: var(--jp-heading);
+  background: var(--jp-surface);
+  border: 1px solid var(--jp-border);
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.banner-adjust-buttons button:hover,
+.banner-replace:hover {
+  border-color: var(--jp-primary);
+}
+
+.banner-replace {
+  position: relative;
+  overflow: hidden;
+}
+
+.banner-replace:focus-within {
+  outline: 2px solid var(--jp-primary);
+}
+
+.banner-replace input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* ---- Home page preview ---- */
+
+.offer-preview {
+  margin-top: 16px;
+  padding: 14px;
+  background: var(--jp-bg);
+  border: 1px solid var(--jp-border);
+  border-radius: 14px;
+}
+
+.offer-preview-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.offer-preview-head h4 {
+  margin: 0;
+  color: var(--jp-heading);
+  font-size: 14px;
+}
+
+.offer-preview-devices {
+  display: flex;
+  gap: 6px;
+}
+
+.offer-preview-devices button.active {
+  color: var(--jp-on-primary);
+  background: var(--jp-primary-fill);
+  border-color: var(--jp-primary-fill);
+}
+
+.offer-preview-viewport {
+  position: relative;
+  overflow: hidden;
+}
+
+.offer-preview-stage {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  overflow: hidden;
+  transform-origin: top center;
+}
+
+.offer-preview-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--jp-muted);
+  font-size: 14px;
+}
+
+@media (max-width: 700px) {
+  .banner-adjust {
+    grid-template-columns: 1fr;
+  }
+}
+
+.banner-modal .banner-fields {
+  margin-top: 16px;
 }

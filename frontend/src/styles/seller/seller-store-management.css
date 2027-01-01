@@ -941,6 +941,72 @@
   gap: 12px;
 }
 
+.custom-pricing-hint {
+  margin: 4px 0 0;
+  max-width: 75ch;
+  color: var(--jp-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.custom-pricing-tier select {
+  height: 38px;
+  padding: 0 10px;
+  border: 1px solid var(--jp-border);
+  border-radius: 8px;
+  color: var(--jp-text);
+  background: var(--jp-surface);
+  font-size: 12px;
+}
+
+.custom-pricing-charge {
+  width: 100%;
+  max-width: 720px;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1.1fr) auto;
+}
+
+.custom-pricing-charge input[type="text"],
+.custom-pricing-charge input[type="number"],
+.custom-pricing-charge select {
+  width: 100%;
+  min-width: 0;
+}
+
+.custom-pricing-charge-end {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 38px;
+}
+
+.custom-pricing-tier .custom-pricing-switch label {
+  color: var(--jp-heading);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.custom-pricing-tier .custom-pricing-switch input {
+  height: 16px;
+}
+
+@media (max-width: 640px) {
+  .custom-pricing-tier.custom-pricing-charge {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--jp-border);
+  }
+
+  .custom-pricing-charge > label:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .custom-pricing-charge-end {
+    grid-column: 1 / -1;
+    justify-content: space-between;
+  }
+}
+
 .custom-pricing-show {
   display: flex;
   flex-wrap: wrap;

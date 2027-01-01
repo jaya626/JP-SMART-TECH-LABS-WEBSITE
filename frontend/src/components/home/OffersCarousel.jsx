@@ -1,100 +1,60 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import { usePromoBanners } from "../../queries/catalog";
+import OfferSlide from "./OfferSlide";
 import "./OffersCarousel.css";
 
-const AUTOPLAY_MS = 5500;
-
-const formatRupees = (paise) =>
-  `₹${(Number(paise || 0) / 100).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
-
-// "10% OFF" or "₹200 OFF", plus a minimum order note.
-const couponSummary = (coupon) => {
-  if (!coupon) return "";
-  const off = coupon.discountType === "percentage"
-    ? `${coupon.discountValue / 100}% OFF`
-    : `${formatRupees(coupon.discountValue)} OFF`;
-  return coupon.minOrderPaise > 0 ? `${off} on orders above ${formatRupees(coupon.minOrderPaise)}` : off;
-};
-
-function SlideLink({ href, className, children }) {
-  if (!href) return null;
-  if (href.startsWith("/")) {
-    return <Link to={href} className={className}>{children}</Link>;
-  }
-  return (
-    <a href={href} className={className} target="_blank" rel="noopener noreferrer">
-      {children}
-    </a>
-  );
-}
-
-function CouponCode({ code }) {
-  const [copied, setCopied] = useState(false);
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(code);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setCopied(false);
-    }
-  };
-
-  return (
-    <button type="button" className="offer-code" onClick={copy} aria-label={`Copy coupon code ${code}`}>
-      <span className="offer-code-label">Code</span>
-      <strong>{code}</strong>
-      <span className="offer-code-action" aria-live="polite">{copied ? "Copied!" : "Copy"}</span>
-    </button>
-  );
-}
+const AUTOPLAY_MS = 5000;
 
 // Offer and coupon slides managed by the seller (Seller > Coupons > Home page offers).
 // Hidden when there are no active offers.
 function OffersCarousel() {
   const { data } = usePromoBanners();
   const banners = useMemo(() => (data || []).filter((item) => item.imageUrl), [data]);
+  const count = banners.length;
   const [active, setActive] = useState(0);
-  const [paused, setPaused] = useState(false);
+  const [playing, setPlaying] = useState(true);
+  // Waits while the visitor is on the coupon code or a link, so the slide
+  // does not move away under them.
+  const [held, setHeld] = useState(false);
   const trackRef = useRef(null);
+  // The slide being scrolled to; scroll events on the way there are ignored.
+  const targetRef = useRef(null);
 
   const goTo = useCallback((index) => {
     const track = trackRef.current;
-    if (!track || banners.length === 0) return;
-    const next = (index + banners.length) % banners.length;
-    track.scrollTo({ left: next * track.clientWidth, behavior: "smooth" });
+    if (!track || count === 0) return;
+    const next = (index + count) % count;
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    targetRef.current = next;
+    track.scrollTo({ left: next * track.clientWidth, behavior: still ? "instant" : "smooth" });
     setActive(next);
-  }, [banners.length]);
+  }, [count]);
 
   // Keep the dots in step when the visitor swipes.
   const onScroll = () => {
     const track = trackRef.current;
     if (!track) return;
-    const index = Math.round(track.scrollLeft / Math.max(track.clientWidth, 1));
-    if (index !== active) setActive(index);
+    const position = track.scrollLeft / Math.max(track.clientWidth, 1);
+    if (targetRef.current !== null) {
+      if (Math.abs(position - targetRef.current) < 0.02) targetRef.current = null;
+      return;
+    }
+    setActive(Math.round(position));
   };
 
+  // Each slide stays for the full time, also after an arrow, dot or swipe.
   useEffect(() => {
-    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (banners.length < 2 || paused || reduced) return undefined;
-    const timer = window.setInterval(() => goTo(active + 1), AUTOPLAY_MS);
-    return () => window.clearInterval(timer);
-  }, [active, banners.length, goTo, paused]);
+    if (count < 2 || !playing || held) return undefined;
+    const timer = window.setTimeout(() => goTo(active + 1), AUTOPLAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [active, count, goTo, playing, held]);
 
-  if (banners.length === 0) return null;
+  if (count === 0) return null;
+
+  const onControl = (target) => Boolean(target.closest?.(".offer-actions, .offer-note a"));
 
   return (
-    <section
-      className="offers-section"
-      aria-roledescription="carousel"
-      aria-label="Offers and coupon codes"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      onFocus={() => setPaused(true)}
-      onBlur={() => setPaused(false)}
-    >
+    <section className="offers-section" aria-roledescription="carousel" aria-label="Offers and coupon codes">
       <div className="offers-container">
         <div className="offers-heading">
           <div>
@@ -102,7 +62,7 @@ function OffersCarousel() {
             <p>Copy a code and apply it at checkout.</p>
           </div>
 
-          {banners.length > 1 && (
+          {count > 1 && (
             <div className="offers-arrows">
               <button type="button" onClick={() => goTo(active - 1)} aria-label="Previous offer">‹</button>
               <button type="button" onClick={() => goTo(active + 1)} aria-label="Next offer">›</button>
@@ -110,66 +70,54 @@ function OffersCarousel() {
           )}
         </div>
 
-        <div className="offers-track" ref={trackRef} onScroll={onScroll}>
+        <div
+          className="offers-track"
+          ref={trackRef}
+          onScroll={onScroll}
+          // A swipe takes over from a slide change in progress.
+          onTouchStart={() => { targetRef.current = null; }}
+          onWheel={() => { targetRef.current = null; }}
+          onPointerOver={(event) => event.pointerType === "mouse" && setHeld(onControl(event.target))}
+          onPointerLeave={() => setHeld(false)}
+          onFocus={(event) => event.target.matches(":focus-visible") && setHeld(true)}
+          onBlur={() => setHeld(false)}
+        >
           {banners.map((banner, index) => (
-            <article
+            <OfferSlide
               key={banner.id}
-              className="offer-slide"
+              banner={banner}
+              eager={index === 0}
               aria-roledescription="slide"
-              aria-label={`${index + 1} of ${banners.length}`}
-            >
-              <div className="offer-content">
-                {banner.coupon && (banner.title || banner.subtitle) && (
-                  <span className="offer-kicker">
-                    {[banner.title, banner.subtitle].filter(Boolean).join(" ")}
-                  </span>
-                )}
-                <h3>{banner.coupon ? couponSummary(banner.coupon) : banner.title || "Special offer"}</h3>
-                {!banner.coupon && banner.subtitle && <p className="offer-note">{banner.subtitle}</p>}
-                <p className="offer-note">
-                  <strong>Bulk orders:</strong> 20+ pieces? <Link to="/bulk-order">Ask for bulk pricing</Link>
-                </p>
-              </div>
-
-              <div className="offer-actions">
-                {banner.coupon && <CouponCode code={banner.coupon.code} />}
-                <SlideLink href={banner.linkUrl || "/shop"} className="offer-button">
-                  {banner.buttonLabel || "Shop now"} <span aria-hidden="true">→</span>
-                </SlideLink>
-              </div>
-
-              <div className="offer-media">
-                {banner.coupon && (
-                  <span className="offer-ribbon">
-                    {banner.coupon.code} · checkout discount
-                  </span>
-                )}
-                <img
-                  className="offer-image"
-                  src={banner.imageUrl}
-                  alt={banner.title || "Special offer"}
-                  loading={index === 0 ? "eager" : "lazy"}
-                  fetchPriority={index === 0 ? "high" : "auto"}
-                  decoding="async"
-                />
-              </div>
-            </article>
+              aria-label={`${index + 1} of ${count}`}
+            />
           ))}
         </div>
 
-        {banners.length > 1 && (
-          <div className="offers-dots" role="tablist" aria-label="Choose an offer">
-            {banners.map((banner, index) => (
-              <button
-                key={banner.id}
-                type="button"
-                role="tab"
-                aria-selected={index === active}
-                aria-label={`Offer ${index + 1}`}
-                className={index === active ? "active" : ""}
-                onClick={() => goTo(index)}
-              />
-            ))}
+        {count > 1 && (
+          <div className="offers-controls">
+            <div className="offers-dots" role="group" aria-label="Choose an offer">
+              {banners.map((banner, index) => (
+                <button
+                  key={banner.id}
+                  type="button"
+                  aria-current={index === active ? "true" : undefined}
+                  aria-label={`Offer ${index + 1}`}
+                  className={index === active ? "active" : ""}
+                  onClick={() => goTo(index)}
+                />
+              ))}
+            </div>
+            <button
+              type="button"
+              className="offers-pause"
+              onClick={() => setPlaying((current) => !current)}
+              aria-label={playing ? "Pause offers" : "Play offers"}
+              title={playing ? "Pause" : "Play"}
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path d={playing ? "M4 3h3v10H4zM9 3h3v10H9z" : "M5 3l8 5-8 5z"} />
+              </svg>
+            </button>
           </div>
         )}
       </div>

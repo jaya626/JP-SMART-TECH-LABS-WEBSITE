@@ -1,13 +1,37 @@
-import { useCallback, useEffect, useState } from "react";
-import { ImagePlus, Images, Loader2, Pencil, Trash2, X, Eye, EyeOff } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ImagePlus, Images, Loader2, Maximize, Minimize, Move, Pencil, Trash2, X, Eye, EyeOff } from "lucide-react";
 
 import { getBanners, createBanner, updateBanner, deleteBanner } from "../../services/sellerService";
 import { getApiErrorMessage } from "../../services/api";
+import {
+  CENTERED,
+  MAX_ZOOM,
+  exportBannerImage,
+  isBannerShape,
+  wholeZoom,
+  zoomView,
+} from "../../utils/bannerImage";
+import BannerImageFrame from "./BannerImageFrame";
+import OfferPreview, { toOfferCoupon } from "./OfferPreview";
 import { SellerNotice } from "./SellerState";
 import "../../styles/seller/seller-banners.css";
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+
+// Reads a picture's size. Pictures already on the site are loaded so that the
+// browser lets us save an adjusted copy ("?adjust" skips the copy it cached).
+const loadPicture = (address) =>
+  new Promise((resolve, reject) => {
+    const local = address.startsWith("blob:");
+    const src = local ? address : `${address}?adjust=1`;
+    const element = new Image();
+    if (!local) element.crossOrigin = "anonymous";
+    element.onload = () =>
+      resolve({ src, element, ratio: element.naturalWidth / element.naturalHeight });
+    element.onerror = () => reject(new Error("This picture could not be opened. Please choose another one."));
+    element.src = src;
+  });
 
 const emptyForm = {
   title: "",
@@ -39,15 +63,21 @@ const isLiveNow = (banner) => {
 
 // Home page offer slides, managed on the Coupons page.
 // coupons: the seller's coupons ({ id, code, ... }) to show a code on a slide.
-function PromoBannerManager({ coupons = [] }) {
+// onBanners: receives the loaded banners, for the coupon form's preview.
+function PromoBannerManager({ coupons = [], onBanners }) {
   const [banners, setBanners] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [notice, setNotice] = useState(null);
   const [editing, setEditing] = useState(null); // null | "new" | banner
   const [form, setForm] = useState(emptyForm);
-  const [image, setImage] = useState(null);
-  const [preview, setPreview] = useState("");
+  const [picture, setPicture] = useState(null); // { src, element, ratio }
+  const [pictureError, setPictureError] = useState("");
+  const [view, setView] = useState(CENTERED);
+  // True when the picture is new or was moved, so it must be uploaded.
+  const [pictureChanged, setPictureChanged] = useState(false);
+  // Only the last picture asked for may appear.
+  const pictureRequest = useRef(0);
   const [imageNote, setImageNote] = useState("");
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -59,26 +89,45 @@ function PromoBannerManager({ coupons = [] }) {
     setLoading(true);
     setLoadError("");
     try {
-      setBanners(await getBanners());
+      const list = await getBanners();
+      setBanners(list);
+      onBanners?.(list);
     } catch (error) {
       setLoadError(getApiErrorMessage(error, "Unable to load the offer banners."));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [onBanners]);
 
   useEffect(() => {
     load();
   }, [load]);
 
-  // Free the local preview URL when it changes.
-  useEffect(() => () => {
-    if (preview.startsWith("blob:")) URL.revokeObjectURL(preview);
-  }, [preview]);
+  // Free the chosen file's address when another picture takes its place.
+  useEffect(() => {
+    const src = picture?.src;
+    return () => {
+      if (src?.startsWith("blob:")) URL.revokeObjectURL(src);
+    };
+  }, [picture?.src]);
+
+  const clearPicture = () => {
+    pictureRequest.current += 1;
+    setPicture(null);
+    setPictureError("");
+    setPictureChanged(false);
+    setView(CENTERED);
+    setImageNote("");
+  };
+
+  const moveView = (change) => {
+    setView(change);
+    setPictureChanged(true);
+  };
 
   const openForm = (banner) => {
     setFormError("");
-    setImage(null);
+    clearPicture();
     if (banner) {
       setEditing(banner);
       setForm({
@@ -92,23 +141,32 @@ function PromoBannerManager({ coupons = [] }) {
         startsAt: toLocalInput(banner.startsAt),
         endsAt: toLocalInput(banner.endsAt),
       });
-      setPreview(banner.imageUrl || "");
+      if (banner.imageUrl) {
+        const request = pictureRequest.current;
+        loadPicture(banner.imageUrl)
+          .then((loaded) => {
+            if (request !== pictureRequest.current) return;
+            setPicture(loaded);
+            // As it looks on the home page now.
+            setView({ ...CENTERED, zoom: isBannerShape(loaded.ratio) ? 1 : wholeZoom(loaded.ratio) });
+          })
+          .catch((error) => {
+            if (request === pictureRequest.current) setPictureError(error.message);
+          });
+      }
     } else {
       setEditing("new");
       setForm(emptyForm);
-      setPreview("");
     }
   };
 
   const closeForm = () => {
     if (saving) return;
     setEditing(null);
-    setImage(null);
-    setPreview("");
-    setImageNote("");
+    clearPicture();
   };
 
-  const pickImage = (event) => {
+  const pickImage = async (event) => {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
@@ -121,26 +179,29 @@ function PromoBannerManager({ coupons = [] }) {
       return;
     }
     setFormError("");
-    setImage(file);
-    const url = URL.createObjectURL(file);
-    setPreview(url);
 
-    // Warn when the picture is not the wide banner shape.
-    setImageNote("");
-    const probe = new Image();
-    probe.onload = () => {
-      const ratio = probe.naturalWidth / probe.naturalHeight;
-      if (ratio < 1.7) {
-        setImageNote(
-          `This image is ${probe.naturalWidth} × ${probe.naturalHeight} px, taller than the banner. ` +
-            "It will be shown whole beside the text on a blurred background. " +
-            "For a full-width banner use a wide image, about 2100 × 800 px.",
-        );
-      } else if (probe.naturalWidth < 1200) {
-        setImageNote("This image is small and may look blurry on large screens. Use at least 1600 px wide.");
+    const url = URL.createObjectURL(file);
+    pictureRequest.current += 1;
+    const request = pictureRequest.current;
+    try {
+      const loaded = await loadPicture(url);
+      if (request !== pictureRequest.current) {
+        URL.revokeObjectURL(url);
+        return;
       }
-    };
-    probe.src = url;
+      setPicture(loaded);
+      setPictureError("");
+      setView(CENTERED);
+      setPictureChanged(true);
+      setImageNote(
+        loaded.element.naturalWidth < 800
+          ? "This picture is small and may look blurry. Use one at least 1600 px wide."
+          : "",
+      );
+    } catch (error) {
+      URL.revokeObjectURL(url);
+      setFormError(error.message);
+    }
   };
 
   const update = (field) => (event) => {
@@ -150,8 +211,8 @@ function PromoBannerManager({ coupons = [] }) {
 
   const save = async (event) => {
     event.preventDefault();
-    if (editing === "new" && !image) {
-      setFormError("Choose a banner image (wide images work best, about 2100 x 800 px).");
+    if (editing === "new" && !picture) {
+      setFormError("Choose a banner picture first.");
       return;
     }
     const link = form.linkUrl.trim();
@@ -179,12 +240,12 @@ function PromoBannerManager({ coupons = [] }) {
     setSaving(true);
     setFormError("");
     try {
+      const image = picture && pictureChanged ? await exportBannerImage(picture.element, view) : null;
       if (editing === "new") await createBanner(payload, image);
       else await updateBanner(editing.id, payload, image);
       setNotice({ type: "success", text: editing === "new" ? "Offer banner added to the home page." : "Offer banner updated." });
       setEditing(null);
-      setImage(null);
-      setPreview("");
+      clearPicture();
       await load();
     } catch (error) {
       setFormError(getApiErrorMessage(error, "Unable to save the banner."));
@@ -218,6 +279,20 @@ function PromoBannerManager({ coupons = [] }) {
       setBusyId("");
     }
   };
+
+  // The offer as typed so far, in the shape the home page gets.
+  const chosenCoupon = coupons.find((coupon) => coupon.id === form.couponId);
+  const couponShows = chosenCoupon?.currentStatus === "Active";
+  const draft = {
+    title: form.title.trim(),
+    subtitle: form.subtitle.trim(),
+    buttonLabel: form.buttonLabel.trim(),
+    linkUrl: form.linkUrl.trim(),
+    coupon: couponShows ? toOfferCoupon(chosenCoupon) : null,
+  };
+  const draftIsLive = isLiveNow({ isActive: form.isActive, startsAt: form.startsAt, endsAt: form.endsAt });
+  const frame = (label) =>
+    picture && <BannerImageFrame picture={picture} view={view} onMove={moveView} label={label} />;
 
   const couponCode = (id) => coupons.find((coupon) => coupon.id === id)?.code;
 
@@ -292,12 +367,47 @@ function PromoBannerManager({ coupons = [] }) {
               <button type="button" onClick={closeForm} aria-label="Close"><X size={19} /></button>
             </div>
 
-            <label className="banner-drop">
-              {preview ? <img src={preview} alt="Banner preview" /> : (
-                <span><ImagePlus size={26} /> Choose image (JPG, PNG or WebP, up to 5 MB, about 2100 × 800 px)</span>
-              )}
-              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={pickImage} />
-            </label>
+            {picture ? (
+              <div className="banner-adjust">
+                <div className="banner-adjust-frame">
+                  {frame("Banner picture. Drag it or use the arrow keys to choose the part that shows.")}
+                </div>
+                <div className="banner-adjust-side">
+                  <p><Move size={15} /> Drag the picture to choose the part that shows.</p>
+                  <label>
+                    Zoom
+                    <input
+                      type="range"
+                      min={wholeZoom(picture.ratio)}
+                      max={MAX_ZOOM}
+                      step="0.01"
+                      value={view.zoom}
+                      onChange={(event) => moveView((current) => zoomView(picture.ratio, current, Number(event.target.value)))}
+                    />
+                  </label>
+                  <div className="banner-adjust-buttons">
+                    <button type="button" onClick={() => moveView(CENTERED)}>
+                      <Maximize size={14} /> Fill frame
+                    </button>
+                    <button type="button" onClick={() => moveView({ ...CENTERED, zoom: wholeZoom(picture.ratio) })}>
+                      <Minimize size={14} /> Show whole picture
+                    </button>
+                    <label className="banner-replace">
+                      <ImagePlus size={14} /> Change picture
+                      <input type="file" accept="image/jpeg,image/png,image/webp" onChange={pickImage} />
+                    </label>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <label className="banner-drop">
+                <span>
+                  <ImagePlus size={26} />
+                  {editing !== "new" && !pictureError ? "Loading the picture..." : pictureError || "Choose a picture (JPG, PNG or WebP, up to 5 MB). You can adjust it next."}
+                </span>
+                <input type="file" accept="image/jpeg,image/png,image/webp" onChange={pickImage} />
+              </label>
+            )}
             {imageNote && <p className="banner-image-note">{imageNote}</p>}
             <p className="banner-public-note">
               Banners are public on the home page. Use promotional artwork only, never documents or personal details.
@@ -326,6 +436,23 @@ function PromoBannerManager({ coupons = [] }) {
               <input type="checkbox" checked={form.isActive} onChange={update("isActive")} />
               Show on the home page
             </label>
+
+            <OfferPreview
+              banner={draft}
+              media={frame("Banner picture in the preview. Drag it or use the arrow keys to move it.")
+                || <div className="offer-preview-empty">Your banner picture</div>}
+            >
+              {chosenCoupon && !couponShows && (
+                <p className="banner-image-note">
+                  Coupon {chosenCoupon.code} is {chosenCoupon.currentStatus.toLowerCase()}, so its code is not shown to shoppers now.
+                </p>
+              )}
+              {!draftIsLive && (
+                <p className="banner-image-note">
+                  {form.isActive ? "With these dates, this offer is not on the home page right now." : "This offer is hidden from the home page."}
+                </p>
+              )}
+            </OfferPreview>
 
             {formError && <p className="banner-error" role="alert">{formError}</p>}
 

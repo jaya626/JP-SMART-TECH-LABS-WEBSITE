@@ -97,6 +97,34 @@ describe("custom print pricing", () => {
         expect(() => pricing.sanitize({ ...pricing.DEFAULTS, bulkTiers: [{ minQty: 10, percent: 5 }, { minQty: 10, percent: 8 }] }))
             .toThrow(/same quantity/);
     });
+
+    test("keeps the seller's own charges", () => {
+        expect(pricing.normalize({}).extraCharges).toEqual([]);
+        const saved = pricing.sanitize({
+            ...pricing.DEFAULTS,
+            extraCharges: [
+                { name: "  Electricity   charge ", per: "hour", amountPaise: 1000, other: "x" },
+                { name: "GST", per: "percent", percent: 18, amountPaise: 5, show: false }
+            ]
+        });
+        expect(saved.extraCharges).toEqual([
+            { name: "Electricity charge", per: "hour", amountPaise: 1000, show: true },
+            { name: "GST", per: "percent", percent: 18, show: false }
+        ]);
+        expect(pricing.normalize(saved).extraCharges).toEqual(saved.extraCharges);
+    });
+
+    test("rejects bad charges", () => {
+        const save = (...extraCharges) => () => pricing.sanitize({ ...pricing.DEFAULTS, extraCharges });
+        const good = { name: "Packing", per: "piece", amountPaise: 500 };
+        expect(save({ ...good, name: " " })).toThrow(/enter a name/);
+        expect(save({ ...good, per: "day" })).toThrow(/counted by/);
+        expect(save({ ...good, amountPaise: 0 })).toThrow(/above 0/);
+        expect(save({ ...good, amountPaise: -5 })).toThrow(/Packing/);
+        expect(save({ name: "GST", per: "percent", percent: 101 })).toThrow(/at most 100/);
+        expect(save(good, { ...good, name: "packing" })).toThrow(/same name/);
+        expect(save(...Array.from({ length: 13 }, (_, i) => ({ ...good, name: `C${i}` })))).toThrow(/Up to 12/);
+    });
 });
 
 describe("Bambu Studio results", () => {

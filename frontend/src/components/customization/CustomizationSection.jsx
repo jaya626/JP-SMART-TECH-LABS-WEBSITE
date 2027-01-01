@@ -760,7 +760,10 @@ function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
                       {show.weight && <div><dt>Supports (each)</dt><dd>{supportText(figures)}</dd></div>}
                       {show.printTime && <div><dt>Print time (each)</dt><dd>{formatDuration(figures.printSeconds)}</dd></div>}
                       {show.materialCost && <div><dt>Material</dt><dd>{formatRupees(price.materialCost)}</dd></div>}
-                      {show.machineCost && <div><dt>Machine time</dt><dd>{formatRupees(price.machineCost)}</dd></div>}
+                      {show.machineCost && price.machineCost > 0 && <div><dt>Machine time</dt><dd>{formatRupees(price.machineCost)}</dd></div>}
+                      {price.charges.filter((charge) => charge.show).map((charge) => (
+                        <div key={charge.name}><dt>{charge.name}</dt><dd>{formatRupees(charge.amount)}</dd></div>
+                      ))}
                       {show.bulkDiscount && price.bulkDiscount > 0 && (
                         <div className="studio-discount"><dt>Bulk discount ({price.bulkPercent}%)</dt><dd>− {formatRupees(price.bulkDiscount)}</dd></div>
                       )}
@@ -775,6 +778,12 @@ function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
               {show.setupFee && order.setupFee > 0 && (
                 <div><dt>Setup fee (once per order)</dt><dd>{formatRupees(order.setupFee)}</dd></div>
               )}
+              {order.charges.filter((charge) => charge.show).map((charge) => (
+                <div key={charge.name}>
+                  <dt>{charge.name} {charge.percent ? `(${charge.percent}%)` : "(once per order)"}</dt>
+                  <dd>{formatRupees(charge.amount)}</dd>
+                </div>
+              ))}
               <div className="studio-grand-total">
                 <dt>{allBambu ? "Total" : "Estimated total"}</dt>
                 <dd>{oversizeCount > 0 ? "On request" : formatRupees(order.total)}</dd>

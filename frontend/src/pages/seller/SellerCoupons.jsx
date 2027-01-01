@@ -28,6 +28,7 @@ import { getApiErrorMessage } from "../../services/api";
 import { fromPaise, toDateInput, toPaise } from "../../utils/sellerFormat";
 import { SellerError, SellerLoading, SellerNotice } from "../../components/seller/SellerState";
 import PromoBannerManager from "../../components/seller/PromoBannerManager";
+import OfferPreview, { toOfferCoupon } from "../../components/seller/OfferPreview";
 
 const emptyForm = {
   code: "",
@@ -91,6 +92,7 @@ const endOfDay = (date) => new Date(`${date}T23:59:59`).toISOString();
 
 export default function SellerCoupons() {
   const [coupons, setCoupons] = useState([]);
+  const [banners, setBanners] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [notice, setNotice] = useState(null);
@@ -365,6 +367,9 @@ export default function SellerCoupons() {
     setSelectedCoupon(null);
   };
 
+  // The home page offer this coupon is on, for the form's preview.
+  const linkedBanner = editingCoupon && banners.find((banner) => banner.couponId === editingCoupon.id);
+
   const discountLabel = (coupon) =>
     coupon.discountType === "Percentage"
       ? `${coupon.discountValue}% OFF`
@@ -471,7 +476,7 @@ export default function SellerCoupons() {
             <Search size={18} />
             <input
               type="text"
-              placeholder="Search coupon code or ID..."
+              placeholder="Search code or description..."
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
@@ -539,26 +544,26 @@ export default function SellerCoupons() {
                       </div>
                     </td>
 
-                    <td>
+                    <td data-label="Discount">
                       <strong className="coupon-discount">
                         {discountLabel(coupon)}
                       </strong>
                     </td>
 
-                    <td>
+                    <td data-label="Min. order">
                       <span className="coupon-min-order">
                         ₹{Number(coupon.minOrder).toLocaleString("en-IN")}
                       </span>
                     </td>
 
-                    <td>
+                    <td data-label="Validity">
                       <div className="coupon-validity">
                         <span>{formatDate(coupon.startDate)}</span>
                         <small>to {formatDate(coupon.expiryDate)}</small>
                       </div>
                     </td>
 
-                    <td>
+                    <td data-label="Usage">
                       <div className="coupon-usage">
                         <strong>
                           {coupon.usedCount} /{" "}
@@ -583,7 +588,7 @@ export default function SellerCoupons() {
                       </div>
                     </td>
 
-                    <td>
+                    <td data-label="Status">
                       <span
                         className={`coupon-status ${coupon.currentStatus
                           .toLowerCase()
@@ -644,7 +649,7 @@ export default function SellerCoupons() {
       </section>
 
       {/* Home page offer slides (images + optional coupon code) */}
-      <PromoBannerManager coupons={coupons} />
+      <PromoBannerManager coupons={coupons} onBanners={setBanners} />
 
       {/* Create / Edit Coupon Modal */}
       {showModal && (
@@ -869,6 +874,27 @@ export default function SellerCoupons() {
                   <option value="Active">Active</option>
                   <option value="Inactive">Inactive</option>
                 </select>
+              </div>
+
+              <div>
+                <OfferPreview
+                  banner={{
+                    title: linkedBanner ? linkedBanner.title : "",
+                    subtitle: linkedBanner ? linkedBanner.subtitle : form.description.trim(),
+                    buttonLabel: linkedBanner?.buttonLabel,
+                    linkUrl: linkedBanner?.linkUrl,
+                    imageUrl: linkedBanner?.imageUrl,
+                    coupon: toOfferCoupon(form),
+                  }}
+                  media={linkedBanner ? undefined : <div className="offer-preview-empty">Your banner picture</div>}
+                >
+                  <p className="banner-public-note">
+                    {linkedBanner
+                      ? "This is how the offer will look on the home page after you save."
+                      : "To show this coupon on the home page, save it, then choose it in an offer banner under “Home page offers”."}
+                    {form.status === "Inactive" && " While the coupon is inactive, shoppers do not see its code."}
+                  </p>
+                </OfferPreview>
               </div>
 
               {error && (

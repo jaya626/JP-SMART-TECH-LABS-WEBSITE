@@ -17,6 +17,16 @@ const ROW_LABELS = {
   setupFee: "Setup fee",
 };
 
+// What one of the seller's own charges is counted by.
+const CHARGE_UNITS = [
+  ["hour", "Per print hour"],
+  ["gram", "Per gram"],
+  ["piece", "Per piece"],
+  ["order", "Once per order"],
+  ["percent", "% of the total"],
+];
+const MAX_CHARGES = 12;
+
 const toForm = (pricing) => {
   const value = { ...DEFAULT_PRICING, ...(pricing || {}) };
   return {
@@ -24,6 +34,12 @@ const toForm = (pricing) => {
     machineRate: toRupees(value.machineRatePaisePerHour),
     setupFee: toRupees(value.setupFeePaise),
     minimumPrice: toRupees(value.minimumPricePaise),
+    extraCharges: (value.extraCharges || []).map((charge) => ({
+      name: charge.name,
+      per: charge.per,
+      amount: charge.per === "percent" ? String(charge.percent) : toRupees(charge.amountPaise),
+      show: charge.show !== false,
+    })),
     bulkTiers: value.bulkTiers.map((tier) => ({ minQty: String(tier.minQty), percent: String(tier.percent) })),
     show: { ...DEFAULT_PRICING.show, ...value.show },
     note: value.note || "",
@@ -51,6 +67,12 @@ export default function CustomPrintPricing({ pricing, onSaved, showNotice, showE
       bulkTiers: current.bulkTiers.map((tier, i) => (i === index ? { ...tier, ...changes } : tier)),
     }));
 
+  const setCharge = (index, changes) =>
+    setForm((current) => ({
+      ...current,
+      extraCharges: current.extraCharges.map((charge, i) => (i === index ? { ...charge, ...changes } : charge)),
+    }));
+
   const save = async (event) => {
     event.preventDefault();
 
@@ -70,6 +92,12 @@ export default function CustomPrintPricing({ pricing, onSaved, showNotice, showE
         machineRatePaisePerHour: toPaise(form.machineRate),
         setupFeePaise: toPaise(form.setupFee),
         minimumPricePaise: toPaise(form.minimumPrice),
+        extraCharges: form.extraCharges.map(({ name, per, amount, show }) => ({
+          name,
+          per,
+          show,
+          ...(per === "percent" ? { percent: Number(amount) } : { amountPaise: toPaise(amount) }),
+        })),
         bulkTiers: form.bulkTiers
           .filter((tier) => tier.minQty !== "" || tier.percent !== "")
           .map((tier) => ({ minQty: Number(tier.minQty), percent: Number(tier.percent) })),
@@ -98,8 +126,8 @@ export default function CustomPrintPricing({ pricing, onSaved, showNotice, showE
       <div className="store-info-banner">
         <AlertCircle size={18} />
         <span>
-          Price per file = filament weight × material rate + print time × machine rate (at least the minimum price),
-          less the bulk discount. The setup fee is added once per quote. Weight and time come from Bambu Studio when
+          Price per file = filament weight × material rate + print time × machine rate + your own charges (at least the
+          minimum price), less the bulk discount. The setup fee is added once per quote. Weight and time come from Bambu Studio when
           slicing is set up on the server, otherwise from an estimate.
         </span>
       </div>
@@ -147,6 +175,63 @@ export default function CustomPrintPricing({ pricing, onSaved, showNotice, showE
             <input type="number" min="0" max="100000" step="0.01" required value={form.minimumPrice}
               onChange={(event) => setForm({ ...form, minimumPrice: event.target.value })} />
           </label>
+        </div>
+
+        <div>
+          <h3 className="custom-pricing-title">Your own charges</h3>
+          <p className="custom-pricing-hint">
+            Add any cost to the price, such as electricity at ₹10 per print hour, packing or finishing. Each one is a line in
+            the customer's price breakdown; untick Show to charge it without listing it. To remove the machine rate or
+            setup fee above, set it to 0.
+          </p>
+        </div>
+        <div className="custom-pricing-tiers">
+          {form.extraCharges.map((charge, index) => (
+            <div className="custom-pricing-tier custom-pricing-charge" key={index}>
+              <label>Name
+                <input type="text" maxLength={40} required placeholder="Electricity charge" value={charge.name}
+                  onChange={(event) => setCharge(index, { name: event.target.value })} />
+              </label>
+              <label>{charge.per === "percent" ? "Percentage (%)" : "Amount (₹)"}
+                <input type="number" min="0.01" max={charge.per === "percent" ? 100 : 100000} step="0.01" required
+                  value={charge.amount}
+                  onChange={(event) => setCharge(index, { amount: event.target.value })} />
+              </label>
+              <label>Charged
+                <select value={charge.per} onChange={(event) => setCharge(index, { per: event.target.value })}>
+                  {CHARGE_UNITS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              </label>
+              <div className="custom-pricing-charge-end">
+                <span className="custom-pricing-switch">
+                  <input type="checkbox" id={`charge-show-${index}`} checked={charge.show}
+                    onChange={(event) => setCharge(index, { show: event.target.checked })} />
+                  <label htmlFor={`charge-show-${index}`}>Show</label>
+                </span>
+                <button
+                  type="button"
+                  className="store-icon-button"
+                  aria-label={`Remove ${charge.name || `charge ${index + 1}`}`}
+                  title="Remove"
+                  onClick={() => setForm({ ...form, extraCharges: form.extraCharges.filter((_, i) => i !== index) })}
+                >
+                  <Trash2 size={16} />
+                </button>
+              </div>
+            </div>
+          ))}
+          {form.extraCharges.length < MAX_CHARGES && (
+            <button
+              type="button"
+              className="store-secondary-button"
+              onClick={() => setForm({
+                ...form,
+                extraCharges: [...form.extraCharges, { name: "", per: "hour", amount: "", show: true }],
+              })}
+            >
+              <Plus size={16} /> Add charge
+            </button>
+          )}
         </div>
 
         <h3 className="custom-pricing-title">Bulk discounts</h3>

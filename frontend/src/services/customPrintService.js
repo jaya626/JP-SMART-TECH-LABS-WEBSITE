@@ -17,6 +17,8 @@ export const DEFAULT_PRICING = {
   machineRatePaisePerHour: 6000,
   setupFeePaise: 9900,
   minimumPricePaise: 4000,
+  // The seller's own charges: { name, per, amountPaise | percent, show }
+  extraCharges: [],
   bulkTiers: [
     { minQty: 10, percent: 5 },
     { minQty: 50, percent: 10 },
@@ -81,6 +83,14 @@ export const printSecondsFor = (weightGrams, layerHeight) =>
 export const bulkPercentFor = (quantity, tiers = []) =>
   tiers.reduce((best, tier) => (quantity >= tier.minQty ? Math.max(best, tier.percent) : best), 0);
 
+// The seller's own charges for one piece (electricity per print hour...).
+const pieceCharges = (figures, hours, pricing) => {
+  const amountOf = { hour: hours, gram: figures.weightGrams, piece: 1 };
+  return (pricing.extraCharges || [])
+    .filter((charge) => charge.per in amountOf)
+    .map((charge) => ({ name: charge.name, show: charge.show, amount: charge.amountPaise * amountOf[charge.per] }));
+};
+
 // One file: { weightGrams, printSeconds } and its settings -> price lines.
 export const priceFile = (figures, settings, pricing) => {
   if (!figures) return null;
@@ -90,7 +100,9 @@ export const priceFile = (figures, settings, pricing) => {
 
   const materialCost = figures.weightGrams * rate;
   const machineCost = hours * pricing.machineRatePaisePerHour;
-  const unitPrice = Math.max(pricing.minimumPricePaise, materialCost + machineCost);
+  const charges = pieceCharges(figures, hours, pricing);
+  const chargesCost = charges.reduce((total, charge) => total + charge.amount, 0);
+  const unitPrice = Math.max(pricing.minimumPricePaise, materialCost + machineCost + chargesCost);
   const quantity = settings.quantity;
   const subtotal = unitPrice * quantity;
   const percent = bulkPercentFor(quantity, pricing.bulkTiers);
@@ -101,6 +113,7 @@ export const priceFile = (figures, settings, pricing) => {
     printSeconds: figures.printSeconds,
     materialCost: materialCost * quantity,
     machineCost: machineCost * quantity,
+    charges: charges.map((charge) => ({ ...charge, amount: charge.amount * quantity })),
     unitPrice,
     quantity,
     subtotal,
@@ -110,12 +123,27 @@ export const priceFile = (figures, settings, pricing) => {
   };
 };
 
-// Whole order: the priced files plus the setup fee once.
+// Whole order: the priced files, the setup fee and the seller's charges per
+// order once, then percentage charges on that sum.
 export const priceOrder = (lines, pricing) => {
   const priced = lines.filter(Boolean);
   const sum = (key) => priced.reduce((total, line) => total + line[key], 0);
   const itemsTotal = sum("total");
   const setupFee = priced.length ? pricing.setupFeePaise : 0;
+  const extra = priced.length ? pricing.extraCharges || [] : [];
+
+  const fixed = extra
+    .filter((charge) => charge.per === "order")
+    .map((charge) => ({ name: charge.name, show: charge.show, amount: charge.amountPaise }));
+  const beforePercent = itemsTotal + setupFee + fixed.reduce((total, charge) => total + charge.amount, 0);
+  const percents = extra
+    .filter((charge) => charge.per === "percent")
+    .map((charge) => ({
+      name: charge.name,
+      show: charge.show,
+      percent: charge.percent,
+      amount: beforePercent * (charge.percent / 100),
+    }));
 
   return {
     count: priced.length,
@@ -126,7 +154,8 @@ export const priceOrder = (lines, pricing) => {
     subtotal: sum("subtotal"),
     bulkDiscount: sum("bulkDiscount"),
     setupFee,
-    total: itemsTotal + setupFee,
+    charges: [...fixed, ...percents],
+    total: beforePercent + percents.reduce((total, charge) => total + charge.amount, 0),
   };
 };
 

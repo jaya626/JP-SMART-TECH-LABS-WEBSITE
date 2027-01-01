@@ -6,15 +6,22 @@ const ApiError = require("../../utils/ApiError");
 // by the customise page. Amounts are in paise.
 //
 // Price of one file:
-//   unit  = max(minimum, weight_g x material rate + print hours x machine rate)
+//   unit  = max(minimum, weight_g x material rate + print hours x machine rate
+//                        + the seller's own charges per hour, gram or piece)
 //   line  = unit x quantity, less the bulk discount for that quantity
-// Order total = sum of lines + setup fee (once per order).
+// Order total = sum of lines + setup fee + own charges per order, then own
+// charges in percent on top of that.
 // ==========================================
 
 const MATERIAL_NAMES = ["PLA", "PETG", "ABS", "TPU", "Nylon", "Resin"];
 
 // Rows of the price breakdown the customer can be shown.
 const BREAKDOWN_ROWS = ["weight", "printTime", "materialCost", "machineCost", "bulkDiscount", "setupFee"];
+
+// What one of the seller's own charges (electricity, packing, GST...) is
+// counted by. "percent" charges hold `percent`, the others `amountPaise`.
+const CHARGE_UNITS = ["hour", "gram", "piece", "order", "percent"];
+const MAX_CHARGES = 12;
 
 const DEFAULTS = {
     materials: [
@@ -28,6 +35,7 @@ const DEFAULTS = {
     machineRatePaisePerHour: 6000,
     setupFeePaise: 9900,
     minimumPricePaise: 4000,
+    extraCharges: [],
     bulkTiers: [
         { minQty: 10, percent: 5 },
         { minQty: 50, percent: 10 },
@@ -69,6 +77,7 @@ const normalize = (stored) => {
         machineRatePaisePerHour: Number.isInteger(value.machineRatePaisePerHour) ? value.machineRatePaisePerHour : DEFAULTS.machineRatePaisePerHour,
         setupFeePaise: Number.isInteger(value.setupFeePaise) ? value.setupFeePaise : DEFAULTS.setupFeePaise,
         minimumPricePaise: Number.isInteger(value.minimumPricePaise) ? value.minimumPricePaise : DEFAULTS.minimumPricePaise,
+        extraCharges: Array.isArray(value.extraCharges) ? value.extraCharges : DEFAULTS.extraCharges,
         bulkTiers: Array.isArray(value.bulkTiers) ? value.bulkTiers : DEFAULTS.bulkTiers,
         show: Object.fromEntries(BREAKDOWN_ROWS.map((row) => [
             row,
@@ -76,6 +85,39 @@ const normalize = (stored) => {
         ])),
         note: typeof value.note === "string" ? value.note : DEFAULTS.note
     };
+};
+
+const sanitizeCharges = (input) => {
+    const charges = Array.isArray(input) ? input : [];
+    if (charges.length > MAX_CHARGES) throw new ApiError(400, `Up to ${MAX_CHARGES} extra charges are allowed`);
+
+    const clean = charges.map((charge, index) => {
+        const name = typeof charge?.name === "string" ? charge.name.trim().replace(/\s+/g, " ") : "";
+        if (!name || name.length > 40) {
+            throw new ApiError(400, `Extra charge ${index + 1}: enter a name of at most 40 characters`);
+        }
+        if (!CHARGE_UNITS.includes(charge.per)) {
+            throw new ApiError(400, `${name}: choose what the charge is counted by`);
+        }
+
+        const base = { name, per: charge.per, show: charge.show !== false };
+        if (charge.per === "percent") {
+            const percent = Math.round(Number(charge.percent) * 100) / 100;
+            if (!Number.isFinite(percent) || percent <= 0 || percent > 100) {
+                throw new ApiError(400, `${name}: the percentage must be above 0 and at most 100`);
+            }
+            return { ...base, percent };
+        }
+
+        const amountPaise = amount(charge.amountPaise, name);
+        if (amountPaise === 0) throw new ApiError(400, `${name}: enter an amount above 0, or remove the charge`);
+        return { ...base, amountPaise };
+    });
+
+    if (new Set(clean.map((charge) => charge.name.toLowerCase())).size !== clean.length) {
+        throw new ApiError(400, "Two extra charges have the same name");
+    }
+    return clean;
 };
 
 const sanitize = (input) => {
@@ -125,6 +167,7 @@ const sanitize = (input) => {
         machineRatePaisePerHour: amount(input.machineRatePaisePerHour, "Machine rate per hour", 1000000),
         setupFeePaise: amount(input.setupFeePaise, "Setup fee"),
         minimumPricePaise: amount(input.minimumPricePaise, "Minimum price"),
+        extraCharges: sanitizeCharges(input.extraCharges),
         bulkTiers: cleanTiers,
         show: Object.fromEntries(BREAKDOWN_ROWS.map((row) => [
             row,
@@ -138,6 +181,7 @@ module.exports = {
     SETTING_KEY: "custom_print_pricing",
     MATERIAL_NAMES,
     BREAKDOWN_ROWS,
+    CHARGE_UNITS,
     DEFAULTS,
     normalize,
     sanitize
