@@ -148,7 +148,19 @@ const cancelOrderValidator = [
     validateRequest
 ];
 
+const readNotificationValidator = [
+    body("id").optional().isUUID().withMessage("Invalid notification"),
+    validateRequest
+];
+
+const preferencesValidator = [
+    body(["offersEmail", "offersWeb"]).isBoolean({ strict: true }).withMessage("Choose on or off"),
+    validateRequest
+];
+
 module.exports = {
+    readNotificationValidator,
+    preferencesValidator,
     cancelOrderValidator,
     orderIdValidator,
     updateProfileValidator,

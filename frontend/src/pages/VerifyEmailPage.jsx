@@ -62,7 +62,7 @@ export default function VerifyEmailPage() {
         const { profile } = result;
 
         clearAuthSession({ silent: true });
-        saveAuthSession(result, { remember: false });
+        saveAuthSession(result, { remember: true });
 
         setGreetingName(String(profile.full_name || "").split(" ")[0]);
         setStatus("success");

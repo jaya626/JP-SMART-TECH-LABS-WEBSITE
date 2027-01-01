@@ -314,12 +314,39 @@ const readNotificationValidator = [
 ];
 
 const testNotificationValidator = [
-    body("channel").isIn(["email", "telegram", "whatsapp"]).withMessage("Choose email, Telegram or WhatsApp"),
+    body("channel").isIn(["device", "email", "telegram", "whatsapp"]).withMessage("Choose device, email, Telegram or WhatsApp"),
     validateRequest
 ];
 
+// The address must be a public push service, never an internal one.
+const deviceEndpoint = () =>
+    body("endpoint")
+        .isString()
+        .isLength({ max: 2000 })
+        .isURL({ protocols: ["https"], require_protocol: true, require_tld: true, allow_underscores: true })
+        .custom((value) => !/^[\d.]+$|^\[/.test(new URL(value).hostname))
+        .withMessage("Invalid device");
+
+const saveDeviceValidator = [
+    deviceEndpoint(),
+    body("keys.p256dh").isString().matches(/^[\w-]{80,100}=*$/).withMessage("Invalid device"),
+    body("keys.auth").isString().matches(/^[\w-]{16,40}=*$/).withMessage("Invalid device"),
+    validateRequest
+];
+const removeDeviceValidator = [deviceEndpoint(), validateRequest];
+
 const connectTelegramValidator = [
     body("code").isString().matches(/^[a-f0-9]{32}$/).withMessage("Invalid connection code"),
+    validateRequest
+];
+
+const announceValidator = [
+    body("kind").isIn(["coupon", "banner"]).withMessage("Choose a coupon or an offer"),
+    body("id").isUUID().withMessage("Choose a coupon or an offer"),
+    requiredText("title", "Title", 3, 120, false),
+    requiredText("message", "Message", 5, 1000, false),
+    body("channels.web").isBoolean({ strict: true }).withMessage("Choose where to send it"),
+    body("channels.email").isBoolean({ strict: true }).withMessage("Choose where to send it"),
     validateRequest
 ];
 
@@ -401,6 +428,9 @@ module.exports = {
     readNotificationValidator,
     testNotificationValidator,
     connectTelegramValidator,
+    announceValidator,
+    saveDeviceValidator,
+    removeDeviceValidator,
     settingKeyValidator,
     createZoneValidator,
     updateZoneValidator,

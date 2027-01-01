@@ -1,4 +1,5 @@
 const accountService = require("./account.service");
+const notifications = require("../../services/customerNotifications");
 const { getCustomerInvoice } = require("../../services/invoice.service");
 
 const respond = (res, status, message, data) =>
@@ -90,7 +91,31 @@ const cancelOrder = handle(async (req, res) => {
     respond(res, 200, "Your order has been cancelled", order);
 });
 
+// GET /api/v1/account/notifications
+const listNotifications = handle(async (req, res) => {
+    respond(res, 200, "Notifications loaded", await notifications.listNotifications(req.supabase, req.user.id));
+});
+
+// POST /api/v1/account/notifications/read (one id, or all)
+const readNotifications = handle(async (req, res) => {
+    respond(res, 200, "Notifications updated", await notifications.markRead(req.supabase, req.user.id, req.body?.id));
+});
+
+// GET /api/v1/account/notification-preferences
+const getPreferences = handle(async (req, res) => {
+    respond(res, 200, "Choices loaded", await notifications.getPreferences(req.user.id));
+});
+
+// PUT /api/v1/account/notification-preferences
+const savePreferences = handle(async (req, res) => {
+    respond(res, 200, "Choices saved", await notifications.savePreferences(req.user.id, req.body));
+});
+
 module.exports = {
+    listNotifications,
+    readNotifications,
+    getPreferences,
+    savePreferences,
     cancelOrder,
     getInvoice,
     getProfile,

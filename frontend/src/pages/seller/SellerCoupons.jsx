@@ -20,13 +20,16 @@ import {
   ToggleRight,
   Trash2,
   Loader2,
+  Megaphone,
 } from "lucide-react";
 
 import "../../styles/seller/seller-coupons.css";
-import { getCoupons, createCoupon, updateCoupon, deleteCoupon } from "../../services/sellerService";
+import { getAnnouncements, getCoupons, createCoupon, updateCoupon, deleteCoupon } from "../../services/sellerService";
 import { getApiErrorMessage } from "../../services/api";
 import { fromPaise, toDateInput, toPaise } from "../../utils/sellerFormat";
 import { SellerError, SellerLoading, SellerNotice } from "../../components/seller/SellerState";
+import AnnounceDialog from "../../components/seller/AnnounceDialog";
+import { bannerAnnouncement, couponAnnouncement } from "../../utils/announcement";
 import PromoBannerManager from "../../components/seller/PromoBannerManager";
 import OfferPreview, { toOfferCoupon } from "../../components/seller/OfferPreview";
 
@@ -107,7 +110,34 @@ export default function SellerCoupons() {
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState(null);
 
+  // The coupon or offer being announced, and who already got what.
+  const [announcing, setAnnouncing] = useState(null);
+  const [announced, setAnnounced] = useState({ last: {}, audience: null });
+
   const closeNotice = useCallback(() => setNotice(null), []);
+  const closeAnnounce = useCallback(() => setAnnouncing(null), []);
+
+  // Extra information only: the page works without it.
+  const loadAnnounced = useCallback(() => {
+    getAnnouncements().then(setAnnounced).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    loadAnnounced();
+  }, [loadAnnounced]);
+
+  const announceCoupon = (coupon) =>
+    setAnnouncing({ kind: "coupon", id: coupon.id, name: coupon.code, ...couponAnnouncement(coupon) });
+
+  const announceBanner = (banner) => {
+    const coupon = coupons.find((item) => item.id === banner.couponId && item.currentStatus === "Active");
+    setAnnouncing({
+      kind: "banner",
+      id: banner.id,
+      name: banner.title || "this offer",
+      ...bannerAnnouncement(banner, coupon),
+    });
+  };
 
   const loadCoupons = useCallback(async () => {
     const list = await getCoupons();
@@ -608,6 +638,19 @@ export default function SellerCoupons() {
                         </button>
 
                         <button
+                          title={
+                            coupon.currentStatus === "Active"
+                              ? "Announce to customers"
+                              : "Only an active coupon can be announced"
+                          }
+                          aria-label={`Announce ${coupon.code} to customers`}
+                          disabled={coupon.currentStatus !== "Active"}
+                          onClick={() => announceCoupon(coupon)}
+                        >
+                          <Megaphone size={16} />
+                        </button>
+
+                        <button
                           title="Edit coupon"
                           onClick={() => openEditModal(coupon)}
                         >
@@ -649,7 +692,22 @@ export default function SellerCoupons() {
       </section>
 
       {/* Home page offer slides (images + optional coupon code) */}
-      <PromoBannerManager coupons={coupons} onBanners={setBanners} />
+      <PromoBannerManager coupons={coupons} onBanners={setBanners} onAnnounce={announceBanner} />
+
+      {announcing && (
+        <AnnounceDialog
+          target={announcing}
+          last={announced.last[announcing.id]}
+          audience={announced.audience}
+          onClose={closeAnnounce}
+          onSent={(text, type) => {
+            setAnnouncing(null);
+            setNotice({ type, text });
+            window.scrollTo({ top: 0, behavior: "smooth" });
+            loadAnnounced();
+          }}
+        />
+      )}
 
       {/* Create / Edit Coupon Modal */}
       {showModal && (

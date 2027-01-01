@@ -12,6 +12,10 @@ const remove = async (url) => (await api.delete(url)).data.data;
 export const getSellerNotifications = () => get("/seller/notifications");
 export const markNotificationsRead = (id) => post("/seller/notifications/read", id ? { id } : {});
 export const getNotificationChannels = () => get("/seller/notifications/channels");
+// Notifications on this phone or computer: { key }, then the browser's subscription.
+export const getDeviceKey = () => get("/seller/notifications/device-key");
+export const saveDevice = ({ endpoint, keys }) => post("/seller/notifications/devices", { endpoint, keys });
+export const removeDevice = (endpoint) => post("/seller/notifications/devices/remove", { endpoint });
 // Finds the Telegram chat that pressed Start with this code: { chatId, name }.
 export const connectTelegram = (code) => post("/seller/notifications/telegram/connect", { code });
 export const sendTestNotification = (channel) => post("/seller/notifications/test", { channel });
@@ -64,6 +68,12 @@ export const getCoupons = () => get("/seller/coupons");
 export const createCoupon = (coupon) => post("/seller/coupons", coupon);
 export const updateCoupon = (couponId, coupon) => patch(`/seller/coupons/${couponId}`, coupon);
 export const deleteCoupon = (couponId) => remove(`/seller/coupons/${couponId}`);
+
+// Announcing one coupon or home page offer to the customers.
+// Overview: { last: { [id]: latest announcement }, audience }.
+export const getAnnouncements = () => get("/seller/announcements");
+export const sendAnnouncement = (announcement) =>
+  post("/seller/announcements", announcement, { timeout: 120000 });
 
 // Inbox
 export const getInboxMessages = () => get("/seller/inbox");

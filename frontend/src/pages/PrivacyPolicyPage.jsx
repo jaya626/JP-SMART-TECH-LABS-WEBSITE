@@ -40,6 +40,7 @@ const sections = [
       "To process, make, deliver and support your orders, including refunds and cancellations.",
       "To prepare quotations for custom and bulk orders.",
       "To send service emails such as email verification, password reset, order confirmation, delivery and refund updates.",
+      "To tell you about coupons and offers, in your account on the website and by email. You can turn this off at any time in My Account under Notifications, or with the link in every offer email.",
       "To show product reviews to other shoppers once they are approved.",
       "To answer your questions and resolve complaints or warranty claims.",
       "To meet legal, tax and accounting obligations, and to prevent fraud and misuse.",
@@ -59,7 +60,7 @@ const sections = [
       "Analytics (only if you allow them): Google Analytics, loaded through Google Tag Manager, sets the _ga cookies and tells us which pages are visited, how visitors reach us, and their device type and approximate location. If you turn it off, it stops and we delete these cookies.",
     ],
     ending:
-      "If you refuse preferences, the site still works; it simply forgets those choices when you leave. Sign-in cookies last for your browser session, or up to 30 days if you tick \"Remember me\", and are removed when you log out.",
+      "If you refuse preferences, the site still works; it simply forgets those choices when you leave. Sign-in cookies keep you signed in for up to 180 days after your last visit and are removed when you log out. If you untick \"Keep me signed in\" when you log in, they last only until you close the browser.",
   },
   {
     title: "Service Providers We Share Data With",

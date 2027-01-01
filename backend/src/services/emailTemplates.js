@@ -30,7 +30,11 @@ const button = (label, link) => `
         </tr>
     </table>`;
 
-const layout = ({ preheader, body }) => `<!DOCTYPE html>
+const ACCOUNT_FOOTER =
+    `You received this email because of activity on your ${BRAND} account.
+                        If this wasn't you, you can safely ignore it.`;
+
+const layout = ({ preheader, body, footer = ACCOUNT_FOOTER }) => `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -56,8 +60,7 @@ const layout = ({ preheader, body }) => `<!DOCTYPE html>
                 </tr>
                 <tr>
                     <td style="padding:20px 32px;background:#f9fafb;font-size:12px;color:#6b7280;line-height:1.5;">
-                        You received this email because of activity on your ${BRAND} account.
-                        If this wasn't you, you can safely ignore it.
+                        ${footer}
                     </td>
                 </tr>
             </table>
@@ -136,7 +139,8 @@ const passwordReset = ({ fullName, link, validMinutes }) => ({
 // GENERIC NOTIFICATION
 // ==========================================
 
-const notification = ({ fullName, subject, heading, message, actionLabel, actionLink }) => ({
+// unsubscribeLink: offers only. Order and account emails can't be stopped.
+const notification = ({ fullName, subject, heading, message, actionLabel, actionLink, unsubscribeLink }) => ({
     subject: subject || `An update from ${BRAND}`,
     html: layout({
         preheader: heading || subject || "",
@@ -147,11 +151,16 @@ const notification = ({ fullName, subject, heading, message, actionLabel, action
                 .split(/\n{2,}/)
                 .map((paragraph) => `<p style="margin:0 0 12px;">${escapeHtml(paragraph).replace(/\n/g, "<br>")}</p>`)
                 .join("")}
-            ${actionLabel && actionLink ? button(actionLabel, actionLink) : ""}`
+            ${actionLabel && actionLink ? button(actionLabel, actionLink) : ""}`,
+        ...(unsubscribeLink ? {
+            footer: `You get offers because you have a ${BRAND} account.
+                <a href="${escapeHtml(unsubscribeLink)}" style="color:#6b7280;">Stop offer emails</a>.`
+        } : {})
     }),
     text:
         `Hi ${firstName(fullName)},\n\n${message || ""}` +
-        (actionLabel && actionLink ? `\n\n${actionLabel}: ${actionLink}` : "")
+        (actionLabel && actionLink ? `\n\n${actionLabel}: ${actionLink}` : "") +
+        (unsubscribeLink ? `\n\nStop offer emails: ${unsubscribeLink}` : "")
 });
 
 module.exports = {

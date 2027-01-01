@@ -3,11 +3,14 @@ const ApiError = require("../utils/ApiError");
 const { isEmailConfigured, sendNotificationEmail } = require("./email.service");
 const { isWhatsAppConfigured, normalizeWhatsAppNumber, sendWhatsAppAlert } = require("./whatsapp.service");
 const { isTelegramConfigured, getBotUsername, sendTelegramAlert } = require("./telegram.service");
+const { sendToDevices } = require("./devicePush.service");
+const { createBell } = require("./notificationBell");
 
 // ==========================================
 // SELLER NOTIFICATIONS
 // Tells the store about orders, inbox messages, stock and custom studio
-// requests on the website (bell), by email, Telegram and WhatsApp. The seller
+// requests on the website (bell), on the seller's own phones and computers,
+// by email, Telegram and WhatsApp. The seller
 // chooses where each kind goes in Settings > Notifications.
 // ==========================================
 
@@ -17,7 +20,7 @@ const CATEGORIES = {
     inventory: { type: "seller_inventory", actionLabel: "Open inventory", actionPath: "/seller/inventory" },
     custom: { type: "seller_custom", actionLabel: "Open Custom Studio", actionPath: "/seller/custom-studio" }
 };
-const CHANNELS = ["web", "email", "telegram", "whatsapp"];
+const CHANNELS = ["web", "device", "email", "telegram", "whatsapp"];
 
 // The connected Telegram chat, or null.
 const telegramChat = (value) =>
@@ -94,6 +97,10 @@ const notifySellers = async (category, notification) => {
 
         if (wants.web && staff.length) {
             jobs.push(["website", saveForWebsite(staff, type, notification)]);
+        }
+
+        if (wants.device && staff.length) {
+            jobs.push(["device", sendToDevices(staff.map(({ id }) => id), { title, message, path: actionPath })]);
         }
 
         if (wants.email && isEmailConfigured()) {
@@ -198,55 +205,9 @@ const notifyStockAfterOrder = async (orderId) => {
 // The signed-in seller's bell
 // ------------------------------------------
 
-const SELLER_TYPES = Object.values(CATEGORIES).map(({ type }) => type);
-const CATEGORY_OF = Object.fromEntries(Object.entries(CATEGORIES).map(([category, { type }]) => [type, category]));
-const LIST_LIMIT = 30;
-
-const bellFail = (error, message) => {
-    console.error(`[SELLER NOTIFY] ${message}:`, error.code, error.message);
-    throw new ApiError(500, message);
-};
-
-const listNotifications = async (supabase, userId) => {
-    const mine = (columns, options) => supabase
-        .from("notifications")
-        .select(columns, options)
-        .eq("user_id", userId)
-        .in("notification_type", SELLER_TYPES);
-
-    const [list, unread] = await Promise.all([
-        mine("id, notification_type, title, message, is_read, created_at")
-            .order("created_at", { ascending: false })
-            .limit(LIST_LIMIT),
-        mine("id", { count: "exact", head: true }).eq("is_read", false)
-    ]);
-
-    if (list.error) bellFail(list.error, "Unable to load notifications");
-    if (unread.error) bellFail(unread.error, "Unable to load notifications");
-
-    return {
-        unread: unread.count || 0,
-        items: (list.data || []).map(({ notification_type: type, ...item }) => ({
-            ...item,
-            category: CATEGORY_OF[type]
-        }))
-    };
-};
-
-// One notification, or all of them when no id is given.
-const markRead = async (supabase, userId, id) => {
-    let query = supabase
-        .from("notifications")
-        .update({ is_read: true, read_at: new Date().toISOString() })
-        .eq("user_id", userId)
-        .in("notification_type", SELLER_TYPES)
-        .eq("is_read", false);
-    if (id) query = query.eq("id", id);
-
-    const { error } = await query;
-    if (error) bellFail(error, "Unable to update notifications");
-    return { read: true };
-};
+const bell = createBell(
+    Object.fromEntries(Object.entries(CATEGORIES).map(([category, { type }]) => [type, category]))
+);
 
 // Which channels the server can send through (Settings > Notifications).
 // telegramBot is the bot's username, for the link that connects a chat.
@@ -275,6 +236,12 @@ const sendTest = async (user, channel) => {
         return { sentTo: user.email };
     }
 
+    if (channel === "device") {
+        const count = await sendToDevices([user.id], { ...TEST_MESSAGE, path: "/seller/settings?tab=notifications" });
+        if (!count) throw new ApiError(409, "No device got it. Turn notifications off and on again on this device");
+        return { sentTo: count === 1 ? "1 device" : `${count} devices` };
+    }
+
     const { whatsappNumber, telegram } = await loadSettings();
 
     if (channel === "telegram") {
@@ -294,8 +261,8 @@ module.exports = {
     notifySellers,
     notifyStockChanges,
     notifyStockAfterOrder,
-    listNotifications,
-    markRead,
+    listNotifications: bell.listNotifications,
+    markRead: bell.markRead,
     channelStatus,
     sendTest
 };

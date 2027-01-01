@@ -10,6 +10,8 @@ import {
   refreshAuthSession,
 } from "../services/api";
 
+const RETRY_MS = 4000;
+
 // allowGuests: signed-out visitors may open the page too (the guest cart);
 // signed-in accounts still need one of allowedRoles.
 export default function ProtectedRoute({ allowedRoles, allowGuests = false }) {
@@ -33,12 +35,21 @@ export default function ProtectedRoute({ allowedRoles, allowGuests = false }) {
 
     let active = true;
 
-    refreshAuthSession().finally(() => {
-      if (active) setAttemptedExpiry(expiresAt);
-    });
+    let timer;
+
+    const renew = async () => {
+      const renewed = await refreshAuthSession();
+      if (!active) return;
+      // No connection or the server is still waking up: the sign-in is
+      // still good, so keep trying instead of asking for the password.
+      if (!renewed && isUsableSession(getAuthSession())) timer = setTimeout(renew, RETRY_MS);
+      else setAttemptedExpiry(expiresAt);
+    };
+    renew();
 
     return () => {
       active = false;
+      clearTimeout(timer);
     };
   }, [canRefresh, refreshAttempted, expiresAt]);
 

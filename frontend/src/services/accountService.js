@@ -83,3 +83,22 @@ export const cancelOrder = async (orderId, reason = "") => {
   });
   return response.data.data;
 };
+
+// ==========================================
+// NOTIFICATIONS
+// ==========================================
+
+export const getNotifications = async () => (await api.get("/account/notifications")).data.data;
+
+// One notification, or all of them when no id is given.
+export const markNotificationsRead = async (id) =>
+  (await api.post("/account/notifications/read", id ? { id } : {})).data.data;
+
+// { offersEmail, offersWeb }
+export const getNotificationPreferences = async () => (await api.get("/account/notification-preferences")).data.data;
+export const saveNotificationPreferences = async ({ offersEmail, offersWeb }) =>
+  (await api.put("/account/notification-preferences", { offersEmail, offersWeb })).data.data;
+
+// From the signed link in an offer email; works signed out.
+export const stopOfferEmails = async (userId, token) =>
+  (await api.post("/notifications/unsubscribe", null, { params: { u: userId, t: token } })).data.data;

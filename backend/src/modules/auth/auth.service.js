@@ -15,6 +15,7 @@ const {
     sendPasswordResetEmail,
     sendWelcomeEmail
 } = require("../../services/email.service");
+const { forgetDevices } = require("../../services/devicePush.service");
 
 // A password reset link works for this long after it was requested.
 const RESET_LINK_MINUTES = 10;
@@ -641,6 +642,12 @@ const refreshCustomerSession = async (refreshToken) => {
         refresh_token: refreshToken
     });
 
+    // Supabase being unreachable or busy says nothing about the session:
+    // keep it, so the visitor stays signed in and the next try can work.
+    if (error && (error.name === "AuthRetryableFetchError" || error.status === 429 || error.status >= 500)) {
+        throw new ApiError(503, "Unable to renew your session right now. Please try again.");
+    }
+
     if (error || !data.user || !data.session) {
         throw new ApiError(401, "Invalid or expired refresh token");
     }
@@ -650,10 +657,13 @@ const refreshCustomerSession = async (refreshToken) => {
     try {
         profile = await getProfileById(data.user.id);
     } catch (profileError) {
-        await supabaseAdmin.auth.admin.signOut(
-            data.session.access_token,
-            "local"
-        );
+        // Only a closed account ends the session, not a database hiccup.
+        if (profileError.statusCode === 403) {
+            await supabaseAdmin.auth.admin.signOut(
+                data.session.access_token,
+                "local"
+            );
+        }
 
         throw profileError;
     }
@@ -863,6 +873,8 @@ const changePassword = async ({ email, accessToken, currentPassword, newPassword
         console.error("[AUTH CHANGE PASSWORD SIGNOUT ERROR]:", signOutError.message);
     }
 
+    await forgetDevices(check.user.id);
+
     return {
         message: "Password changed successfully. Other devices have been signed out."
     };
@@ -998,6 +1010,8 @@ const resetPassword = async (recoveryToken, newPassword, tokenHash) => {
     if (signOutError && process.env.NODE_ENV !== "production") {
         console.error("[AUTH PASSWORD RESET SIGNOUT ERROR]:", signOutError.message);
     }
+
+    await forgetDevices(user.id);
 
     return {
         message: "Password updated successfully. Please log in with your new password."

@@ -30,7 +30,7 @@ const register = async (req, res, next) => {
         return res.status(201).json({
             success: true,
             message: result.message,
-            data: withSessionCookies(res, result, { remember: false })
+            data: withSessionCookies(res, result, { remember: true })
         });
     } catch (error) {
         next(error);
@@ -50,7 +50,7 @@ const verifyEmail = async (req, res, next) => {
         return res.status(200).json({
             success: true,
             message: result.message,
-            data: withSessionCookies(res, result, { remember: false })
+            data: withSessionCookies(res, result, { remember: true })
         });
     } catch (error) {
         next(error);

@@ -255,15 +255,6 @@
   cursor: pointer;
 }
 
-.account-notification-button span {
-  width: 7px;
-  height: 7px;
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  border-radius: 50%;
-  background: var(--jp-primary);
-}
 
 .account-topbar-profile {
   display: flex;
@@ -2696,7 +2687,6 @@
   font: inherit;
 }
 
-.account-notification-dropdown,
 .account-profile-dropdown {
   position: absolute;
   top: calc(100% + 15px);
@@ -2741,39 +2731,10 @@
   white-space: nowrap;
 }
 
-.account-notification-item {
-  display: flex;
-  gap: 12px;
-  padding: 15px 18px;
-  border-bottom: 1px solid var(--jp-border);
-}
 
-.notification-item-icon {
-  width: 36px;
-  height: 36px;
-  flex-shrink: 0;
-  display: grid;
-  place-items: center;
-  color: var(--jp-heading);
-  background: var(--jp-bg);
-  border-radius: 10px;
-}
 
-.account-notification-item strong {
-  color: var(--jp-heading);
-  font-size: 12px;
-}
 
-.account-notification-item p {
-  color: var(--jp-muted);
-  font-size: 11px;
-  margin: 5px 0;
-}
 
-.account-notification-item span {
-  color: var(--jp-light-text);
-  font-size: 10px;
-}
 
 .account-notification-footer {
   padding: 13px;
@@ -2860,10 +2821,6 @@
 }
 
 @media (max-width: 480px) {
-  .account-notification-dropdown {
-    width: min(310px, calc(100vw - 30px));
-    right: -55px;
-  }
 
   .account-profile-dropdown {
     right: 0;
@@ -2871,56 +2828,14 @@
 }
 
 /* SIMPLE NOTIFICATION POPUP */
-.account-notification-popup {
-  position: absolute;
-  top: calc(100% + 14px);
-  right: 0;
-  width: 255px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 16px;
-  background: var(--jp-surface);
-  border: 1px solid var(--jp-border);
-  border-radius: 12px;
-  box-shadow: 0 8px 25px rgba(var(--jp-shadow-rgb), 0.13);
-  z-index: 1000;
-  animation: accountDropdownShow 0.2s ease;
-}
 
-.account-notification-popup > svg {
-  color: var(--jp-success);
-  flex-shrink: 0;
-}
 
-.account-notification-popup strong {
-  display: block;
-  color: var(--jp-heading);
-  font-size: 12px;
-}
 
-.account-notification-popup p {
-  margin: 5px 0 0;
-  color: var(--jp-muted);
-  font-size: 11px;
-}
 
 .account-dropdown-wrapper {
   position: relative;
 }
 
-.account-notification-popup {
-  position: absolute !important;
-  top: calc(100% + 12px) !important;
-  right: 0 !important;
-  left: auto !important;
-  z-index: 9999 !important;
-  width: 255px;
-  background: var(--jp-surface);
-  border: 1px solid var(--jp-border);
-  border-radius: 12px;
-  box-shadow: 0 8px 25px rgba(var(--jp-shadow-rgb), 0.13);
-}
 
 /* FINAL NOTIFICATION POPUP FIX */
 .account-topbar-right {
@@ -2933,21 +2848,6 @@
   z-index: 1001;
 }
 
-.account-notification-popup {
-  display: flex !important;
-  position: absolute !important;
-  top: 48px !important;
-  right: 0 !important;
-  left: auto !important;
-  width: 255px !important;
-  min-height: 70px;
-  padding: 16px !important;
-  background: var(--jp-surface) !important;
-  border: 1px solid var(--jp-border) !important;
-  border-radius: 12px !important;
-  box-shadow: 0 8px 25px rgba(var(--jp-shadow-rgb), 0.13) !important;
-  z-index: 99999 !important;
-}
 
 /* ORDER TRACKING FEATURE */
 .order-action-buttons {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ImagePlus, Images, Loader2, Maximize, Minimize, Move, Pencil, Trash2, X, Eye, EyeOff } from "lucide-react";
+import { ImagePlus, Images, Loader2, Maximize, Minimize, Move, Pencil, Megaphone, Trash2, X, Eye, EyeOff } from "lucide-react";
 
 import { getBanners, createBanner, updateBanner, deleteBanner } from "../../services/sellerService";
 import { getApiErrorMessage } from "../../services/api";
@@ -63,8 +63,9 @@ const isLiveNow = (banner) => {
 
 // Home page offer slides, managed on the Coupons page.
 // coupons: the seller's coupons ({ id, code, ... }) to show a code on a slide.
+// onAnnounce: tells the customers about one live offer.
 // onBanners: receives the loaded banners, for the coupon form's preview.
-function PromoBannerManager({ coupons = [], onBanners }) {
+function PromoBannerManager({ coupons = [], onBanners, onAnnounce }) {
   const [banners, setBanners] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -346,6 +347,14 @@ function PromoBannerManager({ coupons = [], onBanners }) {
               <div className="banner-actions">
                 <button type="button" onClick={() => toggleActive(banner)} disabled={busyId === banner.id} title={banner.isActive ? "Hide from home page" : "Show on home page"}>
                   {banner.isActive ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onAnnounce(banner)}
+                  disabled={!isLiveNow(banner)}
+                  title={isLiveNow(banner) ? "Announce to customers" : "Only a live offer can be announced"}
+                >
+                  <Megaphone size={16} />
                 </button>
                 <button type="button" onClick={() => openForm(banner)} title="Edit">
                   <Pencil size={16} />

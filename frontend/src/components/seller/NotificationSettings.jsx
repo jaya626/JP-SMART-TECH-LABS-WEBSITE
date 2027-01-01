@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import { getNotificationChannels, sendTestNotification } from "../../services/sellerService";
 import { getApiErrorMessage } from "../../services/api";
+import DeviceNotifications from "./DeviceNotifications";
 import TelegramConnect from "./TelegramConnect";
 import "../../styles/seller/seller-notifications.css";
 
@@ -11,11 +12,11 @@ const CATEGORIES = [
   ["inventory", "Inventory", "A product reaches its low stock limit or runs out"],
   ["custom", "Custom Studio", "Custom print quotes and bulk order enquiries"],
 ];
-const CHANNELS = [["web", "Website"], ["email", "Mail"], ["telegram", "Telegram"], ["whatsapp", "WhatsApp"]];
+const CHANNELS = [["web", "Website"], ["device", "Device"], ["email", "Mail"], ["telegram", "Telegram"], ["whatsapp", "WhatsApp"]];
 
 /**
  * Seller > Account Settings > Notifications.
- * value: { whatsappNumber, telegram, channels: { orders: { web, email, telegram, whatsapp }, ... } }
+ * value: { whatsappNumber, telegram, channels: { orders: { web, device, email, telegram, whatsapp }, ... } }
  * onSave(value) saves straight away (connecting Telegram).
  */
 export default function NotificationSettings({ value, onChange, onSave, showNotice }) {
@@ -100,6 +101,11 @@ export default function NotificationSettings({ value, onChange, onSave, showNoti
       <div className="notify-channel">
         <h4>Website</h4>
         <p>Shown in the bell at the top of the seller pages. New ones pop up within a minute.</p>
+      </div>
+
+      <div className="notify-channel">
+        <h4>Device</h4>
+        <DeviceNotifications onTest={() => test("device")} testing={testing} showNotice={showNotice} />
       </div>
 
       <div className="notify-channel">

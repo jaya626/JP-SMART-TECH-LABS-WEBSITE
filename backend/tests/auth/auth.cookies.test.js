@@ -102,9 +102,9 @@ describe("sign-in", () => {
         expect(cookies.jp_at.attributes.some((a) => a.startsWith("max-age"))).toBe(false);
     });
 
-    test("with 'remember me' the refresh cookie lasts 30 days", async () => {
+    test("with 'remember me' the refresh cookie lasts 180 days", async () => {
         const cookies = cookieMap(await login({ remember: true }));
-        expect(cookies.jp_rt.attributes).toContain(`max-age=${30 * 24 * 60 * 60}`);
+        expect(cookies.jp_rt.attributes).toContain(`max-age=${180 * 24 * 60 * 60}`);
     });
 
     test("each sign-in gets a new CSRF token", async () => {

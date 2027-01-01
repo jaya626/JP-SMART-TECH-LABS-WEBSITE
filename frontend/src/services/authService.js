@@ -3,6 +3,7 @@ import api, {
   getAuthSession,
   isSignedIn,
 } from "./api";
+import { stopDeviceNotifications } from "../lib/devicePush";
 import useShopCountsStore from "../store/shopCountsStore";
 
 // Customer or seller login. The API sets the session cookies (kept after
@@ -106,6 +107,7 @@ export const logoutUser = async () => {
   } catch (error) {
     console.warn("Server logout failed; clearing local session.", error?.message);
   } finally {
+    await stopDeviceNotifications();
     clearAuthSession();
     useShopCountsStore.getState().reset();
   }

@@ -57,7 +57,7 @@ describe("settings", () => {
         });
         expect(value.whatsappNumber).toBe(number);
         expect(Object.keys(value.channels)).toEqual(["orders", "inbox", "inventory", "custom"]);
-        expect(value.channels.orders).toEqual({ web: true, email: false, telegram: true, whatsapp: true });
+        expect(value.channels.orders).toEqual({ web: true, device: true, email: false, telegram: true, whatsapp: true });
         expect(value.telegram).toBeNull();
     });
 

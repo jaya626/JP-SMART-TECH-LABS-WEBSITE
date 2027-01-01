@@ -33,7 +33,7 @@ export default function Login() {
   const [email, setEmail] = useState(location.state?.email || "");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
   const [captchaToken, setCaptchaToken] = useState("");
   // Success notices (e.g. after a password reset) arrive through router state.
   const [message, setMessage] = useState(location.state?.notice || "");
@@ -361,7 +361,7 @@ export default function Login() {
                 onChange={(e) => setRememberMe(e.target.checked)}
                 disabled={isLoading}
               />
-              <span>Remember me</span>
+              <span>Keep me signed in</span>
             </label>
 
             <Link to="/forgot-password" state={{ from: location.state?.from }}>Forgot password?</Link>

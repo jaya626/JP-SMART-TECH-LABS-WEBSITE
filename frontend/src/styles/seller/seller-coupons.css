@@ -984,3 +984,8 @@
   margin: 0;
   accent-color: var(--jp-primary-fill);
 }
+
+.coupon-action-buttons button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}

@@ -11,7 +11,9 @@ const {
     createAddressValidator,
     updateAddressValidator,
     cancelOrderValidator,
-    orderIdValidator
+    orderIdValidator,
+    readNotificationValidator,
+    preferencesValidator
 } = require("./account.validators");
 
 // All account routes require an authenticated customer.
@@ -48,5 +50,11 @@ router.post(
     cancelOrderValidator,
     accountController.cancelOrder
 );
+
+// Notifications (the bell, and what the customer wants to get)
+router.get("/notifications", accountController.listNotifications);
+router.post("/notifications/read", readNotificationValidator, accountController.readNotifications);
+router.get("/notification-preferences", accountController.getPreferences);
+router.put("/notification-preferences", preferencesValidator, accountController.savePreferences);
 
 module.exports = router;

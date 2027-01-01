@@ -389,6 +389,13 @@ describe("Customer Session Refresh Service", () => {
         ).rejects.toThrow("Invalid or expired refresh token");
     });
 
+    test("keeps the session when Supabase can't be reached", async () => {
+        for (const error of [{ name: "AuthRetryableFetchError", status: 0 }, { status: 429 }, { status: 502 }]) {
+            mockRefreshSession.mockResolvedValue({ data: { user: null, session: null }, error });
+            await expect(refreshCustomerSession("token")).rejects.toMatchObject({ statusCode: 503 });
+        }
+    });
+
     test("should reject a missing refresh token", async () => {
         await expect(
             refreshCustomerSession("")

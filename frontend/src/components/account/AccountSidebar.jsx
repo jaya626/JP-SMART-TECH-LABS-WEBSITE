@@ -1,5 +1,6 @@
 ﻿import { Link } from "react-router-dom";
 import {
+  Bell,
   House,
   ShoppingBag,
   ShoppingCart,
@@ -25,6 +26,7 @@ const menuItems = [
   { id: "requests", label: "My Requests", icon: PenTool },
   { id: "addresses", label: "My Addresses", icon: MapPin },
   { id: "wishlist", label: "My Wishlist", icon: Heart },
+  { id: "notifications", label: "Notifications", icon: Bell },
 ];
 
 // Support chat on WhatsApp

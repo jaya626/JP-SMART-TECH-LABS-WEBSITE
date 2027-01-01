@@ -61,6 +61,7 @@ const PAGES = [
   ["/forgot-password", "Forgot Password"],
   ["/reset-password", "Reset Password"],
   ["/verify-email", "Verify Email"],
+  ["/unsubscribe", "Stop Offer Emails"],
   ["/seller", "Seller Dashboard"],
   ["/services/", "Our Services"],
   ["/product/", "Product"],

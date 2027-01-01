@@ -778,3 +778,56 @@ button.profile-menu-item {
     top: 0;
   }
 }
+
+/* =========================================
+   NOTIFICATION BELL (signed-in customers)
+========================================= */
+
+/* One more icon on phones: smaller icons, and the logo gives way. */
+@media (max-width: 480px) {
+  .navbar-actions:has(.navbar-bell) {
+    gap: 4px;
+  }
+
+  .navbar-actions:has(.navbar-bell) .navbar-icon,
+  .navbar-actions:has(.navbar-bell) .theme-toggle,
+  .navbar-actions:has(.navbar-bell) .menu-toggle {
+    width: 34px !important;
+    height: 34px !important;
+    border-radius: 10px;
+  }
+}
+
+@media (max-width: 350px) {
+  .navbar-container:has(.navbar-bell) .brand-lockup-text {
+    display: none;
+  }
+}
+
+@media (min-width: 351px) and (max-width: 430px) {
+  .navbar-container:has(.navbar-bell) .brand-lockup {
+    gap: 6px;
+  }
+
+  .navbar-container:has(.navbar-bell) .brand-lockup-mark {
+    width: 54px !important;
+    height: 27px !important;
+  }
+
+  .navbar-container:has(.navbar-bell) .brand-lockup-word {
+    width: 86px !important;
+    height: 22px !important;
+  }
+}
+
+@media (min-width: 351px) and (max-width: 374px) {
+  .navbar-container:has(.navbar-bell) .brand-lockup-mark {
+    width: 46px !important;
+    height: 23px !important;
+  }
+
+  .navbar-container:has(.navbar-bell) .brand-lockup-word {
+    width: 74px !important;
+    height: 19px !important;
+  }
+}

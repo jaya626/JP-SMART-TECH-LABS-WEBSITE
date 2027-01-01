@@ -4,11 +4,9 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import {
   Menu,
-  Bell,
   ChevronDown,
   LayoutDashboard,
   LogOut,
-  CheckCircle,
   UserRound,
   House,
   ShoppingBag,
@@ -22,6 +20,8 @@ import ProfileSection from "../../components/account/ProfileSection";
 import OrdersSection from "../../components/account/OrdersSection";
 import AddressSection from "../../components/account/AddressSection";
 import WishlistSection from "../../components/account/WishlistSection";
+import NotificationsSection from "../../components/account/NotificationsSection";
+import CustomerNotifications from "../../components/account/CustomerNotifications";
 import SecuritySection from "../../components/account/SecuritySection";
 import RequestsSection from "../../components/account/RequestsSection";
 import "./CustomerAccount.css";
@@ -39,6 +39,7 @@ const sectionTitles = {
   requests: "My Requests",
   addresses: "My Addresses",
   wishlist: "My Wishlist",
+  notifications: "Notifications",
   security: "Account Security",
 };
 
@@ -58,7 +59,6 @@ const CustomerAccountPage = () => {
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [showLogoutModal, setShowLogoutModal] = useState(false);
-  const [showNotifications, setShowNotifications] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
@@ -140,7 +140,6 @@ const CustomerAccountPage = () => {
 
     setSidebarOpen(false);
     setShowProfileMenu(false);
-    setShowNotifications(false);
   };
 
   // ==========================================
@@ -263,38 +262,7 @@ const CustomerAccountPage = () => {
               </Link>
             </nav>
 
-            {/* NOTIFICATIONS */}
-
-            <div className="account-dropdown-wrapper">
-
-              <button
-                type="button"
-                className="account-notification-button"
-                aria-label="Notifications"
-                aria-expanded={showNotifications}
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-
-                  setShowNotifications((previous) => !previous);
-                  setShowProfileMenu(false);
-                }}
-              >
-                <Bell size={20} />
-              </button>
-
-              {showNotifications && (
-                <div className="account-notification-popup">
-                  <CheckCircle size={20} />
-
-                  <div>
-                    <strong>No new notifications</strong>
-                    <p>You're all caught up!</p>
-                  </div>
-                </div>
-              )}
-
-            </div>
+            <CustomerNotifications buttonClassName="account-notification-button" />
 
             {/* CUSTOMER PROFILE MENU */}
 
@@ -305,7 +273,6 @@ const CustomerAccountPage = () => {
                 className="account-topbar-profile"
                 onClick={() => {
                   setShowProfileMenu(!showProfileMenu);
-                  setShowNotifications(false);
                 }}
                 aria-expanded={showProfileMenu}
                 aria-label="Open customer menu"
@@ -418,6 +385,8 @@ const CustomerAccountPage = () => {
           )}
 
           {activeSection === "requests" && <RequestsSection />}
+
+          {activeSection === "notifications" && <NotificationsSection />}
 
           {activeSection === "addresses" && <AddressSection profile={profile} />}
 

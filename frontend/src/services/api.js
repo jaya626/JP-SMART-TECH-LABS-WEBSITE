@@ -226,7 +226,9 @@ export const refreshAuthSession = () => {
         remember,
         ...(isLegacySession(current) ? { refreshToken: current.refresh_token } : {}),
       },
-      { timeout: 15000, withCredentials: true }
+      // The server can take a while to wake up; giving up early would look
+      // like being signed out.
+      { timeout: 60000, withCredentials: true }
     )
     .then((response) => {
       const result = response.data?.data || {};

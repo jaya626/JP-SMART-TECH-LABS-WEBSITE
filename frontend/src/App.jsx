@@ -56,6 +56,7 @@ const CustomerAccountPage = lazy(() => import("./pages/customer/CustomerAccountP
 const PaymentSuccessPage = lazy(() => import("./pages/PaymentSuccessPage"));
 const PaymentFailedPage = lazy(() => import("./pages/PaymentFailedPage"));
 const PaymentProcessingPage = lazy(() => import("./pages/PaymentProcessingPage"));
+const UnsubscribePage = lazy(() => import("./pages/UnsubscribePage"));
 const NotFoundPage = lazy(() => import("./pages/NotFoundPage"));
 
 // Seller Pages
@@ -239,6 +240,8 @@ function App() {
           </>
         }
       />
+
+      <Route path="/unsubscribe" element={<UnsubscribePage />} />
 
       {/* PUBLIC SERVICES */}
 

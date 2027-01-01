@@ -10,8 +10,10 @@ const engagement = require("./seller.engagement.service");
 const sales = require("./seller.sales.service");
 const store = require("./seller.store.service");
 const banners = require("./seller.banners.service");
+const announcements = require("./seller.announcements.service");
 const notifications = require("../../services/sellerNotifications");
 const { findChat } = require("../../services/telegram.service");
+const devices = require("../../services/devicePush.service");
 const { getSellerInvoice } = require("../../services/invoice.service");
 const v = require("./seller.validators");
 const { verifyFileSignatures } = require("../../utils/fileSignature");
@@ -51,6 +53,19 @@ router.post(
     "/notifications/test",
     v.testNotificationValidator,
     handle("Test sent", (req) => notifications.sendTest(req.user, req.body.channel))
+);
+
+// This phone or computer (push notifications)
+router.get("/notifications/device-key", handle("Key loaded", () => devices.getPublicKey()));
+router.post(
+    "/notifications/devices",
+    v.saveDeviceValidator,
+    handle("Device notifications on", (req) => devices.saveDevice(req.user.id, req.body))
+);
+router.post(
+    "/notifications/devices/remove",
+    v.removeDeviceValidator,
+    handle("Device notifications off", (req) => devices.removeDevice(req.user.id, req.body.endpoint))
 );
 
 // ---------- Products ----------
@@ -97,6 +112,20 @@ router.get("/coupons", handle("Coupons loaded", (req) => engagement.listCoupons(
 router.post("/coupons", v.createCouponValidator, handle("Coupon created", (req) => engagement.createCoupon(req.supabase, req.body), 201));
 router.patch("/coupons/:couponId", v.updateCouponValidator, handle("Coupon updated", (req) => engagement.updateCoupon(req.supabase, req.params.couponId, req.body)));
 router.delete("/coupons/:couponId", v.couponIdValidator, handle("Coupon deleted", (req) => engagement.deleteCoupon(req.supabase, req.params.couponId)));
+
+// ---------- Announcing a coupon or offer to customers ----------
+router.get("/announcements", handle("Announcements loaded", () => announcements.getOverview()));
+router.post(
+    "/announcements",
+    v.announceValidator,
+    handle("Announcement sent", (req) => announcements.announce(
+        req.supabase,
+        req.user.id,
+        req.body,
+        // This API's own address, as the seller's browser reached it.
+        `${req.protocol}://${req.get("host")}${req.baseUrl.replace(/\/seller$/, "")}`
+    ))
+);
 
 // ---------- Home page offer banners (shown on the Coupons page) ----------
 router.get("/banners", handle("Banners loaded", (req) => banners.listBanners(req.supabase)));

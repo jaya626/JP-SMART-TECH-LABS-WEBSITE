@@ -17,10 +17,11 @@ const CSRF_HEADER = "x-csrf-token";
 
 const isProduction = env.NODE_ENV === "production";
 
-// "Remember me" keeps the refresh cookie this long; otherwise it lasts
-// until the browser closes. Supabase refresh tokens are single use and
+// "Keep me signed in" (on unless the visitor unticks it) keeps the refresh
+// cookie this long after the last visit; otherwise it lasts until the
+// browser closes. Supabase refresh tokens are single use and
 // rotate on every refresh, so a stolen old one stops working.
-const REMEMBER_DAYS = Number(env.SESSION_REMEMBER_DAYS) || 30;
+const REMEMBER_DAYS = Number(env.SESSION_REMEMBER_DAYS) || 180;
 
 const base = () => ({
     httpOnly: true,

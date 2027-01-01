@@ -259,7 +259,7 @@ export default function CreateAccountPage() {
               is_active: true,
             },
           },
-          { remember: false }
+          { remember: true }
         );
 
         navigate(getPostLoginPath(returnTo, "customer"), { replace: true });

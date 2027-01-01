@@ -7,6 +7,7 @@ import { logoutUser } from "../../services/authService";
 import { NavLink, Link, useLocation, useNavigate } from "react-router-dom";
 import ThemeToggle from "../common/ThemeToggle";
 import BrandLogo from "../common/BrandLogo";
+import CustomerNotifications from "../account/CustomerNotifications";
 import TopBar from "./TopBar";
 import LogoutConfirm from "../common/LogoutConfirm";
 import "./Navbar.css";
@@ -335,6 +336,8 @@ function Navbar() {
               </span>
             )}
           </Link>
+
+          <CustomerNotifications buttonClassName="navbar-icon navbar-bell" />
 
           {/* PROFILE */}
           <div className="profile-wrapper" ref={profileRef}>

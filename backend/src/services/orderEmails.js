@@ -1,11 +1,13 @@
 const { supabaseAdmin } = require("../database/supabase");
 const { isEmailConfigured, sendNotificationEmail } = require("./email.service");
 const { notifySellers, notifyStockAfterOrder } = require("./sellerNotifications");
+const { saveOrderUpdate } = require("./customerNotifications");
 
 // ==========================================
-// ORDER NOTIFICATION EMAILS
-// Emails are a courtesy: a delivery problem is logged and never fails the
-// order action that triggered it. Call these without awaiting them.
+// ORDER NOTIFICATIONS
+// The customer gets each update in the website's bell and by email. They
+// are a courtesy: a delivery problem is logged and never fails the order
+// action that triggered it. Call these without awaiting them.
 // ==========================================
 
 const ORDERS_PATH = "/customer-account?section=orders";
@@ -72,64 +74,71 @@ const loadCustomer = async (userId) => {
     return data;
 };
 
-const deliver = async (userId, build) => {
-    if (!isEmailConfigured() || !userId) return;
+// Checkout answers use order_id, order rows use id.
+const orderIdOf = (order) => order.order_id || order.id || null;
 
-    try {
-        const customer = await loadCustomer(userId);
-        if (!customer?.email) return;
+const emailCustomer = async (userId, update) => {
+    if (!isEmailConfigured()) return;
+    const customer = await loadCustomer(userId);
+    if (!customer?.email) return;
+    await sendNotificationEmail({ to: customer.email, fullName: customer.full_name, ...update });
+};
 
-        await sendNotificationEmail({ to: customer.email, fullName: customer.full_name, ...build() });
-    } catch (error) {
-        console.error("[ORDER EMAIL] Not sent:", error?.message);
-    }
+// update: { subject, heading, message }
+const deliver = async (userId, type, order, update) => {
+    if (!userId) return;
+
+    const results = await Promise.allSettled([
+        saveOrderUpdate(userId, type, {
+            title: update.subject,
+            message: update.message,
+            orderId: orderIdOf(order)
+        }),
+        emailCustomer(userId, { ...update, actionLabel: "View my orders", actionPath: ORDERS_PATH })
+    ]);
+    results.forEach(({ reason }, index) => {
+        if (reason) console.error(`[ORDER NOTIFY] Not sent by ${index ? "email" : "website"}:`, reason.message);
+    });
 };
 
 // Order placed (Cash on Delivery) or paid (online).
 const notifyOrderPlaced = (userId, order) =>
-    deliver(userId, () => ({
+    deliver(userId, "order_placed", order, {
         subject: `Order ${order.order_number} received`,
         heading: "Thank you for your order!",
         message:
             `We've received your order ${order.order_number}.\n\n` +
             `Total: ${rupees(order.total_paise)}\n` +
             `Payment: ${PAYMENT_LABELS[order.payment_method] || order.payment_method || "-"}\n\n` +
-            "We'll email you again when it ships.",
-        actionLabel: "View my orders",
-        actionPath: ORDERS_PATH
-    }));
+            "We'll email you again when it ships."
+    });
 
 // Status changed by the seller or cancelled by the customer.
 const notifyOrderStatus = (userId, order, status, details = {}) => {
     const template = STATUS_MESSAGES[status];
     if (!template) return Promise.resolve();
 
-    return deliver(userId, () => ({
+    return deliver(userId, `order_${status}`, order, {
         subject: template.subject(order.order_number),
         heading: template.heading,
-        message: `Order ${order.order_number}\n\n${template.body(details)}`,
-        actionLabel: "View my orders",
-        actionPath: ORDERS_PATH
-    }));
+        message: `Order ${order.order_number}\n\n${template.body(details)}`
+    });
 };
 
 const notifyRefund = (userId, order, amountPaise) =>
-    deliver(userId, () => ({
+    deliver(userId, "refund_processed", order, {
         subject: `Refund for order ${order.order_number}`,
         heading: "Your refund is on its way",
         message:
             `We've issued a refund of ${rupees(amountPaise)} for order ${order.order_number}.\n\n` +
-            "It usually reaches your original payment method within 5-7 working days.",
-        actionLabel: "View my orders",
-        actionPath: ORDERS_PATH
-    }));
+            "It usually reaches your original payment method within 5-7 working days."
+    });
 
 // ------------------------------------------
 // To the store (website, email, Telegram, WhatsApp: see sellerNotifications.js)
 // ------------------------------------------
 
-// Checkout answers use order_id, order rows use id.
-const orderReference = (order) => ({ referenceType: "order", referenceId: order.order_id || order.id || null });
+const orderReference = (order) => ({ referenceType: "order", referenceId: orderIdOf(order) });
 
 const notifyStoreOfNewOrder = (order) => Promise.all([
     notifySellers("orders", {

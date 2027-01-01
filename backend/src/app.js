@@ -38,6 +38,7 @@ const serviceRequestRoutes = require("./modules/services/serviceRequest.routes")
 const promotionRoutes = require("./modules/promotions/promotion.routes");
 const customPrintRoutes = require("./modules/customPrint/customPrint.routes");
 const { router: razorpayWebhook } = require("./modules/checkout/razorpay.webhook");
+const unsubscribeRoutes = require("./modules/notifications/unsubscribe.routes");
 const { publicCache, clearCacheOnWrite, cacheStats } = require("./middleware/publicCache");
 const { csrfProtection } = require("./middleware/csrf");
 
@@ -197,6 +198,8 @@ const apiLimiter = rateLimit({
 });
 
 app.use(`/api/${env.API_VERSION}`, apiLimiter);
+// Signed links in offer emails (no session involved).
+app.use(`/api/${env.API_VERSION}/notifications/unsubscribe`, unsubscribeRoutes);
 // Cookie sessions: state-changing requests must come from our own pages.
 app.use(`/api/${env.API_VERSION}`, csrfProtection({ isAllowedOrigin }));
 app.use(`/api/${env.API_VERSION}`, clearCacheOnWrite);

@@ -1,0 +1,267 @@
+/* ==========================================
+   NOTIFICATION BELL
+   The panel and pop-up, for sellers and customers.
+   ========================================== */
+
+.notify-bell {
+  position: relative;
+}
+
+.notify-bell-count {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--jp-primary-fill);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.notify-bell-panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 60;
+  width: 370px;
+  overflow: hidden;
+  border: 1px solid var(--jp-border);
+  border-radius: 14px;
+  background: var(--jp-surface);
+  box-shadow: 0 18px 44px rgba(var(--jp-shadow-rgb), 0.2);
+}
+
+.notify-bell-panel header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--jp-border);
+}
+
+.notify-bell-panel h2 {
+  margin: 0;
+  color: var(--jp-heading);
+  font-size: 15px;
+}
+
+.notify-bell-panel header button {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--jp-blue-text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.notify-bell-panel ul {
+  max-height: min(420px, 60vh);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+
+.notify-bell-panel li + li {
+  border-top: 1px solid var(--jp-border);
+}
+
+.notify-bell-item {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) 8px;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 0;
+  background: none;
+  color: var(--jp-muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.notify-bell-item:hover {
+  background: var(--jp-surface-soft);
+}
+
+.notify-bell-item.unread > svg {
+  color: var(--jp-primary);
+}
+
+.notify-bell-item strong {
+  display: block;
+  color: var(--jp-heading);
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.notify-bell-item.unread strong {
+  font-weight: 800;
+}
+
+.notify-bell-text {
+  display: -webkit-box;
+  margin: 3px 0 5px;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.notify-bell-item time {
+  color: var(--jp-light-text);
+  font-size: 11px;
+}
+
+.notify-bell-dot {
+  width: 8px;
+  height: 8px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--jp-primary);
+}
+
+.notify-bell-empty {
+  margin: 0;
+  padding: 28px 24px;
+  color: var(--jp-muted);
+  font-size: 13px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.notify-bell-device {
+  padding: 12px 16px;
+  border-top: 1px solid var(--jp-border);
+}
+
+.notify-bell-device button {
+  width: 100%;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--jp-primary-fill);
+  color: var(--jp-on-primary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.notify-bell-device button:disabled {
+  opacity: 0.6;
+}
+
+.notify-bell-device p {
+  margin: 8px 0 0;
+  color: var(--jp-danger);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.notify-bell-panel > a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 12px;
+  border-top: 1px solid var(--jp-border);
+  color: var(--jp-heading);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.notify-bell-panel > a:hover {
+  background: var(--jp-surface-soft);
+}
+
+.notify-bell button:focus-visible,
+.notify-bell a:focus-visible {
+  outline: 2px solid var(--jp-primary);
+  outline-offset: -2px;
+}
+
+.notify-bell-toast {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 60;
+  width: 320px;
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--jp-border);
+  border-left: 4px solid var(--jp-primary);
+  border-radius: 12px;
+  background: var(--jp-surface);
+  box-shadow: 0 14px 34px rgba(var(--jp-shadow-rgb), 0.2);
+}
+
+.notify-bell-toast button {
+  border: 0;
+  background: none;
+  color: var(--jp-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.notify-bell-toast-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 4px 13px 14px;
+  text-align: left;
+}
+
+.notify-bell-toast-open svg {
+  flex: none;
+  color: var(--jp-primary);
+}
+
+.notify-bell-toast-open strong {
+  display: block;
+  color: var(--jp-heading);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.notify-bell-toast-open span span {
+  font-size: 12px;
+}
+
+.notify-bell-toast-close {
+  padding: 12px;
+  line-height: 0;
+}
+
+/* The panel uses the whole width of a phone. */
+@media (max-width: 600px) {
+  .notify-bell-panel,
+  .notify-bell-toast {
+    position: fixed;
+    top: 82px;
+    right: 12px;
+    left: 12px;
+    width: auto;
+  }
+}
