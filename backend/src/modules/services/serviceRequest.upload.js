@@ -17,7 +17,7 @@ const ALLOWED_EXTENSIONS = [
 
 const upload = multer({
     storage: multer.memoryStorage(),
-    limits: { fileSize: MAX_FILE_SIZE, files: MAX_FILES, fields: 30, fieldSize: 64 * 1024 },
+    limits: { fileSize: MAX_FILE_SIZE, files: MAX_FILES + 1, fields: 30, fieldSize: 64 * 1024 },
     // 3D files arrive with many different MIME types, so the extension decides.
     fileFilter: (req, file, callback) => {
         const extension = path.extname(file.originalname || "").toLowerCase();
@@ -34,11 +34,13 @@ const upload = multer({
 });
 
 // One optional file in "file", or up to 10 in "files"; multer errors become 400s.
+// "picture" is the customise page's own JPG of the models, for the bill.
 // Afterwards req.uploadedFiles lists every file in the order sent.
 const uploadRequestFile = (req, res, next) => {
-    upload.fields([{ name: "file", maxCount: 1 }, { name: "files", maxCount: MAX_FILES }])(req, res, (error) => {
+    upload.fields([{ name: "file", maxCount: 1 }, { name: "files", maxCount: MAX_FILES }, { name: "picture", maxCount: 1 }])(req, res, (error) => {
         if (!error) {
             req.uploadedFiles = [...(req.files?.file || []), ...(req.files?.files || [])].slice(0, MAX_FILES);
+            req.modelPicture = req.files?.picture?.[0] || null;
             // The file's contents must match its type (not just its name).
             return verifyFileSignatures(req, res, next);
         }

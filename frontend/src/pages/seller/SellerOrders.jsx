@@ -34,7 +34,8 @@ import {
   refundOrder,
   getSellerOrderInvoice,
 } from "../../services/sellerService";
-import { downloadInvoicePdf, downloadShippingLabelPdf } from "../../utils/orderDocuments";
+import { downloadShippingLabelPdf } from "../../utils/orderDocuments";
+import { downloadBillPdf } from "../../utils/billPdf";
 import { getApiErrorMessage } from "../../services/api";
 import { formatDate as formatDateTime, formatRupees, titleCase, toDateInput } from "../../utils/sellerFormat";
 import { SellerError, SellerLoading, SellerNotice } from "../../components/seller/SellerState";
@@ -186,7 +187,7 @@ function SellerOrders() {
     try {
       const invoice = await getSellerOrderInvoice(selectedOrder.id);
       if (kind === "label") await downloadShippingLabelPdf(invoice);
-      else await downloadInvoicePdf(invoice);
+      else await downloadBillPdf(invoice);
       if (!invoice.seller?.address || !invoice.seller?.pincode) {
         setNotice({
           type: "error",

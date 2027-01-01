@@ -4,9 +4,11 @@ const path = require("path");
 const { supabaseAdmin } = require("../../database/supabase");
 const ApiError = require("../../utils/ApiError");
 const { isEmailConfigured, sendNotificationEmail } = require("../../services/email.service");
+const { modelPicturePath } = require("../../services/invoice.service");
 const { fileRequestInInbox } = require("../contact/contact.service");
 
 const BUCKET = "service-attachments";
+const MAX_PICTURE_BYTES = 2 * 1024 * 1024;
 
 const LIST_SELECT = `
     id, request_number, title, description, requirements, attachment_path,
@@ -72,6 +74,7 @@ const readParts = (raw, count) => {
         layerHeight: num(part?.layerHeight, 0.04, 1),
         nozzle: num(part?.nozzle, 0.1, 1.2),
         weightGrams: num(part?.weightGrams, 0, 1000000),
+        supportGrams: num(part?.supportGrams, 0, 1000000),
         printSeconds: num(part?.printSeconds, 0, 10000000),
         pricePaise: num(part?.pricePaise, 0, 1000000000),
         // "bambu" when Bambu Studio sliced it, "estimate" for the browser guess.
@@ -79,8 +82,23 @@ const readParts = (raw, count) => {
     }));
 };
 
+// Keeps the customise page's picture of the models for the bill. The request
+// matters more than its picture, so a problem here is only logged.
+const storePicture = async (supabase, userId, requestId, picture) => {
+    if (!picture || picture.size > MAX_PICTURE_BYTES || !/\.jpe?g$/i.test(picture.originalname || "")) return null;
+
+    const picturePath = modelPicturePath(userId, requestId);
+    const { error } = await supabase.storage
+        .from(BUCKET)
+        .upload(picturePath, picture.buffer, { contentType: "image/jpeg", upsert: false });
+
+    if (error) console.error("[SERVICE REQUEST] Model picture not saved:", error.message);
+    return error ? null : picturePath;
+};
+
 // files: one uploaded file, a list of them, or nothing.
-const createServiceRequest = async (supabase, user, input, files) => {
+// picture: the customise page's JPG of the models, if any.
+const createServiceRequest = async (supabase, user, input, files, picture = null) => {
     const requestId = crypto.randomUUID();
     const uploads = (Array.isArray(files) ? files : files ? [files] : []).filter(Boolean);
     const storedFiles = [];
@@ -132,6 +150,10 @@ const createServiceRequest = async (supabase, user, input, files) => {
         requirements.files = storedFiles.map((item, index) => ({ ...item, ...(parts[index] || {}) }));
     }
 
+    const picturePath = await storePicture(supabase, user.id, requestId, picture);
+    if (picturePath) requirements.picturePath = picturePath;
+    const storedPaths = [...storedFiles.map((item) => item.path), picturePath].filter(Boolean);
+
     if (input.service === "bulk-order") {
         requirements.bulk = {
             productId: input.productId || null,
@@ -163,8 +185,8 @@ const createServiceRequest = async (supabase, user, input, files) => {
 
     if (error) {
         // Remove the uploaded files so they aren't left without a request.
-        if (storedFiles.length) {
-            await supabaseAdmin.storage.from(BUCKET).remove(storedFiles.map((item) => item.path)).catch(() => {});
+        if (storedPaths.length) {
+            await supabaseAdmin.storage.from(BUCKET).remove(storedPaths).catch(() => {});
         }
 
         dbFail(error, "Unable to send your request");

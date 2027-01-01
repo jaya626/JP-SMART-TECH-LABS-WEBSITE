@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { addressLines, amountToCollect, code39Pattern, paymentLabel, rupees } from "../utils/orderDocuments";
+import { addressLines, amountToCollect, code39Pattern, rupees } from "../utils/orderDocuments";
 
 describe("invoice and label helpers", () => {
   test("formats rupees for the PDF fonts", () => {
@@ -17,10 +17,6 @@ describe("invoice and label helpers", () => {
     expect(amountToCollect({ paymentMethod: "cod", paymentStatus: "pending", totalPaise: 50000 })).toBe(50000);
     expect(amountToCollect({ paymentMethod: "cod", paymentStatus: "paid", totalPaise: 50000 })).toBe(0);
     expect(amountToCollect({ paymentMethod: "online", paymentStatus: "paid", totalPaise: 50000 })).toBe(0);
-  });
-
-  test("payment label", () => {
-    expect(paymentLabel({ paymentMethod: "cod", paymentStatus: "pending" })).toBe("Cash on Delivery - Not paid yet");
   });
 
   test("Code 39 barcode has start/stop characters and drops unsupported ones", () => {

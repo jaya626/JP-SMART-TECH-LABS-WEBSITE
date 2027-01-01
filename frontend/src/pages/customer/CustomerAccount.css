@@ -3632,6 +3632,8 @@ a.account-nav-item {
   border-radius: 10px;
   padding: 10px 12px;
 }
+.account-request-bill { cursor: pointer; }
+.account-request-bill:disabled { cursor: wait; opacity: 0.7; }
 .account-request-reason { color: var(--jp-danger) !important; }
 
 /* Order cancellation (order details modal) */

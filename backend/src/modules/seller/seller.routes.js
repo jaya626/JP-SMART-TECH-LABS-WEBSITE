@@ -14,7 +14,7 @@ const announcements = require("./seller.announcements.service");
 const notifications = require("../../services/sellerNotifications");
 const { findChat } = require("../../services/telegram.service");
 const devices = require("../../services/devicePush.service");
-const { getSellerInvoice } = require("../../services/invoice.service");
+const { getSellerInvoice, getSellerRequestInvoice } = require("../../services/invoice.service");
 const v = require("./seller.validators");
 const { verifyFileSignatures } = require("../../utils/fileSignature");
 
@@ -159,6 +159,11 @@ router.patch(
     "/custom-requests/:requestId",
     v.updateCustomRequestValidator,
     handle("Custom request updated", (req) => engagement.updateCustomRequest(req.supabase, req.user.id, req.params.requestId, req.body))
+);
+router.get(
+    "/custom-requests/:requestId/invoice",
+    v.customRequestIdValidator,
+    handle("Bill ready", (req) => getSellerRequestInvoice(req.supabase, req.params.requestId))
 );
 router.get(
     "/custom-requests/:requestId/attachment",

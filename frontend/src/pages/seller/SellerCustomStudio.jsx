@@ -2,6 +2,7 @@
 import {
   Search,
   Eye,
+  FileText,
   X,
   Download,
   FileBox,
@@ -22,8 +23,10 @@ import {
   getCustomRequests,
   updateCustomRequest,
   getCustomRequestFileUrl,
+  getCustomRequestInvoice,
 } from "../../services/sellerService";
 import { getApiErrorMessage } from "../../services/api";
+import { downloadBillPdf } from "../../utils/billPdf";
 import {
   formatDate,
   formatRupees,
@@ -92,6 +95,8 @@ const APPROVAL_LABELS = {
 };
 
 const QUOTABLE = ["submitted", "under_review", "quoted"];
+// The customer agreed to the price, so there is a bill.
+const BILLED = ["approved", "in_progress", "completed"];
 
 /* =========================================
    VIEW MODEL
@@ -309,6 +314,17 @@ export default function SellerCustomStudio() {
       window.open(url, "_blank", "noopener");
     } catch (error) {
       showNotice(getApiErrorMessage(error, "Unable to download the file."), "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const downloadBill = async (request) => {
+    setBusy(true);
+    try {
+      await downloadBillPdf(await getCustomRequestInvoice(request.id));
+    } catch (error) {
+      showNotice(getApiErrorMessage(error, "Unable to download the bill."), "error");
     } finally {
       setBusy(false);
     }
@@ -1052,6 +1068,17 @@ export default function SellerCustomStudio() {
               <button className="custom-secondary-button" onClick={closeDetails}>
                 Close
               </button>
+
+              {BILLED.includes(selectedRequest.status) && selectedRequest.quotedPaise > 0 && (
+                <button
+                  className="custom-primary-button"
+                  onClick={() => downloadBill(selectedRequest)}
+                  disabled={busy}
+                >
+                  <FileText size={16} />
+                  Download bill
+                </button>
+              )}
 
               {QUOTABLE.includes(selectedRequest.status) && (
                 <button

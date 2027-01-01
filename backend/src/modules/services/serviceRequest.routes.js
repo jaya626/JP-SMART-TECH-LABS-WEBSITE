@@ -1,5 +1,6 @@
 const express = require("express");
 const rateLimit = require("express-rate-limit");
+const { param } = require("express-validator");
 
 const authenticate = require("../../middleware/authenticate");
 const authorize = require("../../middleware/authorize");
@@ -7,6 +8,7 @@ const validateRequest = require("../../middleware/validateRequest");
 const { supabaseAdmin } = require("../../database/supabase");
 
 const service = require("./serviceRequest.service");
+const { getCustomerRequestInvoice } = require("../../services/invoice.service");
 const { createServiceRequestValidator } = require("./serviceRequest.validators");
 const { uploadRequestFile } = require("./serviceRequest.upload");
 const { limitUpload } = require("../../middleware/uploadLimits");
@@ -34,6 +36,21 @@ router.get("/", async (req, res, next) => {
     }
 });
 
+// GET /api/v1/service-requests/:requestId/invoice: bill of an approved request
+router.get(
+    "/:requestId/invoice",
+    param("requestId").isUUID().withMessage("Invalid request"),
+    validateRequest,
+    async (req, res, next) => {
+        try {
+            const data = await getCustomerRequestInvoice(req.supabase, req.user.id, req.params.requestId);
+            res.status(200).json({ success: true, message: "Bill ready", data });
+        } catch (error) {
+            next(error);
+        }
+    }
+);
+
 // POST /api/v1/service-requests (multipart/form-data, optional "file" or "files")
 router.post(
     "/",
@@ -54,7 +71,8 @@ router.post(
                 req.supabase,
                 { id: req.user.id, email: profile?.email || req.user.email, name: profile?.full_name },
                 req.body,
-                req.uploadedFiles || []
+                req.uploadedFiles || [],
+                req.modelPicture
             );
 
             res.status(201).json({ success: true, message: "Request sent", data });

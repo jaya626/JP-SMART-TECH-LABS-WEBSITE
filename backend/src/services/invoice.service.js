@@ -1,10 +1,16 @@
 const { supabaseAdmin } = require("../database/supabase");
 const ApiError = require("../utils/ApiError");
+const { withImageUrls } = require("../modules/products/product-image.service");
 
 // ==========================================
 // ORDER INVOICES AND SHIPPING LABELS
-// Builds the data for a tax invoice (customer and seller) and a parcel
-// label (seller). The PDF itself is drawn in the browser.
+// Builds the data for a bill (customer and seller) and a parcel label
+// (seller). The PDF itself is drawn in the browser.
+//
+// Two kinds of bill:
+//   order   shop products, each with its primary photo
+//   custom  a custom print request the customer agreed to, with the picture
+//           the customise page made of the models (see serviceRequest.service)
 //
 // Prices in this store include GST. When the seller has set a GSTIN and a
 // GST rate (Seller > Settings > Business), the invoice shows the taxable
@@ -19,7 +25,7 @@ const ORDER_COLUMNS = `
     subtotal_paise, tax_paise, shipping_paise, discount_paise, total_paise,
     shipping_address, placed_at, created_at,
     order_items ( id, product_id, product_name, product_sku, material_name, quantity, unit_price_paise, line_total_paise ),
-    shipments ( courier_provider, courier_metadata, tracking_number, awb_number, shipped_at )
+    shipments ( courier_provider, courier_metadata, tracking_number, awb_number, shipped_at, estimated_delivery_at, delivered_at )
 `;
 
 // ---------- amount in words (Indian numbering) ----------
@@ -143,18 +149,46 @@ const loadInvoiceNumber = async (order) => {
     return order.status === "pending" ? `DRAFT-${order.order_number}` : invoiceNumberFor(order);
 };
 
-// HSN codes and weights from the products.
+// HSN codes, weights and photos from the products.
 const loadProducts = async (productIds) => {
     const ids = [...new Set(productIds.filter(Boolean))];
     if (ids.length === 0) return {};
 
     const { data } = await supabaseAdmin
         .from("products")
-        .select("id, specifications, weight_grams")
+        .select("id, specifications, weight_grams, product_images ( storage_path, is_primary, sort_order )")
         .in("id", ids);
 
     return Object.fromEntries((data || []).map((row) => [row.id, row]));
 };
+
+// The primary photo, or the first one when none is marked.
+const primaryImage = (product) => withImageUrls(product?.product_images)[0]?.image_url || null;
+
+const sellerOf = (issuer) => ({
+    name: issuer.name,
+    gstin: issuer.gstin,
+    address: issuer.address,
+    city: issuer.city,
+    state: issuer.state,
+    pincode: issuer.pincode,
+    country: issuer.country,
+    email: issuer.email,
+    phone: issuer.phone,
+    website: issuer.website
+});
+
+const buyerOf = (address, customer) => ({
+    name: address.full_name || customer.name || "Customer",
+    phone: address.phone || customer.phone || "",
+    email: customer.email || "",
+    addressLine1: address.address_line1 || "",
+    addressLine2: address.address_line2 || "",
+    city: address.city || "",
+    state: address.state || "",
+    pincode: address.postal_code || "",
+    country: address.country || "India"
+});
 
 const buildInvoice = (order, issuer, products, customer = {}, invoiceNumber = invoiceNumberFor(order)) => {
     const address = order.shipping_address || {};
@@ -169,7 +203,8 @@ const buildInvoice = (order, issuer, products, customer = {}, invoiceNumber = in
             quantity: item.quantity,
             unitPaise: Number(item.unit_price_paise),
             amountPaise: Number(item.line_total_paise),
-            weightGrams: (Number(product.weight_grams) || 0) * item.quantity
+            weightGrams: (Number(product.weight_grams) || 0) * item.quantity,
+            imageUrl: primaryImage(product)
         };
     });
 
@@ -177,6 +212,7 @@ const buildInvoice = (order, issuer, products, customer = {}, invoiceNumber = in
     const registered = Boolean(issuer.gstin) && issuer.gstRate > 0;
 
     return {
+        kind: "order",
         invoiceNumber,
         invoiceDate: order.placed_at || order.created_at,
         orderId: order.id,
@@ -185,29 +221,8 @@ const buildInvoice = (order, issuer, products, customer = {}, invoiceNumber = in
         paymentMethod: order.payment_method || "online",
         paymentStatus: order.payment_status,
         currency: order.currency || "INR",
-        seller: {
-            name: issuer.name,
-            gstin: issuer.gstin,
-            address: issuer.address,
-            city: issuer.city,
-            state: issuer.state,
-            pincode: issuer.pincode,
-            country: issuer.country,
-            email: issuer.email,
-            phone: issuer.phone,
-            website: issuer.website
-        },
-        buyer: {
-            name: address.full_name || customer.name || "Customer",
-            phone: address.phone || customer.phone || "",
-            email: customer.email || "",
-            addressLine1: address.address_line1 || "",
-            addressLine2: address.address_line2 || "",
-            city: address.city || "",
-            state: address.state || "",
-            pincode: address.postal_code || "",
-            country: address.country || "India"
-        },
+        seller: sellerOf(issuer),
+        buyer: buyerOf(address, customer),
         placeOfSupply: address.state || "",
         items,
         subtotalPaise: Number(order.subtotal_paise),
@@ -222,7 +237,9 @@ const buildInvoice = (order, issuer, products, customer = {}, invoiceNumber = in
                 courier: shipment.courier_metadata?.courier_name
                     || (shipment.courier_metadata?.delivery_mode === "self" ? "Own delivery" : shipment.courier_provider || ""),
                 trackingNumber: shipment.tracking_number || shipment.awb_number || "",
-                shippedAt: shipment.shipped_at
+                shippedAt: shipment.shipped_at,
+                estimatedDeliveryAt: shipment.estimated_delivery_at || null,
+                deliveredAt: shipment.delivered_at || null
             }
             : null
     };
@@ -280,6 +297,175 @@ const getSellerInvoice = async (supabase, orderId) => {
     return buildInvoice(data, issuer, products, customer, invoiceNumber);
 };
 
+// ---------- custom print requests ----------
+
+// The customer has agreed to the price.
+const BILLED_REQUEST_STATUSES = ["approved", "in_progress", "completed"];
+const ATTACHMENT_BUCKET = "service-attachments";
+const PICTURE_LINK_SECONDS = 5 * 60;
+
+const REQUEST_COLUMNS = `
+    id, request_number, user_id, title, requirements, quoted_price_paise,
+    status, quoted_at, submitted_at, created_at
+`;
+
+// Where the customise page's picture of a request's models is kept.
+const modelPicturePath = (userId, requestId) => `${userId}/${requestId}/model-picture.jpg`;
+
+// Customers can write their own request rows, so a link is only made for
+// this request's own picture, never for whatever path the row names.
+const loadModelPicture = async (request) => {
+    const path = modelPicturePath(request.user_id, request.id);
+    if (request.requirements?.picturePath !== path) return null;
+
+    const { data, error } = await supabaseAdmin.storage
+        .from(ATTACHMENT_BUCKET)
+        .createSignedUrl(path, PICTURE_LINK_SECONDS);
+
+    // A bill without its picture is better than no bill.
+    if (error) console.error("[INVOICE] Model picture not loaded:", error.message);
+    return data?.signedUrl || null;
+};
+
+const loadDefaultAddress = async (client, userId) => {
+    const { data, error } = await client
+        .from("addresses")
+        .select("full_name, phone, address_line1, address_line2, city, state, postal_code, country")
+        .eq("user_id", userId)
+        .order("is_default", { ascending: false })
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+    if (error) console.error("[INVOICE] Customer address not loaded:", error.code, error.message);
+    return data || {};
+};
+
+const withoutExtension = (name) => String(name || "").replace(/\.[A-Za-z0-9]{2,4}$/, "");
+
+const buildCustomInvoice = (request, issuer, { customer = {}, address = {}, product = null, imageUrl = null } = {}) => {
+    const requirements = request.requirements || {};
+    const bulk = requirements.bulk || null;
+    const files = Array.isArray(requirements.files) ? requirements.files : [];
+    const totalPaise = Number(request.quoted_price_paise);
+    const deliveryPaise = Math.min(totalPaise, Math.max(0, Number(requirements.quotation?.deliveryChargePaise) || 0));
+    const printPaise = totalPaise - deliveryPaise;
+
+    const parts = files.map((file) => ({
+        name: withoutExtension(file.name),
+        material: file.material || "",
+        quantity: Number(file.quantity) || 1,
+        weightGrams: (Number(file.weightGrams) || 0) * (Number(file.quantity) || 1),
+        supportGrams: file.supportGrams == null ? null : Number(file.supportGrams) * (Number(file.quantity) || 1)
+    }));
+    // A total is only true when every file was weighed.
+    const weightGrams = parts.length && parts.every((part) => part.weightGrams > 0)
+        ? Math.round(parts.reduce((sum, part) => sum + part.weightGrams, 0) * 100) / 100
+        : 0;
+    const supportGrams = weightGrams && parts.every((part) => part.supportGrams !== null)
+        ? Math.round(parts.reduce((sum, part) => sum + part.supportGrams, 0) * 100) / 100
+        : null;
+    const materials = [...new Set(parts.map((part) => part.material).filter(Boolean))];
+
+    const title = request.title.replace(/^3D print:\s*/i, "");
+    // The customise page calls several files "3D print: 3 models".
+    const name = /^\d+ models$/.test(title) && parts.length ? parts.map((part) => part.name).join(", ") : title;
+    const registered = Boolean(issuer.gstin) && issuer.gstRate > 0;
+    const buyer = buyerOf(address, customer);
+
+    return {
+        kind: "custom",
+        invoiceNumber: invoiceNumberFor({ order_number: request.request_number, placed_at: request.quoted_at, created_at: request.submitted_at }),
+        invoiceDate: request.quoted_at || request.submitted_at || request.created_at,
+        requestId: request.id,
+        orderNumber: request.request_number,
+        orderStatus: request.status,
+        // Custom prints are paid outside the website, so it can't say.
+        paymentMethod: null,
+        paymentStatus: null,
+        currency: "INR",
+        seller: sellerOf(issuer),
+        buyer: {
+            ...buyer,
+            phone: bulk?.phone || buyer.phone,
+            organisation: bulk?.companyName || "",
+            gstin: bulk?.gstin || ""
+        },
+        placeOfSupply: address.state || "",
+        requiredDate: requirements.requiredDate || null,
+        items: [{
+            name,
+            sku: "",
+            material: materials.join(", ") || requirements.material || "",
+            hsn: String(specificationHsn(product?.specifications) || issuer.defaultHsn || ""),
+            quantity: parts.length
+                ? parts.reduce((sum, part) => sum + part.quantity, 0)
+                : Number(requirements.quantity) || 1,
+            amountPaise: printPaise,
+            weightGrams,
+            supportGrams,
+            // Bulk orders are for a shop product, so they show its photo.
+            imageUrl: imageUrl || primaryImage(product),
+            parts
+        }],
+        subtotalPaise: printPaise,
+        shippingPaise: deliveryPaise,
+        discountPaise: 0,
+        totalPaise,
+        tax: registered ? taxBreakup(totalPaise, issuer.gstRate, issuer.state, address.state) : null,
+        amountInWords: amountInWords(totalPaise),
+        totalWeightGrams: weightGrams,
+        shipment: null
+    };
+};
+
+const loadCustomInvoice = async (request, addressClient) => {
+    if (!request) throw new ApiError(404, "Request not found");
+    if (!BILLED_REQUEST_STATUSES.includes(request.status) || !(Number(request.quoted_price_paise) > 0)) {
+        throw new ApiError(400, "The bill is ready once the quotation is approved.");
+    }
+
+    const productId = request.requirements?.bulk?.productId;
+    const [issuer, products, profile, address, imageUrl] = await Promise.all([
+        loadIssuer(),
+        loadProducts([productId]),
+        supabaseAdmin.from("profiles").select("full_name, email, phone").eq("id", request.user_id).maybeSingle(),
+        loadDefaultAddress(addressClient, request.user_id),
+        loadModelPicture(request)
+    ]);
+
+    const customer = profile?.data
+        ? { name: profile.data.full_name, email: profile.data.email, phone: profile.data.phone }
+        : {};
+
+    return buildCustomInvoice(request, issuer, { customer, address, product: products[productId] || null, imageUrl });
+};
+
+// Customer: their own custom print request.
+const getCustomerRequestInvoice = async (supabase, userId, requestId) => {
+    const { data, error } = await supabase
+        .from("service_requests")
+        .select(REQUEST_COLUMNS)
+        .eq("id", requestId)
+        .eq("user_id", userId)
+        .maybeSingle();
+
+    if (error) throw new ApiError(500, "Unable to load the request");
+    return loadCustomInvoice(data, supabase);
+};
+
+// Seller: any custom print request.
+const getSellerRequestInvoice = async (supabase, requestId) => {
+    const { data, error } = await supabase
+        .from("service_requests")
+        .select(REQUEST_COLUMNS)
+        .eq("id", requestId)
+        .maybeSingle();
+
+    if (error) throw new ApiError(500, "Unable to load the request");
+    return loadCustomInvoice(data, supabaseAdmin);
+};
+
 module.exports = {
     INVOICE_STATUSES,
     numberToWords,
@@ -287,5 +473,9 @@ module.exports = {
     taxBreakup,
     buildInvoice,
     getCustomerInvoice,
-    getSellerInvoice
+    getSellerInvoice,
+    modelPicturePath,
+    buildCustomInvoice,
+    getCustomerRequestInvoice,
+    getSellerRequestInvoice
 };

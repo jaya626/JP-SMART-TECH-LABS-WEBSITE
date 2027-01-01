@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 
 import { cancelOrder, getOrderInvoice } from "../../services/accountService";
-import { downloadInvoicePdf } from "../../utils/orderDocuments";
+import { downloadBillPdf } from "../../utils/billPdf";
 import { getApiErrorMessage } from "../../services/api";
 import { getMyProductReview } from "../../services/productService";
 import ReviewForm from "../shop/ReviewForm";
@@ -118,7 +118,7 @@ const OrdersSection = ({ orders = [], isLoading, error, onRetry }) => {
     setInvoiceState({ busyId: order.id, error: "" });
     try {
       const invoice = await getOrderInvoice(order.id);
-      await downloadInvoicePdf(invoice);
+      await downloadBillPdf(invoice);
       setInvoiceState({ busyId: null, error: "" });
     } catch (invoiceError) {
       setInvoiceState({

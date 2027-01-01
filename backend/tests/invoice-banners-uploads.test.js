@@ -15,6 +15,7 @@ const chain = (result) => {
         eq: () => builder,
         in: () => Promise.resolve(result),
         order: () => builder,
+        limit: () => builder,
         maybeSingle: () => Promise.resolve(result),
         then: (resolve, reject) => Promise.resolve(result).then(resolve, reject)
     };
@@ -29,7 +30,8 @@ jest.mock("../src/database/supabase", () => ({
             from: jest.fn(() => ({
                 getPublicUrl: (path) => ({ data: { publicUrl: `https://cdn.test/promo-banners/${path}` } }),
                 upload: jest.fn().mockResolvedValue({ error: null }),
-                remove: jest.fn().mockResolvedValue({ error: null })
+                remove: jest.fn().mockResolvedValue({ error: null }),
+                createSignedUrl: (path) => Promise.resolve({ data: { signedUrl: `https://signed.test/${path}` }, error: null })
             }))
         }
     },
@@ -210,6 +212,59 @@ describe("invoice data", () => {
         const data = await invoice.getSellerInvoice(userClient({ ...ORDER, status: "pending" }), ORDER.id);
         expect(data.buyer.email).toBe("asha@example.com");
         expect(data.paymentMethod).toBe("cod");
+    });
+});
+
+describe("bill pictures and custom prints", () => {
+    const REQUEST = {
+        id: "44444444-4444-4444-8444-444444444444", request_number: "CR-261212-7K3QX", user_id: "u1",
+        title: "3D print: 2 models", status: "approved", quoted_price_paise: 52000,
+        quoted_at: "2026-12-18T10:00:00Z", submitted_at: "2026-12-12T10:00:00Z",
+        requirements: {
+            quotation: { printCostPaise: 40000, materialCostPaise: 7000, deliveryChargePaise: 5000 },
+            picturePath: "u1/44444444-4444-4444-8444-444444444444/model-picture.jpg",
+            files: [
+                { name: "Top cap.stl", material: "PETG", quantity: 2, weightGrams: 30, supportGrams: 1 },
+                { name: "Holder.stl", material: "PETG", quantity: 1, weightGrams: 34, supportGrams: 0.5 }
+            ]
+        }
+    };
+    const get = (request) => invoice.getCustomerRequestInvoice({
+        from: (table) => chain(table === "addresses" ? { data: ORDER.shipping_address, error: null } : { data: request, error: null })
+    }, "u1", REQUEST.id);
+
+    beforeEach(() => {
+        mockAdminTables.profiles = { data: { full_name: "Asha Kumar", email: "asha@example.com" }, error: null };
+    });
+
+    test("products show their primary photo", async () => {
+        mockAdminTables.products = { data: [{ id: "p1", product_images: [
+            { storage_path: "other.jpg", is_primary: false, sort_order: 0 },
+            { storage_path: "main.jpg", is_primary: true, sort_order: 1 }
+        ] }], error: null };
+        const data = await invoice.getCustomerInvoice(userClient(ORDER), "u1", ORDER.id);
+        expect(data.items[0].imageUrl).toMatch(/main\.jpg$/);
+    });
+
+    test("a custom print uses the quoted price, the slicer's weights and its picture", async () => {
+        const data = await get(REQUEST);
+        expect(data).toMatchObject({ kind: "custom", invoiceNumber: "INV/JP/26-27/CR-261212-7K3QX", subtotalPaise: 47000, shippingPaise: 5000, totalPaise: 52000, paymentStatus: null });
+        expect(data.items[0]).toMatchObject({ name: "Top cap, Holder", material: "PETG", quantity: 3, weightGrams: 94, supportGrams: 2.5, amountPaise: 47000 });
+        expect(data.items[0].imageUrl).toBe(`https://signed.test/${REQUEST.requirements.picturePath}`);
+        expect(data.buyer).toMatchObject({ city: "Coimbatore", email: "asha@example.com" });
+    });
+
+    test("never links a picture path that is not the request's own", async () => {
+        const data = await get({ ...REQUEST, requirements: { ...REQUEST.requirements, picturePath: "u2/secret/model.stl" } });
+        expect(data.items[0].imageUrl).toBeNull();
+    });
+
+    test.each([["quoted", 400], ["cancelled", 400]])("no bill for a %s request", async (status, statusCode) => {
+        await expect(get({ ...REQUEST, status })).rejects.toMatchObject({ statusCode });
+    });
+
+    test("another customer's request is a 404", async () => {
+        await expect(get(null)).rejects.toMatchObject({ statusCode: 404 });
     });
 });
 

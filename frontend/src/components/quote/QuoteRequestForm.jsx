@@ -31,6 +31,7 @@ const todayIso = () => new Date().toISOString().slice(0, 10);
  *
  * attachedFile: a File already chosen elsewhere.
  * attachedFiles: several Files (the customise page), sent together.
+ * getPicture: draws a JPG of the models for the bill (the customise page).
  * defaults: prefilled fields (material, colour, quantity, print settings,
  *   and "parts": JSON with each file's settings and Bambu figures).
  */
@@ -38,6 +39,7 @@ export default function QuoteRequestForm({
   attachedFile = null,
   attachedFiles = null,
   allowFileUpload = true,
+  getPicture = null,
   defaults = {},
   onSubmitted,
   onCancel,
@@ -116,6 +118,8 @@ export default function QuoteRequestForm({
     setProgress(0);
 
     try {
+      // The request is sent without a picture if it can't be drawn.
+      const picture = getPicture ? await getPicture().catch(() => null) : null;
       const request = await submitQuoteRequest(
         {
           title: fields.title.trim(),
@@ -133,7 +137,8 @@ export default function QuoteRequestForm({
           parts: defaults.parts,
         },
         attachedFiles?.length ? attachedFiles : file,
-        setProgress
+        setProgress,
+        picture
       );
 
       setSent(request);

@@ -14,8 +14,9 @@ export const QUOTE_FILE_EXTENSIONS = [
 
 // fields: { title, description, service, material, color, quantity, infill,
 // layerHeight, notes, requiredDate, budgetRupees, estimatePaise, parts }
+// picture: JPG of the models for the bill (customise page).
 // file: one File, or a list of Files (sent as "files", up to 10).
-export const submitQuoteRequest = async (fields, file = null, onProgress) => {
+export const submitQuoteRequest = async (fields, file = null, onProgress, picture = null) => {
   const form = new FormData();
 
   Object.entries(fields).forEach(([key, value]) => {
@@ -26,6 +27,7 @@ export const submitQuoteRequest = async (fields, file = null, onProgress) => {
 
   if (Array.isArray(file)) file.forEach((item) => form.append("files", item));
   else if (file) form.append("file", file);
+  if (picture) form.append("picture", picture);
 
   const response = await api.post("/service-requests", form, {
     // Axios replaces this with the browser's multipart header and boundary.
@@ -38,6 +40,12 @@ export const submitQuoteRequest = async (fields, file = null, onProgress) => {
     },
   });
 
+  return response.data.data;
+};
+
+// Bill of an approved request (the PDF is drawn in the browser).
+export const getQuoteRequestInvoice = async (requestId) => {
+  const response = await api.get(`/service-requests/${requestId}/invoice`);
   return response.data.data;
 };
 

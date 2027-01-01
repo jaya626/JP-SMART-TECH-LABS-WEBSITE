@@ -578,6 +578,28 @@ function growTrees(layers, contact, h, tell) {
   return supports;
 }
 
+// The supports as a stack of thick slices, for the picture on the bill:
+// [{ z, height, islands: [[outline, ...holes]] }], each path [x, y, x, y, ...]
+// in mm. Slices are skipped so that even big supports stay quick to draw.
+const MAX_SLICES = 150, MAX_RINGS = 15000;
+function supportSlices(supports, h) {
+  const rings = supports.reduce((sum, layer) => sum + (layer ? layer.rings.length : 0), 0);
+  const step = Math.max(1, Math.ceil(supports.length / MAX_SLICES), Math.ceil(rings / MAX_RINGS));
+  const slices = [];
+  for (let i = 0; i < supports.length; i += step) {
+    if (!supports[i]) continue;
+    const { rings: branches, lid } = supports[i];
+    const isles = islands(clean([...branches.flat(), ...lid], 0.1));
+    if (!isles.length) continue;
+    slices.push({
+      z: i * h,
+      height: Math.min(step, supports.length - i) * h,
+      islands: isles.map((isle) => isle.map((path) => Float32Array.from(path.flatMap((p) => [p.X / U, p.Y / U])))),
+    });
+  }
+  return slices;
+}
+
 /* ---------- the whole job, in three steps ---------- */
 
 // Line spacings for one layer height and nozzle. The billing app has a 0.4 mm
@@ -717,7 +739,7 @@ export function shapeLayers({ h, nozzle, n, layers }, from, to, tell = () => {})
  * Step 3: infill, supports and the plastic in every layer.
  * shapes: what shapeLayers returned, for all layers in order.
  * Returns { modelMm3: { [infill]: mm³ }, supportMm3, outlineMm3, layers,
- * needsSupport }. Every infill on offer is worked out in one go, because only
+ * needsSupport, supportShape }. Every infill on offer is worked out in one go, because only
  * the infill lines differ. Volumes are before the material's flow ratio;
  * outlineMm3 is the part filled solid, for resin.
  */
@@ -830,7 +852,7 @@ export function finishEstimate({ h, nozzle, n, layers }, shapes, infills = INFIL
     if (i % 10 === 0) tell(0.75 + (0.25 * i) / n);
   }
 
-  return { modelMm3, supportMm3, outlineMm3, layers: n, needsSupport };
+  return { modelMm3, supportMm3, outlineMm3, layers: n, needsSupport, supportShape: supportSlices(supports, h) };
 }
 
 /** All three steps at once, on this thread. */

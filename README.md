@@ -422,6 +422,7 @@ Authenticated requests send `Authorization: Bearer <access_token>`.
 | PATCH | `/account/addresses/:addressId/default` | Set the default address |
 | GET | `/account/orders` | Order history with items and tracking |
 | GET | `/account/orders/:orderId/invoice` | Invoice data for a confirmed, processing, shipped or delivered order (the PDF is drawn in the browser) |
+| GET | `/service-requests/:requestId/invoice` | Bill data for an approved, printing or completed custom print request, with the slicer picture |
 | POST | `/account/orders/:orderId/cancel` | Cancel a pending or confirmed order (`reason?`). Paid orders come back with `refund_due`; the customer and the store are emailed and the seller refunds from the order page |
 
 ### Custom print requests: `/service-requests` (customer only)
@@ -546,7 +547,7 @@ Full review and test report (9 December 2026): [docs/JP-Smart-Tech-Labs-Project-
 | Bulk order enquiries (20 pieces minimum) | ✅ | ✅ (navbar, shop page, product page) |
 | Light and dark theme, new logo, 3D printer hero | n/a | ✅ |
 | Home page offer and coupon banners managed by the seller | ✅ (migration 036) | ✅ (Seller > Coupons) |
-| Tax invoice PDF (customer and seller), shipping label PDF (seller) | ✅ | ✅ |
+| Bill / tax invoice PDF with pictures, for orders and custom prints (customer and seller), shipping label PDF (seller) | ✅ | ✅ |
 | Delivery | ✅ own delivery or another courier | ✅ (Shadowfax pickup: coming soon) |
 | Privacy policy | n/a | ✅ |
 | Order returns | ⏳ | ⏳ |

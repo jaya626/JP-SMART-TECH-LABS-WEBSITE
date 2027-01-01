@@ -86,6 +86,7 @@ export const updateSellerReview = (reviewId, changes) => patch(`/seller/reviews/
 // Custom Studio
 export const getCustomRequests = () => get("/seller/custom-requests");
 export const updateCustomRequest = (requestId, changes) => patch(`/seller/custom-requests/${requestId}`, changes);
+export const getCustomRequestInvoice = (requestId) => get(`/seller/custom-requests/${requestId}/invoice`);
 export const getCustomRequestFileUrl = (requestId, fileIndex = 0) =>
   get(`/seller/custom-requests/${requestId}/attachment${fileIndex ? `?file=${fileIndex}` : ""}`);
 

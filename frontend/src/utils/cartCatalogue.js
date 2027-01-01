@@ -5,6 +5,7 @@
 // The built-in PDF fonts have no rupee sign, so amounts use "Rs.".
 
 import { CONTACT_CITY, CONTACT_EMAIL, CONTACT_PHONE } from "../data/contact";
+import { loadPdfImage } from "./pdfImage";
 
 const rupees = (paise) =>
   `Rs. ${(Number(paise || 0) / 100).toLocaleString("en-IN", {
@@ -18,35 +19,6 @@ const LINE = [226, 232, 240];
 const BAND = [248, 250, 252];
 const ORANGE = [255, 85, 0];
 
-// Any image the browser can show becomes a JPEG data URL jsPDF can embed
-// (it does not read every format, e.g. some WebP files). Null if it fails.
-const loadImageAsJpeg = (url) =>
-  new Promise((resolve) => {
-    if (!url) {
-      resolve(null);
-      return;
-    }
-    const image = new Image();
-    image.crossOrigin = "anonymous";
-    image.onload = () => {
-      try {
-        const scale = Math.min(1, 600 / Math.max(image.naturalWidth, image.naturalHeight));
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-        canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-        const ctx = canvas.getContext("2d");
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-        resolve({ data: canvas.toDataURL("image/jpeg", 0.85), width: canvas.width, height: canvas.height });
-      } catch {
-        resolve(null); // the image host does not allow reading the pixels
-      }
-    };
-    image.onerror = () => resolve(null);
-    image.src = url;
-  });
-
 /**
  * items: [{ productId, name, category, material, image, quantity, unitPaise, linePaise, unavailable }]
  */
@@ -54,8 +26,8 @@ export async function downloadCartCatalogue(items, { subtotalPaise = 0 } = {}) {
   const JsPdf = (await import("jspdf")).default;
   const pdf = new JsPdf({ unit: "mm", format: "a4" });
   const [logo, ...photos] = await Promise.all([
-    loadImageAsJpeg("/brand/jp-mark-v3-512.png"),
-    ...items.map((item) => loadImageAsJpeg(item.image)),
+    loadPdfImage("/brand/jp-mark-v3-512.png"),
+    ...items.map((item) => loadPdfImage(item.image)),
   ]);
 
   const W = 210;

@@ -458,10 +458,27 @@ function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
     layerHeight: model.settings.layer,
     nozzle: model.settings.nozzle,
     weightGrams: lines[index].figures ? Number(lines[index].figures.weightGrams.toFixed(2)) : null,
+    // Bambu Studio gives no separate support weight.
+    supportGrams: lines[index].figures?.supportGrams != null ? Number(lines[index].figures.supportGrams.toFixed(2)) : null,
     printSeconds: lines[index].figures ? lines[index].figures.printSeconds : null,
     pricePaise: lines[index].price ? Math.round(lines[index].price.total) : null,
     source: lines[index].figures?.source || "estimate",
   }));
+
+  // The bill's picture of the models, drawn as the request is sent.
+  const drawPicture = async () => {
+    const { drawModelPicture } = await import("./modelPicture");
+    return drawModelPicture(models.map((model, index) => {
+      const estimate = estimates[model.id];
+      const measured = estimate?.status === "done" && estimate.key === estimateKey(model);
+      return {
+        name: model.name,
+        buffer: model.buffer,
+        weightGrams: lines[index].figures?.weightGrams,
+        supports: measured && model.settings.material !== "Resin" ? estimate.result.supportShape : null,
+      };
+    }));
+  };
 
   const quoteDescription = models.length
     ? `Please print ${models.length === 1 ? "my model" : `my ${models.length} models`}:\n` +
@@ -837,6 +854,7 @@ function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
             <QuoteRequestForm
               attachedFiles={models.map((model) => model.file)}
               allowFileUpload={false}
+              getPicture={drawPicture}
               defaults={{
                 title:
                   models.length === 1
