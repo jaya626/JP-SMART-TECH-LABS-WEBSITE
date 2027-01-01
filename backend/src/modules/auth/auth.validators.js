@@ -144,7 +144,8 @@ const googleCallbackValidationRules = [
         .isString()
         .withMessage("Google sign-in code is missing")
         .bail()
-        .matches(/^[A-Za-z0-9._~-]{8,512}$/)
+        // Google's own codes contain a "/".
+        .matches(/^[A-Za-z0-9._~/-]{8,512}$/)
         .withMessage("Google sign-in code is invalid"),
 
     body("codeVerifier")

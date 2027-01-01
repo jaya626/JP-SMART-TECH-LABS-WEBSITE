@@ -1019,11 +1019,15 @@ const resetPassword = async (recoveryToken, newPassword, tokenHash) => {
 };
 
 // ==========================================
-// GOOGLE SIGN-IN (Supabase OAuth with PKCE)
+// GOOGLE SIGN-IN (OAuth with PKCE)
 // 1. startGoogleSignIn returns the Google consent URL and a one-time
 //    code verifier, which the browser keeps until Google sends it back.
 // 2. completeGoogleSignIn exchanges the returned code plus that verifier
 //    for a Supabase session. A code is useless without the verifier.
+//
+// With GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET set, Google returns to our
+// own site, so its page names our site and not the Supabase address. Without
+// them, Supabase sits in between.
 // ==========================================
 
 const OAUTH_SETTINGS_CACHE_MS = 60 * 1000;
@@ -1064,6 +1068,10 @@ const googleReturnSite = (origin) => {
     return env.FRONTEND_ORIGINS.includes(clean) ? clean : env.FRONTEND_URL.replace(/\/$/, "");
 };
 
+const usesOwnGoogleClient = () => Boolean(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
+
+const googleReturnUrl = (origin) => `${googleReturnSite(origin)}/auth/callback`;
+
 const startGoogleSignIn = async ({ origin } = {}) => {
     if (!(await isGoogleEnabled())) {
         throw new ApiError(
@@ -1077,10 +1085,25 @@ const startGoogleSignIn = async ({ origin } = {}) => {
         crypto.createHash("sha256").update(codeVerifier).digest()
     );
 
+    if (usesOwnGoogleClient()) {
+        const googleUrl = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+        googleUrl.search = new URLSearchParams({
+            client_id: env.GOOGLE_CLIENT_ID,
+            redirect_uri: googleReturnUrl(origin),
+            response_type: "code",
+            scope: "openid email profile",
+            code_challenge: codeChallenge,
+            code_challenge_method: "S256",
+            prompt: "select_account"
+        }).toString();
+
+        return { url: googleUrl.toString(), codeVerifier };
+    }
+
     const url = new URL(`${env.SUPABASE_URL}/auth/v1/authorize`);
     url.search = new URLSearchParams({
         provider: "google",
-        redirect_to: `${googleReturnSite(origin)}/auth/callback`,
+        redirect_to: googleReturnUrl(origin),
         code_challenge: codeChallenge,
         code_challenge_method: "s256",
         // Always show Google's account chooser.
@@ -1090,25 +1113,72 @@ const startGoogleSignIn = async ({ origin } = {}) => {
     return { url: url.toString(), codeVerifier };
 };
 
+// Swaps Google's code for its signed ID token. Null when the code is used,
+// expired or does not match the verifier.
+const exchangeGoogleCode = async ({ code, codeVerifier, origin }) => {
+    const response = await fetch("https://oauth2.googleapis.com/token", {
+        method: "POST",
+        body: new URLSearchParams({
+            grant_type: "authorization_code",
+            client_id: env.GOOGLE_CLIENT_ID,
+            client_secret: env.GOOGLE_CLIENT_SECRET,
+            redirect_uri: googleReturnUrl(origin),
+            code,
+            code_verifier: codeVerifier
+        }),
+        signal: AbortSignal.timeout(10000)
+    });
+    const tokens = await response.json().catch(() => null);
+
+    if (response.ok && tokens?.id_token) return tokens;
+
+    console.warn("[AUTH GOOGLE CODE]:", response.status, tokens?.error || "");
+
+    // Anything but a bad code is a setup or Google problem, not the visitor's.
+    if (tokens?.error !== "invalid_grant") {
+        throw new ApiError(502, "Google sign-in is unavailable right now. Please try again.");
+    }
+    return null;
+};
+
 // A Google account created moments ago gets the welcome email.
 const NEW_ACCOUNT_WINDOW_MS = 10 * 60 * 1000;
 
-const completeGoogleSignIn = async ({ code, codeVerifier, accountType = "customer" }) => {
+const completeGoogleSignIn = async ({ code, codeVerifier, origin, accountType = "customer" }) => {
     let session;
 
     try {
+        let grant = "pkce";
+        let credentials = { auth_code: code, code_verifier: codeVerifier };
+
+        if (usesOwnGoogleClient()) {
+            const tokens = await exchangeGoogleCode({ code, codeVerifier, origin });
+
+            if (!tokens) {
+                throw new ApiError(
+                    400,
+                    "Google sign-in expired or was cancelled. Please try again."
+                );
+            }
+
+            // Supabase checks Google's signature and finds the same account.
+            grant = "id_token";
+            credentials = {
+                provider: "google",
+                id_token: tokens.id_token,
+                access_token: tokens.access_token
+            };
+        }
+
         const response = await fetch(
-            `${env.SUPABASE_URL}/auth/v1/token?grant_type=pkce`,
+            `${env.SUPABASE_URL}/auth/v1/token?grant_type=${grant}`,
             {
                 method: "POST",
                 headers: {
                     apikey: env.SUPABASE_ANON_KEY,
                     "Content-Type": "application/json"
                 },
-                body: JSON.stringify({
-                    auth_code: code,
-                    code_verifier: codeVerifier
-                }),
+                body: JSON.stringify(credentials),
                 signal: AbortSignal.timeout(10000)
             }
         );

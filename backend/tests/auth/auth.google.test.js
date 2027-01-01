@@ -225,10 +225,88 @@ describe("completeGoogleSignIn", () => {
     });
 });
 
+describe("with our own Google client", () => {
+    const SITE = "https://www.jpsmarttechlabs.com";
+    const saved = {};
+
+    beforeEach(() => {
+        const values = {
+            GOOGLE_CLIENT_ID: "client-id",
+            GOOGLE_CLIENT_SECRET: "client-secret",
+            FRONTEND_URL: `${SITE},https://jpsmarttechlabs.com`
+        };
+        for (const [key, value] of Object.entries(values)) {
+            saved[key] = process.env[key];
+            process.env[key] = value;
+        }
+    });
+
+    afterEach(() => {
+        for (const [key, value] of Object.entries(saved)) {
+            if (value === undefined) delete process.env[key];
+            else process.env[key] = value;
+        }
+    });
+
+    const signIn = { code: "4/0AbCd-123456", codeVerifier: "v".repeat(64), origin: SITE };
+
+    test("opens Google directly and returns to our site", async () => {
+        global.fetch.mockResolvedValue(jsonResponse(200, { external: { google: true } }));
+
+        const { url, codeVerifier } = await loadService().startGoogleSignIn({ origin: SITE });
+        const parsed = new URL(url);
+
+        expect(parsed.host).toBe("accounts.google.com");
+        expect(url).not.toContain("supabase");
+        expect(url).not.toContain("client-secret");
+        expect(parsed.searchParams.get("redirect_uri")).toBe(`${SITE}/auth/callback`);
+        expect(parsed.searchParams.get("code_challenge")).toBe(
+            crypto.createHash("sha256").update(codeVerifier).digest("base64url")
+        );
+    });
+
+    test("swaps the code at Google, then signs in with the ID token", async () => {
+        global.fetch
+            .mockResolvedValueOnce(jsonResponse(200, { id_token: "idt", access_token: "gat" }))
+            .mockResolvedValueOnce(tokenResponse("2020-01-01T00:00:00Z"));
+        mockMaybeSingle.mockResolvedValue({ data: CUSTOMER_PROFILE, error: null });
+
+        const result = await loadService().completeGoogleSignIn(signIn);
+        const [google, supabase] = global.fetch.mock.calls;
+
+        expect(google[0]).toBe("https://oauth2.googleapis.com/token");
+        expect(Object.fromEntries(google[1].body)).toMatchObject({
+            code: signIn.code,
+            code_verifier: signIn.codeVerifier,
+            redirect_uri: `${SITE}/auth/callback`
+        });
+        expect(supabase[0]).toMatch(/grant_type=id_token$/);
+        expect(JSON.parse(supabase[1].body)).toEqual({
+            provider: "google", id_token: "idt", access_token: "gat"
+        });
+        expect(result.session.access_token).toBe("access");
+    });
+
+    test.each([["invalid_grant", 400], ["invalid_client", 502]])("Google's %s becomes %i", async (error, statusCode) => {
+        global.fetch.mockResolvedValue(jsonResponse(400, { error }));
+
+        await expect(loadService().completeGoogleSignIn(signIn)).rejects.toMatchObject({ statusCode });
+        expect(global.fetch).toHaveBeenCalledTimes(1);
+    });
+});
+
 describe("Google callback input rules", () => {
     const app = express();
     app.use(express.json());
     app.post("/cb", googleCallbackValidationRules, validateRequest, (req, res) => res.json({ ok: true }));
+
+    test("accepts Google's own codes", async () => {
+        const response = await request(app)
+            .post("/cb")
+            .send({ code: "4/0AbCd-123456", codeVerifier: "a".repeat(64) });
+
+        expect(response.status).toBe(200);
+    });
 
     test("accepts a code and verifier", async () => {
         const response = await request(app)

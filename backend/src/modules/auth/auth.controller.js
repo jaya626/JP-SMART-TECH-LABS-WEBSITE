@@ -103,6 +103,7 @@ const googleCallback = async (req, res, next) => {
         const result = await authService.completeGoogleSignIn({
             code: req.body.code,
             codeVerifier: req.body.codeVerifier,
+            origin: req.get("origin"),
             accountType: req.body.accountType || "customer"
         });
 

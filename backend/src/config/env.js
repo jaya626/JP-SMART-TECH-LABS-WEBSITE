@@ -32,6 +32,11 @@ const env = {
     RAZORPAY_KEY_SECRET: process.env.RAZORPAY_KEY_SECRET,
     RAZORPAY_WEBHOOK_SECRET: process.env.RAZORPAY_WEBHOOK_SECRET,
 
+    // Google sign-in on our own domain (optional, see backend/GOOGLE_SETUP.md).
+    // Without both, Google sign-in goes through the Supabase address.
+    GOOGLE_CLIENT_ID: (process.env.GOOGLE_CLIENT_ID || "").trim(),
+    GOOGLE_CLIENT_SECRET: (process.env.GOOGLE_CLIENT_SECRET || "").trim(),
+
     // Resend email (verification, welcome and notification emails).
     // When RESEND_API_KEY is missing, Supabase sends its own verification email.
     RESEND_API_KEY: process.env.RESEND_API_KEY,
