@@ -14,8 +14,10 @@ const updateProfileValidator = [
         .withMessage("Full name must be 2 to 100 characters"),
 
     body("phone")
-        .optional({ values: "falsy" })
         .customSanitizer(compactPhone)
+        .notEmpty()
+        .withMessage("Phone number is required")
+        .bail()
         .matches(INDIAN_MOBILE)
         .withMessage(PHONE_MESSAGE),
 

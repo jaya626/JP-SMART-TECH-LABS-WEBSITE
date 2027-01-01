@@ -23,7 +23,7 @@ const sections = [
     title: "Information We Collect",
     paragraphs: ["We only collect what we need to run the shop and serve you:"],
     bullets: [
-      "Account details: your name, email address, phone number and password. Passwords are stored only as a secure hash by our authentication provider; we never see or store your actual password. If you sign in with Google, we receive your name and email address from Google.",
+      "Account details: your name, email address, phone number and password. Passwords are stored only as a secure hash by our authentication provider; we never see or store your actual password. If you sign in with Google, we receive your name and email address from Google, and ask you for your phone number.",
       "Order details: delivery addresses, the products you order, order and delivery status, and your order history. If you choose \"use my location\" when adding an address, your device location is used to fill in the address.",
       "Payment details: online payments are handled by Razorpay. We never receive or store your card, UPI or bank details; we keep only the payment reference, amount and status.",
       "Custom and bulk order requests: the description, 3D model or reference files you upload, print preferences and, for bulk orders, any company name, GSTIN, phone number and delivery city you give us.",

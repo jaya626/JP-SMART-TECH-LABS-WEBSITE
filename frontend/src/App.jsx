@@ -79,6 +79,7 @@ const SellerCustomStudio = lazy(() => import("./pages/seller/SellerCustomStudio"
 // Registration
 const CreateAccountPage = lazy(() => import("./pages/CreateAccountPage"));
 const VerifyEmailPage = lazy(() => import("./pages/VerifyEmailPage"));
+const AddPhonePage = lazy(() => import("./pages/AddPhonePage"));
 const AuthCallbackPage = lazy(() => import("./pages/AuthCallbackPage"));
 
 // Each page is its own chunk, so visitors only download the pages they open.
@@ -161,6 +162,11 @@ function App() {
           path="/customer-account"
           element={<CustomerAccountPage />}
         />
+      </Route>
+
+      {/* After Google sign-in: the phone number Google does not share */}
+      <Route element={<ProtectedRoute allowedRoles={["customer"]} withoutPhone />}>
+        <Route path="/add-phone" element={<AddPhonePage />} />
       </Route>
 
       {/* PAYMENT ROUTES */}

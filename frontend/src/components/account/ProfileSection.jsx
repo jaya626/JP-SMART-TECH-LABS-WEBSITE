@@ -14,7 +14,7 @@ import {
 
 import { updateProfile } from "../../services/accountService";
 import { getApiErrorMessage } from "../../services/api";
-import { isValidPhone, PHONE_MESSAGE } from "../../utils/phone";
+import { isValidPhone, normalizePhone, PHONE_MESSAGE } from "../../utils/phone";
 
 const toForm = (profile) => ({
   fullName: profile?.full_name || "",
@@ -67,15 +67,15 @@ const ProfileSection = ({ profile, onProfileUpdated, onNavigate }) => {
     if (isSaving) return;
 
     const fullName = form.fullName.trim();
-    const phone = form.phone.trim();
+    const phone = normalizePhone(form.phone);
 
     if (fullName.length < 2) {
       setMessage({ type: "error", text: "Full name must be at least 2 characters." });
       return;
     }
 
-    if (phone && !isValidPhone(phone)) {
-      setMessage({ type: "error", text: PHONE_MESSAGE });
+    if (!isValidPhone(phone)) {
+      setMessage({ type: "error", text: phone ? PHONE_MESSAGE : "Please enter your phone number." });
       return;
     }
 
@@ -196,6 +196,7 @@ const ProfileSection = ({ profile, onProfileUpdated, onNavigate }) => {
                   placeholder="Enter phone number"
                   maxLength={20}
                   autoComplete="tel"
+                  required
                 />
               </div>
             </div>

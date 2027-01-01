@@ -9,25 +9,22 @@ export const getProfile = async () => {
   return response.data.data;
 };
 
-// Saves the name/phone and keeps the stored session's copy in step,
-// so the navbar and greetings show the new name straight away.
+// Keeps the stored session's copy of the profile in step, so the navbar and
+// greetings show changes straight away.
+export const keepProfileInSession = (profile) => {
+  const session = getAuthSession();
+  if (!isSignedIn(session) || !profile) return;
+
+  saveAuthSession(
+    { session, user: session.user, profile: { ...session.profile, ...profile } },
+    { remember: Boolean(localStorage.getItem(AUTH_STORAGE_KEY)) }
+  );
+};
+
 export const updateProfile = async ({ fullName, phone }) => {
   const response = await api.patch("/account/profile", { fullName, phone });
   const profile = response.data.data;
-
-  const session = getAuthSession();
-
-  if (isSignedIn(session) && profile) {
-    saveAuthSession(
-      {
-        session,
-        user: session.user,
-        profile: { ...session.profile, ...profile },
-      },
-      { remember: Boolean(localStorage.getItem(AUTH_STORAGE_KEY)) }
-    );
-  }
-
+  keepProfileInSession(profile);
   return profile;
 };
 

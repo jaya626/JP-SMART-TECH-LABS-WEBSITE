@@ -49,7 +49,7 @@
   ],
   "rewrites": [
     {
-      "source": "/:page(about|shop|materials|quote|customize|gallery|bulk-order|privacy-policy|terms-and-conditions|cart|wishlist|checkout|customer-account|payment-processing|payment-success|payment-failed|login|forgot-password|reset-password|register|verify-email|unsubscribe|services|contact|seller)",
+      "source": "/:page(about|shop|materials|quote|customize|gallery|bulk-order|privacy-policy|terms-and-conditions|cart|wishlist|checkout|customer-account|payment-processing|payment-success|payment-failed|login|forgot-password|reset-password|register|verify-email|add-phone|unsubscribe|services|contact|seller)",
       "destination": "/index.html"
     },
     {

@@ -47,18 +47,12 @@ describe("Profile validation", () => {
         expect(response.body.body.phone).toBe("+919876543210");
     });
 
-    test("phone may be empty", async () => {
-        const response = await request(app)
-            .patch("/profile")
-            .send({ fullName: "Test Person", phone: "" });
-
-        expect(response.statusCode).toBe(200);
-    });
-
     test.each([
         [{ phone: "9876543210" }, "fullName"],
         [{ fullName: "A" }, "fullName"],
-        [{ fullName: "Test Person", phone: "12345" }, "phone"]
+        [{ fullName: "Test Person", phone: "12345" }, "phone"],
+        [{ fullName: "Test Person", phone: "" }, "phone"],
+        [{ fullName: "Test Person" }, "phone"]
     ])("rejects %j", async (payload, field) => {
         const response = await request(app).patch("/profile").send(payload);
 

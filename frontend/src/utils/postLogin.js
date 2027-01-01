@@ -6,7 +6,7 @@ import { getHomePathForRole, usesSellerPortal } from "../services/api";
 
 const isUnder = (path, prefix) => path === prefix || path.startsWith(`${prefix}/`);
 
-const SIGN_IN_PAGES = ["/login", "/register", "/forgot-password", "/reset-password", "/verify-email", "/auth"];
+const SIGN_IN_PAGES = ["/login", "/register", "/forgot-password", "/reset-password", "/verify-email", "/auth", "/add-phone"];
 const CUSTOMER_PAGES = ["/cart", "/wishlist", "/checkout", "/customer-account"];
 
 // Only same-site paths, and never a sign-in page. Takes a router location or
@@ -21,6 +21,10 @@ export const getSafeRedirectPath = (from) => {
   const path = address.split(/[?#]/)[0];
   return SIGN_IN_PAGES.some((page) => isUnder(path, page)) ? null : address;
 };
+
+// Customers need a phone number for orders. Google does not share one, so
+// an account made with Google starts without it.
+export const needsPhone = (profile) => profile?.role === "customer" && !profile.phone;
 
 export const isSellerPath = (from) =>
   isUnder((getSafeRedirectPath(from) || "").split(/[?#]/)[0], "/seller");

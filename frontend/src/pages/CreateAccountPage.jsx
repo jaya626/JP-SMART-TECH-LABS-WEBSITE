@@ -32,7 +32,7 @@ import {
   registerCustomer,
   resendVerificationEmail,
 } from "../services/authService";
-import { compactPhone, isValidPhone, PHONE_MESSAGE } from "../utils/phone";
+import { isValidPhone, normalizePhone, PHONE_MESSAGE } from "../utils/phone";
 
 // ==========================================
 // VALIDATION (mirrors the server rules)
@@ -43,13 +43,6 @@ const NAME_PATTERN = /^\p{L}[\p{L}\p{M} .'-]*$/u;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const cleanName = (value) => value.trim().replace(/\s+/g, " ");
-
-// Strips spaces, dashes and brackets; a 10-digit Indian mobile
-// number gets the +91 country code.
-const normalizePhone = (value) => {
-  const compact = compactPhone(value);
-  return /^[6-9]\d{9}$/.test(compact) ? `+91${compact}` : compact;
-};
 
 const passwordChecks = (password) => ({
   length: password.length >= 8 && password.length <= 128,

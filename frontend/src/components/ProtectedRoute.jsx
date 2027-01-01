@@ -9,12 +9,14 @@ import {
   isUsableSession,
   refreshAuthSession,
 } from "../services/api";
+import { needsPhone } from "../utils/postLogin";
 
 const RETRY_MS = 4000;
 
 // allowGuests: signed-out visitors may open the page too (the guest cart);
 // signed-in accounts still need one of allowedRoles.
-export default function ProtectedRoute({ allowedRoles, allowGuests = false }) {
+// withoutPhone: customers who have not given a phone number may open it too.
+export default function ProtectedRoute({ allowedRoles, allowGuests = false, withoutPhone = false }) {
   const location = useLocation();
   // Expiry time of the session we already tried to refresh, so a failed
   // refresh is not retried in a loop but a later expiry still is.
@@ -82,6 +84,10 @@ export default function ProtectedRoute({ allowedRoles, allowGuests = false }) {
     const home = getHomePathForRole(session.profile.role);
 
     return <Navigate to={home === "/" ? "/login" : home} replace />;
+  }
+
+  if (!withoutPhone && needsPhone(session.profile)) {
+    return <Navigate to="/add-phone" replace state={{ from: location }} />;
   }
 
   return <Outlet />;

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { getPostLoginPath, getSafeRedirectPath, isSellerPath } from "../utils/postLogin";
+import { getPostLoginPath, getSafeRedirectPath, isSellerPath, needsPhone } from "../utils/postLogin";
 
 describe("page opened after logging in", () => {
   test.each([
@@ -17,11 +17,20 @@ describe("page opened after logging in", () => {
     expect(getPostLoginPath(from, role)).toBe(expected);
   });
 
-  test.each(["//evil.com", "/\\evil.com", "https://evil.com", "/login", "/register?x=1", "/auth/callback", null, {}])(
+  test.each(["//evil.com", "/\\evil.com", "https://evil.com", "/login", "/register?x=1", "/auth/callback", "/add-phone", null, {}])(
     "never returns to %j", (from) => {
       expect(getSafeRedirectPath(from)).toBeNull();
     }
   );
+
+  test.each([
+    [{ role: "customer", phone: null }, true],
+    [{ role: "customer", phone: "+919876543210" }, false],
+    [{ role: "seller", phone: null }, false],
+    [undefined, false],
+  ])("asks %j for a phone number: %s", (profile, expected) => {
+    expect(needsPhone(profile)).toBe(expected);
+  });
 
   test("opens the seller tab only for seller pages", () => {
     expect(isSellerPath({ pathname: "/seller" })).toBe(true);

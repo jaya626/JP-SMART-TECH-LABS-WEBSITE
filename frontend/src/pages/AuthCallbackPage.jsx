@@ -14,7 +14,7 @@ import {
   completeGoogleSignIn,
   takeGoogleSignInState,
 } from "../services/authService";
-import { getPostLoginPath } from "../utils/postLogin";
+import { getPostLoginPath, needsPhone } from "../utils/postLogin";
 
 // ==========================================
 // /auth/callback — Google sends the user back here.
@@ -97,6 +97,10 @@ export default function AuthCallbackPage() {
         clearAuthSession({ silent: true });
         saveAuthSession(result, { remember: Boolean(state.remember) });
 
+        if (needsPhone(profile)) {
+          navigate("/add-phone", { replace: true, state: { from: state.from } });
+          return;
+        }
         navigate(getPostLoginPath(state.from, profile.role), { replace: true });
       })
       .catch((requestError) => {

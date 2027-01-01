@@ -49,7 +49,7 @@ const updateProfile = async (userId, { fullName, phone }) => {
         .from("profiles")
         .update({
             full_name: fullName,
-            phone: phone || null
+            phone
         })
         .eq("id", userId)
         .select(PROFILE_COLUMNS)
