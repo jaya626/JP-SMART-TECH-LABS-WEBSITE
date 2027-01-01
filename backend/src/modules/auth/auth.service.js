@@ -16,8 +16,9 @@ const {
     sendWelcomeEmail
 } = require("../../services/email.service");
 
-// A recovery session must be used within this window to reset a password.
-const RECOVERY_WINDOW_SECONDS = 60 * 60;
+// A password reset link works for this long after it was requested.
+const RESET_LINK_MINUTES = 10;
+const RESET_LINK_MS = RESET_LINK_MINUTES * 60 * 1000;
 
 // ==========================================
 // GET TRUSTED USER PROFILE
@@ -755,7 +756,8 @@ const requestPasswordReset = async (typedEmail) => {
         await sendPasswordResetEmail({
             to: email,
             fullName: data.user?.user_metadata?.full_name,
-            tokenHash
+            tokenHash,
+            validMinutes: RESET_LINK_MINUTES
         });
     } catch (emailError) {
         // Logged in the email service; the answer stays the same.
@@ -777,13 +779,23 @@ const decodeJwtPayload = (token) => {
     }
 };
 
-const isRecentRecoverySession = (claims) => {
-    const now = Math.floor(Date.now() / 1000);
+// Supabase keeps the time the reset email was requested on the user.
+const isResetStillValid = (user) => {
+    const sentAt = Date.parse(user?.recovery_sent_at || "");
+    return Number.isFinite(sentAt) && Date.now() - sentAt <= RESET_LINK_MS;
+};
+
+// True for a session opened from an emailed link after the reset was
+// requested. Supabase records these as "otp" ("recovery" in some versions);
+// an ordinary login is "password" or "oauth" and may not reset a password.
+const isFromResetLink = (claims, user) => {
+    // Session times are whole seconds.
+    const sentAt = Math.floor(Date.parse(user.recovery_sent_at) / 1000);
 
     return Array.isArray(claims?.amr) && claims.amr.some(
         (entry) =>
-            entry?.method === "recovery" &&
-            Number(entry.timestamp) >= now - RECOVERY_WINDOW_SECONDS
+            ["otp", "recovery"].includes(entry?.method) &&
+            Number(entry.timestamp) >= sentAt
     );
 };
 
@@ -856,8 +868,25 @@ const changePassword = async ({ email, accessToken, currentPassword, newPassword
     };
 };
 
+const expiredResetLink = () => new ApiError(
+    401,
+    "This password reset link is invalid or has expired. Please request a new one."
+);
+
+// Supabase accepts each emailed token once. The session it gives is kept
+// until the link expires, so a refused password (such as the current one)
+// can be corrected without asking for another email.
+const openResetLinks = new Map();
+
 // Exchanges the token from our emailed link for a recovery session.
 const recoverySessionFromTokenHash = async (tokenHash) => {
+    for (const [key, link] of openResetLinks) {
+        if (Date.now() > link.until) openResetLinks.delete(key);
+    }
+
+    const open = openResetLinks.get(tokenHash);
+    if (open) return open.accessToken;
+
     const { data, error } = await createSupabaseAuthClient().auth.verifyOtp({
         token_hash: tokenHash,
         type: "recovery"
@@ -868,24 +897,49 @@ const recoverySessionFromTokenHash = async (tokenHash) => {
             throw new ApiError(429, "Too many attempts. Please try again later.");
         }
 
-        throw new ApiError(
-            401,
-            "This password reset link is invalid or has expired. Please request a new one."
-        );
+        throw expiredResetLink();
     }
 
-    return data.session.access_token;
+    const accessToken = data.session.access_token;
+    openResetLinks.set(tokenHash, { accessToken, until: Date.now() + RESET_LINK_MS });
+    return accessToken;
 };
 
-// recoveryToken: a recovery access token (Supabase's own link), or
-// tokenHash: the token from the link we email through Resend.
+// Supabase's admin update does not compare the new password with the old
+// one, so try to sign in with it: success means it is the current password.
+const assertNotCurrentPassword = async (email, newPassword) => {
+    const { data, error } = await createSupabaseAuthClient().auth.signInWithPassword({
+        email,
+        password: newPassword
+    });
+
+    if (error?.code === "invalid_credentials") return;
+
+    if (!error && data?.session) {
+        // End the throwaway session.
+        await supabaseAdmin.auth.admin
+            .signOut(data.session.access_token, "local")
+            .catch(() => {});
+        throw new ApiError(400, "New password must be different from your current password");
+    }
+
+    if (error?.status === 429 || error?.code === "over_request_rate_limit") {
+        throw new ApiError(429, "Too many attempts. Please try again later.");
+    }
+
+    console.error("[AUTH PASSWORD RESET CHECK ERROR]:", error?.code, error?.message);
+    throw new ApiError(500, "Unable to reset password. Please try again.");
+};
+
+// tokenHash: the token from the link we email through Resend, or
+// recoveryToken: a recovery access token (Supabase's own link).
 const resetPassword = async (recoveryToken, newPassword, tokenHash) => {
-    if (!recoveryToken && tokenHash) {
+    if (tokenHash) {
         recoveryToken = await recoverySessionFromTokenHash(tokenHash);
     }
 
     if (!recoveryToken) {
-        throw new ApiError(401, "Password reset link is invalid or has expired");
+        throw expiredResetLink();
     }
 
     // Verifies the token signature and expiry with Supabase.
@@ -894,18 +948,20 @@ const resetPassword = async (recoveryToken, newPassword, tokenHash) => {
         error
     } = await supabaseAdmin.auth.getUser(recoveryToken);
 
-    if (error || !user) {
-        throw new ApiError(401, "Password reset link is invalid or has expired");
+    if (error || !user || !isResetStillValid(user)) {
+        throw expiredResetLink();
     }
 
-    // Only a session created from the emailed recovery link may reset
-    // the password, not an ordinary login session.
-    if (!isRecentRecoverySession(decodeJwtPayload(recoveryToken))) {
+    // Only a session created from the emailed link may reset the password,
+    // not an ordinary login session.
+    if (!isFromResetLink(decodeJwtPayload(recoveryToken), user)) {
         throw new ApiError(
             403,
             "Please use the password reset link sent to your email"
         );
     }
+
+    await assertNotCurrentPassword(user.email, newPassword);
 
     const { error: updateError } =
         await supabaseAdmin.auth.admin.updateUserById(user.id, {
@@ -930,6 +986,8 @@ const resetPassword = async (recoveryToken, newPassword, tokenHash) => {
 
         throw new ApiError(500, "Unable to reset password");
     }
+
+    openResetLinks.delete(tokenHash);
 
     // Sign out every session, including the recovery session.
     const { error: signOutError } = await supabaseAdmin.auth.admin.signOut(

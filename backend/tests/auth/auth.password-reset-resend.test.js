@@ -3,6 +3,7 @@
 
 const mockGenerateLink = jest.fn();
 const mockVerifyOtp = jest.fn();
+const mockSignInWithPassword = jest.fn();
 const mockGetUser = jest.fn();
 const mockUpdateUserById = jest.fn();
 const mockAdminSignOut = jest.fn();
@@ -18,7 +19,9 @@ jest.mock("../../src/database/supabase", () => ({
             }
         }
     },
-    createSupabaseAuthClient: jest.fn(() => ({ auth: { verifyOtp: mockVerifyOtp } }))
+    createSupabaseAuthClient: jest.fn(() => ({
+        auth: { verifyOtp: mockVerifyOtp, signInWithPassword: mockSignInWithPassword }
+    }))
 }));
 
 jest.mock("../../src/services/email.service", () => ({
@@ -42,14 +45,18 @@ const load = () => {
 const recoveryToken = () => {
     const encode = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
     const now = Math.floor(Date.now() / 1000);
-    return `${encode({ alg: "HS256" })}.${encode({ sub: "user-1", amr: [{ method: "recovery", timestamp: now }] })}.sig`;
+    return `${encode({ alg: "HS256" })}.${encode({ sub: "user-1", amr: [{ method: "otp", timestamp: now }] })}.sig`;
 };
 
 beforeEach(() => {
     jest.clearAllMocks();
     jest.spyOn(console, "error").mockImplementation(() => {});
     emailService.sendPasswordResetEmail.mockResolvedValue({ id: "e" });
-    mockGetUser.mockResolvedValue({ data: { user: { id: "user-1" } }, error: null });
+    mockGetUser.mockResolvedValue({
+        data: { user: { id: "user-1", email: "asha@example.com", recovery_sent_at: new Date().toISOString() } },
+        error: null
+    });
+    mockSignInWithPassword.mockResolvedValue({ data: {}, error: { code: "invalid_credentials", status: 400 } });
     mockUpdateUserById.mockResolvedValue({ data: {}, error: null });
     mockAdminSignOut.mockResolvedValue({ error: null });
 });
@@ -69,7 +76,8 @@ describe("requestPasswordReset (Resend)", () => {
         expect(emailService.sendPasswordResetEmail).toHaveBeenCalledWith({
             to: "asha@example.com",
             fullName: "Asha Kumar",
-            tokenHash: "hash-r"
+            tokenHash: "hash-r",
+            validMinutes: 10
         });
         expect(result.message).toMatch(/If an account exists/);
     });
@@ -118,6 +126,21 @@ describe("resetPassword with the emailed token", () => {
         expect(mockUpdateUserById).toHaveBeenCalledWith("user-1", { password: "NewPass123" });
         expect(mockAdminSignOut).toHaveBeenCalledWith(token, "global");
         expect(result.message).toMatch(/Password updated/);
+    });
+
+    test("the same link can be retried after choosing the current password", async () => {
+        const token = recoveryToken();
+        mockVerifyOtp.mockResolvedValueOnce({ data: { session: { access_token: token } }, error: null });
+        mockVerifyOtp.mockResolvedValue({ data: {}, error: { code: "otp_expired" } });
+        mockSignInWithPassword.mockResolvedValueOnce({ data: { session: { access_token: "x" } }, error: null });
+        const fresh = load();
+
+        await expect(fresh.resetPassword(null, "OldPass123", "hash-r")).rejects.toThrow("must be different");
+        await expect(fresh.resetPassword(null, "NewPass123", "hash-r")).resolves.toHaveProperty("message");
+        expect(mockVerifyOtp).toHaveBeenCalledTimes(1);
+
+        // Used up once the password has changed.
+        await expect(fresh.resetPassword(null, "Another123", "hash-r")).rejects.toMatchObject({ statusCode: 401 });
     });
 
     test("rejects a used or expired token", async () => {

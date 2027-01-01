@@ -46,7 +46,7 @@ export default function ResetPasswordPage() {
   const navigate = useNavigate();
 
   // Read once on first render (before the fragment is removed below).
-  const [{ token, tokenHash, linkError }] = useState(readRecoveryFragment);
+  const [{ token, tokenHash, linkError }, setLink] = useState(readRecoveryFragment);
 
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -105,6 +105,12 @@ export default function ResetPasswordPage() {
         },
       });
     } catch (error) {
+      // Expired or used link: only a new one helps.
+      if (error?.status === 401) {
+        setLink({ token: "", tokenHash: "", linkError: getApiErrorMessage(error) });
+        return;
+      }
+
       setMessage(getApiErrorMessage(error));
       setIsLoading(false);
     }
@@ -165,6 +171,7 @@ export default function ResetPasswordPage() {
                 <li className={hasMinLength ? "met" : ""}>At least 8 characters</li>
                 <li className={hasUppercase ? "met" : ""}>One uppercase letter</li>
                 <li className={hasNumber ? "met" : ""}>One number</li>
+                <li>Different from your current password</li>
               </ul>
             </div>
 

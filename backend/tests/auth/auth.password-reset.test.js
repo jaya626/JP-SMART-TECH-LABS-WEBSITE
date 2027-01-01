@@ -50,9 +50,21 @@ const makeToken = (amr) => {
 
 const now = () => Math.floor(Date.now() / 1000);
 
+const userAskedAt = (minutesAgo) => ({
+    data: {
+        user: {
+            id: "user-1",
+            email: "user@example.com",
+            recovery_sent_at: minutesAgo === null ? undefined : new Date(Date.now() - minutesAgo * 60000).toISOString()
+        }
+    },
+    error: null
+});
+
 beforeEach(() => {
     jest.clearAllMocks();
-    mockGetUser.mockResolvedValue({ data: { user: { id: "user-1" } }, error: null });
+    mockGetUser.mockResolvedValue(userAskedAt(2));
+    mockSignInWithPassword.mockResolvedValue({ data: {}, error: { code: "invalid_credentials", status: 400 } });
     mockUpdateUserById.mockResolvedValue({ data: {}, error: null });
     mockAdminSignOut.mockResolvedValue({ error: null });
 });
@@ -93,8 +105,9 @@ describe("Request password reset", () => {
 });
 
 describe("Reset password", () => {
-    test("updates the password with a recent recovery session", async () => {
-        const token = makeToken([{ method: "recovery", timestamp: now() - 60 }]);
+    // Supabase marks sessions from an emailed link as "otp".
+    test.each(["otp", "recovery"])("updates the password with a fresh %s session", async (method) => {
+        const token = makeToken([{ method, timestamp: now() - 60 }]);
 
         const result = await resetPassword(token, "NewPass123");
 
@@ -113,11 +126,27 @@ describe("Reset password", () => {
         expect(mockUpdateUserById).not.toHaveBeenCalled();
     });
 
-    test("rejects an old recovery session", async () => {
-        const token = makeToken([{ method: "recovery", timestamp: now() - 2 * 60 * 60 }]);
+    test("rejects an emailed session from before the reset was requested", async () => {
+        const token = makeToken([{ method: "otp", timestamp: now() - 2 * 60 * 60 }]);
 
         await expect(resetPassword(token, "NewPass123"))
             .rejects.toMatchObject({ statusCode: 403 });
+        expect(mockUpdateUserById).not.toHaveBeenCalled();
+    });
+
+    test("the link works for 10 minutes only", async () => {
+        const token = makeToken([{ method: "otp", timestamp: now() }]);
+
+        mockGetUser.mockResolvedValue(userAskedAt(9.9));
+        await expect(resetPassword(token, "NewPass123")).resolves.toHaveProperty("message");
+
+        mockUpdateUserById.mockClear();
+        for (const minutes of [10.1, null]) {
+            mockGetUser.mockResolvedValue(userAskedAt(minutes));
+            await expect(resetPassword(token, "NewPass123"))
+                .rejects.toMatchObject({ statusCode: 401, message: expect.stringMatching(/expired/) });
+        }
+        expect(mockUpdateUserById).not.toHaveBeenCalled();
     });
 
     test("rejects an invalid or expired token", async () => {
@@ -133,14 +162,30 @@ describe("Reset password", () => {
     });
 
     test("rejects reusing the current password", async () => {
-        mockUpdateUserById.mockResolvedValue({
-            error: { code: "same_password", message: "same" }
+        mockSignInWithPassword.mockResolvedValue({
+            data: { session: { access_token: "throwaway" } },
+            error: null
         });
 
-        const token = makeToken([{ method: "recovery", timestamp: now() }]);
+        const token = makeToken([{ method: "otp", timestamp: now() }]);
 
         await expect(resetPassword(token, "NewPass123"))
             .rejects.toThrow("must be different");
+        expect(mockSignInWithPassword).toHaveBeenCalledWith({ email: "user@example.com", password: "NewPass123" });
+        expect(mockAdminSignOut).toHaveBeenCalledWith("throwaway", "local");
+        expect(mockUpdateUserById).not.toHaveBeenCalled();
+    });
+
+    test("changes nothing when the current password can't be checked", async () => {
+        const quiet = jest.spyOn(console, "error").mockImplementation(() => {});
+        const token = makeToken([{ method: "otp", timestamp: now() }]);
+
+        mockSignInWithPassword.mockResolvedValue({ data: {}, error: { status: 429 } });
+        await expect(resetPassword(token, "NewPass123")).rejects.toMatchObject({ statusCode: 429 });
+        mockSignInWithPassword.mockResolvedValue({ data: {}, error: { status: 500 } });
+        await expect(resetPassword(token, "NewPass123")).rejects.toMatchObject({ statusCode: 500 });
+        expect(mockUpdateUserById).not.toHaveBeenCalled();
+        quiet.mockRestore();
     });
 });
 

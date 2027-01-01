@@ -54,7 +54,7 @@ export default function ForgotPasswordPage() {
         <div className="login-heading">
           <div className="login-logo"><BrandMark size={48} title="JP Smart Tech Labs" /></div>
           <h1>Forgot Password</h1>
-          <p>Enter your account email and we will send you a reset link</p>
+          <p>Enter your account email and we will send you a reset link, valid for 10 minutes</p>
         </div>
 
         <form onSubmit={handleSubmit} noValidate>

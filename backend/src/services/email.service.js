@@ -136,11 +136,12 @@ const sendVerificationEmail = ({ to, fullName, tokenHash, type }) => {
     });
 };
 
-const sendPasswordResetEmail = ({ to, fullName, tokenHash }) =>
+const sendPasswordResetEmail = ({ to, fullName, tokenHash, validMinutes }) =>
     sendEmail({
         to,
         ...templates.passwordReset({
             fullName,
+            validMinutes,
             link: frontendUrl(`/reset-password?token=${encodeURIComponent(tokenHash)}`)
         })
     });
