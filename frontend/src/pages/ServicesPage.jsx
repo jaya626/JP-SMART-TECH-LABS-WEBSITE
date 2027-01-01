@@ -2,6 +2,7 @@
 import { Box, Check, Cog, Gift, Package, Settings2 } from "lucide-react";
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
+import PageScene from "../components/common/PageScene";
 import HowItWorks from "../components/home/HowItWorks";
 import { useGstInvoices } from "../queries/catalog";
 import { CONTACT_WHATSAPP, WHATSAPP_NUMBER } from "../data/contact";
@@ -40,7 +41,7 @@ const SERVICES = [
     title: "Bulk and business orders",
     subtitle: "Batch manufacturing",
     tag: "20+ pieces · bulk pricing",
-    text: "Need 20, 100 or 1,000 pieces of a custom component, corporate gift or enclosure? Volume discounts, scheduled print runs and an invoice with every order.",
+    text: "Need 20, 100 or 1,000 pieces of a custom component, corporate gift or enclosure? Volume discounts, scheduled print runs and a bill with every order.",
     points: ["Tiered bulk pricing per piece", "Custom colours, branding and finishing", "Delivery timeline agreed with your quote"],
     primary: { label: "Get bulk quotation", to: "/bulk-order" },
   },
@@ -75,7 +76,8 @@ function ServicesPage() {
       <Navbar />
 
       <main className="info-page">
-        <section className="page-band jp-grid-band" aria-labelledby="services-title">
+        <section className="page-band jp-scene-band" aria-labelledby="services-title">
+          <PageScene name="services" />
           <div className="home-container">
             <nav className="page-breadcrumb" aria-label="Breadcrumb">
               <Link to="/">Home</Link> <span aria-hidden="true">/</span> <span>Our services</span>
@@ -89,7 +91,7 @@ function ServicesPage() {
               <li>FDM and resin printing</li>
               <li>Layers down to 0.12 mm</li>
               <li>{PRINT_MATERIALS.length} technical materials</li>
-              <li>{gstInvoices ? "GST tax invoices" : "Invoice with every order"}</li>
+              <li>{gstInvoices ? "GST tax invoices" : "Bill with every order"}</li>
             </ul>
           </div>
         </section>

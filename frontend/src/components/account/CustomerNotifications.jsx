@@ -1,4 +1,4 @@
-import { Package, TicketPercent } from "lucide-react";
+import { Package, PenTool, TicketPercent } from "lucide-react";
 
 import NotificationBell from "../common/NotificationBell";
 import useAuthSession from "../../hooks/useAuthSession";
@@ -6,10 +6,11 @@ import { getNotifications, markNotificationsRead } from "../../services/accountS
 
 const CATEGORIES = {
   orders: { icon: Package, path: "/customer-account?section=orders" },
+  requests: { icon: PenTool, path: "/customer-account?section=requests" },
   offers: { icon: TicketPercent, path: "/shop" },
 };
 
-/** The signed-in customer's bell: order updates and offers. */
+/** The signed-in customer's bell: order and quotation updates, and offers. */
 export default function CustomerNotifications({ buttonClassName }) {
   const session = useAuthSession();
   const userId = session?.user?.id;

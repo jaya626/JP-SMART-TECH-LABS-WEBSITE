@@ -7,7 +7,37 @@ const {
     selectWithCustomization
 } = require("../products/product-customization");
 const { getAvailableStock } = require("../../utils/stock");
+const { loadLineImages, publicLines } = require("../../services/quotation.lines");
 const files = require("./customization.files");
+
+// An accepted quotation: one cart line at the seller's price. Its quantities
+// are part of the quotation.
+const describeQuotation = (item, links) => {
+    const { service_requests: request, products: _products, product_materials: _materials, ...rest } = item;
+    const quotation = request?.requirements?.quotation || {};
+    const validUntil = quotation.validUntil || null;
+    const available = request?.status === "quoted" && !(validUntil && new Date(validUntil) < new Date());
+    const lines = request ? publicLines(request, links) : [];
+    const total = lines.reduce((sum, line) => sum + line.line_total_paise, 0);
+
+    return {
+        ...rest,
+        products: null,
+        material: null,
+        quotation: {
+            request_number: request?.request_number || "",
+            title: request?.title || "Quotation",
+            valid_until: validUntil,
+            delivery_paise: Math.max(0, Number(quotation.deliveryChargePaise) || 0),
+            lines
+        },
+        is_available: available,
+        needs_customization: false,
+        unit_price_paise: available ? total : null,
+        line_total_paise: available ? total : null,
+        price_changed: false
+    };
+};
 
 // Current price and availability of one cart line.
 // Prices come from the live product (not the price saved when the item was
@@ -137,6 +167,7 @@ const CART_WITH_ITEMS = `
             id,
             cart_id,
             product_id,
+            service_request_id,
             material_id,
             quantity,
             customization,
@@ -171,6 +202,15 @@ const CART_WITH_ITEMS = `
                     id,
                     name
                 )
+            ),
+            service_requests (
+                id,
+                user_id,
+                request_number,
+                title,
+                status,
+                quoted_price_paise,
+                requirements
             )
         )
     `;
@@ -193,11 +233,14 @@ const getCart = async (supabase, userId) => {
     // First visit: an empty cart is made.
     const { cart_items: items = [], ...cart } = found || await getOrCreateCart(supabase, userId);
 
-    const stock = await getAvailableStock(items.map((item) => item.product_id));
-    const describedItems = await withPreviews(userId, items.map((item) => ({
-        ...describeCartItem(item),
-        available_quantity: stock[item.product_id] ?? null
-    })));
+    const [stock, links] = await Promise.all([
+        getAvailableStock(items.map((item) => item.product_id)),
+        loadLineImages(items.map((item) => item.service_requests).filter(Boolean))
+    ]);
+    const describedItems = await withPreviews(userId, items.map((item) => (item.service_request_id
+        ? describeQuotation(item, links)
+        : { ...describeCartItem(item), available_quantity: stock[item.product_id] ?? null }
+    )));
     const availableItems = describedItems.filter((item) => item.is_available);
 
     return {
@@ -548,10 +591,14 @@ const updateItemQuantity = async (
 
     const { data: current } = await supabase
         .from("cart_items")
-        .select("product_id, quantity")
+        .select("product_id, service_request_id, quantity")
         .eq("id", itemId)
         .eq("cart_id", cart.id)
         .maybeSingle();
+
+    if (current?.service_request_id) {
+        throw new ApiError(400, "The quantity is part of your quotation. Ask us for changes in My Requests.");
+    }
 
     // Fewer units are always fine, also when the stock has dropped.
     if (current && quantity > current.quantity) {

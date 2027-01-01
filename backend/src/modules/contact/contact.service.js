@@ -73,6 +73,7 @@ const describeRequest = (request, input, isBulk) => {
         ["Layer height", input.layerHeight ? `${input.layerHeight} mm` : null],
         ["Needed by", input.requiredDate],
         ["Budget", input.budgetRupees ? `Rs. ${input.budgetRupees}` : null],
+        ["Reference link", input.referenceLink],
         ["Notes", input.notes]
     ].filter(([, value]) => value !== undefined && value !== null && String(value).trim() !== "");
 

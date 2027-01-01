@@ -18,9 +18,11 @@ const SELLING_PRICE = "selling_price_paise";
 
 const PRODUCT_SORTS = {
     newest: [["created_at", false], ["id", false]],
+    oldest: [["created_at", true], ["id", true]],
     price_asc: [[SELLING_PRICE, true], ["id", true]],
     price_desc: [[SELLING_PRICE, false], ["id", false]],
-    name_asc: [["name", true], ["id", true]]
+    name_asc: [["name", true], ["id", true]],
+    name_desc: [["name", false], ["id", false]]
 };
 
 const attachImageUrls = (product) =>

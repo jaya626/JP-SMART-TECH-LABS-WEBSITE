@@ -1,7 +1,7 @@
 const { supabaseAdmin } = require("../database/supabase");
 const { isEmailConfigured, sendNotificationEmail } = require("./email.service");
 const { notifySellers, notifyStockAfterOrder } = require("./sellerNotifications");
-const { saveOrderUpdate } = require("./customerNotifications");
+const { saveUpdate, saveOrderUpdate } = require("./customerNotifications");
 
 // ==========================================
 // ORDER NOTIFICATIONS
@@ -84,11 +84,18 @@ const emailCustomer = async (userId, update) => {
     await sendNotificationEmail({ to: customer.email, fullName: customer.full_name, ...update });
 };
 
+const sendAll = async (jobs) => {
+    const results = await Promise.allSettled(jobs);
+    results.forEach(({ reason }, index) => {
+        if (reason) console.error(`[ORDER NOTIFY] Not sent by ${index ? "email" : "website"}:`, reason.message);
+    });
+};
+
 // update: { subject, heading, message }
 const deliver = async (userId, type, order, update) => {
     if (!userId) return;
 
-    const results = await Promise.allSettled([
+    await sendAll([
         saveOrderUpdate(userId, type, {
             title: update.subject,
             message: update.message,
@@ -96,10 +103,28 @@ const deliver = async (userId, type, order, update) => {
         }),
         emailCustomer(userId, { ...update, actionLabel: "View my orders", actionPath: ORDERS_PATH })
     ]);
-    results.forEach(({ reason }, index) => {
-        if (reason) console.error(`[ORDER NOTIFY] Not sent by ${index ? "email" : "website"}:`, reason.message);
-    });
 };
+
+// The price of a custom request is ready, or has changed.
+const notifyQuotationSent = (request) => sendAll([
+    saveUpdate(request.user_id, "service_request_updated", {
+        title: `Your quotation is ready: ${request.title}`,
+        message: `${rupees(request.quoted_price_paise)} for request ${request.request_number}. Open My Requests to see it and go ahead.`,
+        referenceType: "service_request",
+        referenceId: request.id
+    }),
+    emailCustomer(request.user_id, {
+        subject: `Your quotation for request ${request.request_number}`,
+        heading: "Your quotation is ready",
+        message:
+            `We've prepared the quotation for "${request.title}" (${request.request_number}).\n\n` +
+            `Total: ${rupees(request.quoted_price_paise)}\n\n` +
+            (request.requirements?.quotation?.message ? `${request.requirements.quotation.message}\n\n` : "") +
+            "See it, download the PDF and place your order from My Requests. You can also ask us for changes there.",
+        actionLabel: "See the quotation",
+        actionPath: "/customer-account?section=requests"
+    })
+]);
 
 // Order placed (Cash on Delivery) or paid (online).
 const notifyOrderPlaced = (userId, order) =>
@@ -173,6 +198,16 @@ const notifyStoreOfCustomRequest = ({ request, name, isBulk }) =>
         referenceId: request.id
     });
 
+// The customer wants something different in the quotation.
+const notifyStoreOfQuotationChanges = (request, message) =>
+    notifySellers("custom", {
+        title: `Changes asked for ${request.request_number}`,
+        heading: "A customer asked for changes to a quotation",
+        message: `Request: ${request.title}\n\n${message}\n\nOpen it in Custom Studio and send a new quotation.`,
+        referenceType: "service_request",
+        referenceId: request.id
+    });
+
 // Paid orders need a refund.
 const notifyStoreOfCancellation = (order, reason) =>
     notifySellers("orders", {
@@ -193,8 +228,10 @@ module.exports = {
     notifyStoreOfNewOrder,
     notifyStoreOfEnquiry,
     notifyStoreOfCustomRequest,
+    notifyStoreOfQuotationChanges,
     notifyStoreOfCancellation,
     notifyOrderPlaced,
     notifyOrderStatus,
+    notifyQuotationSent,
     notifyRefund
 };

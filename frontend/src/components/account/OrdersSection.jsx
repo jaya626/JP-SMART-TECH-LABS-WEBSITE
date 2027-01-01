@@ -123,7 +123,7 @@ const OrdersSection = ({ orders = [], isLoading, error, onRetry }) => {
     } catch (invoiceError) {
       setInvoiceState({
         busyId: null,
-        error: getApiErrorMessage(invoiceError, "Unable to download the invoice. Please try again."),
+        error: getApiErrorMessage(invoiceError, "Unable to download the bill. Please try again."),
       });
     }
   };
@@ -357,8 +357,8 @@ const OrdersSection = ({ orders = [], isLoading, error, onRetry }) => {
                               className="order-row-invoice-button"
                               onClick={() => downloadInvoice(order)}
                               disabled={invoiceState.busyId === order.id}
-                              title="Download invoice"
-                              aria-label={`Download invoice for order ${orderNumber(order)}`}
+                              title="Download bill"
+                              aria-label={`Download bill for order ${orderNumber(order)}`}
                             >
                               {invoiceState.busyId === order.id ? (
                                 <Loader2 size={16} className="spin" />
@@ -657,7 +657,7 @@ const OrdersSection = ({ orders = [], isLoading, error, onRetry }) => {
                 disabled={invoiceState.busyId === selectedOrder.id}
               >
                 <FileDown size={16} />
-                {invoiceState.busyId === selectedOrder.id ? "Preparing invoice..." : "Download invoice (PDF)"}
+                {invoiceState.busyId === selectedOrder.id ? "Preparing bill..." : "Download bill (PDF)"}
               </button>
             )}
 

@@ -160,3 +160,14 @@ describe("Settings before migration 033", () => {
         });
     });
 });
+
+describe("custom print pricing saved before wastage and delivery", () => {
+    test("the seller's form opens with the new charges, not the old fees", async () => {
+        const rows = [{ key: "custom_print_pricing", value: { machineRatePaisePerHour: 6000, setupFeePaise: 9900 }, updated_at: null }];
+        const client = { from: () => ({ select: async () => ({ data: rows, error: null }) }) };
+
+        expect((await getSettings(client)).custom_print_pricing).toMatchObject({
+            wastagePercent: 5, deliveryChargePaise: 6900, machineRatePaisePerHour: 0, setupFeePaise: 0
+        });
+    });
+});

@@ -645,7 +645,7 @@ const SellerDashboard = () => {
                 <li key={item.id}>
                   <div>
                     <strong>{item.name}</strong>
-                    <span>{item.sku}</span>
+                    <span>Product ID: {item.sku}</span>
                   </div>
                   <b className={item.available <= 0 ? "empty" : "low"}>
                     {item.has_record ? `${Math.max(item.available, 0)} left` : "No stock added"}

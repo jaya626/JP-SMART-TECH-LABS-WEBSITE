@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
+import PageScene from "../components/common/PageScene";
 import { PRINT_MATERIALS } from "../data/printMaterials";
 import { CONTACT_WHATSAPP } from "../data/contact";
 
@@ -40,7 +41,8 @@ function MaterialsPage() {
       <Navbar />
 
       <main className="info-page">
-        <section className="page-band jp-grid-band" aria-labelledby="materials-title">
+        <section className="page-band jp-scene-band" aria-labelledby="materials-title">
+          <PageScene name="materials" />
           <div className="home-container">
             <nav className="page-breadcrumb" aria-label="Breadcrumb">
               <Link to="/">Home</Link> <span aria-hidden="true">/</span> <span>Materials</span>

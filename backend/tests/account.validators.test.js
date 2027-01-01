@@ -47,6 +47,15 @@ describe("Profile validation", () => {
         expect(response.body.body.phone).toBe("+919876543210");
     });
 
+    test("the organisation is optional, trimmed and can be removed", async () => {
+        const send = (organisation) => request(app).patch("/profile")
+            .send({ fullName: "Test Person", phone: "9876543210", organisation });
+
+        expect((await send("  Asha Works ")).body.body.organisation).toBe("Asha Works");
+        expect((await send("")).statusCode).toBe(200);
+        expect(fieldsOf(await send("x".repeat(151)))).toContain("organisation");
+    });
+
     test.each([
         [{ phone: "9876543210" }, "fullName"],
         [{ fullName: "A" }, "fullName"],

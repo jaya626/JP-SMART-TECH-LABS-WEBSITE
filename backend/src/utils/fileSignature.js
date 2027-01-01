@@ -37,6 +37,7 @@ const CHECKS = {
     ".3mf": (b) => startsWith(b, [0x50, 0x4b, 0x03, 0x04]),
     ".stl": isStl,
     ".obj": looksLikeText,
+    ".gcode": looksLikeText,
     ".step": (b) => ascii(b, 0, 64).includes("ISO-10303-21"),
     ".stp": (b) => ascii(b, 0, 64).includes("ISO-10303-21"),
     ".mp4": (b) => ascii(b, 4, 8) === "ftyp",

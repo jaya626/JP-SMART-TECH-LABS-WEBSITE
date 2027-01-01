@@ -119,6 +119,17 @@ describe("product list", () => {
             expect((await request(app).get(`/?${query}`)).status).toBe(400);
         }
     );
+    test.each(["newest", "oldest", "price_asc", "price_desc", "name_asc", "name_desc"])("accepts sort=%s", async (sort) => {
+        expect((await request(app).get(`/?sort=${sort}`)).status).toBe(200);
+    });
+    test.each([["oldest", "created_at", true], ["name_desc", "name", false]])("sort=%s", async (sort, column, ascending) => {
+        mockAdmin.client = createFakeSupabase({ products: ok([], { count: 0 }) });
+        await products.getProducts({ sort });
+        expect(steps(mockAdmin.client.calls[0], "order")[0]).toEqual([column, { ascending }]);
+    });
+    test("refuses an unknown sort", async () => {
+        expect((await request(app).get("/?sort=random")).status).toBe(400);
+    });
     test("accepts normal filters", async () => {
         expect((await request(app).get("/?search=lamp&page=2&limit=12&sort=price_asc&minPrice=0&maxPrice=500000")).status).toBe(200);
     });

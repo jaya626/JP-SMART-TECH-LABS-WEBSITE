@@ -139,6 +139,7 @@ const ROUTES = createRoutesFromElements(
     <Route path="/customize" element={<CustomizationPage />} />
     <Route path="/gallery" element={<GalleryPage />} />
     <Route path="/bulk-order" element={<BulkOrderPage />} />
+    <Route path="/bulk-order/custom" element={<BulkOrderPage />} />
     <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
     <Route
       path="/terms-and-conditions"

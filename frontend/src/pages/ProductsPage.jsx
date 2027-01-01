@@ -14,8 +14,12 @@ import {
   useSearchParams,
 } from "react-router-dom";
 
+import { ArrowUpDown, LayoutGrid } from "lucide-react";
+
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
+import ShopMenu from "../components/common/ShopMenu";
+import PageScene from "../components/common/PageScene";
 import SmartImage from "../components/common/SmartImage";
 
 import { useCategories, useGstInvoices, useProductPages } from "../queries/catalog";
@@ -53,10 +57,12 @@ const NOTICE_DURATION_MS = 3500;
 
 // Values must match PRODUCT_SORT_OPTIONS in the backend validators.
 const SORT_OPTIONS = [
-  { value: "newest", label: "Newest" },
-  { value: "price_asc", label: "Price: Low to High" },
-  { value: "price_desc", label: "Price: High to Low" },
+  { value: "newest", label: "Newest first" },
+  { value: "oldest", label: "Oldest first" },
+  { value: "price_asc", label: "Price: low to high" },
+  { value: "price_desc", label: "Price: high to low" },
   { value: "name_asc", label: "Name: A to Z" },
+  { value: "name_desc", label: "Name: Z to A" },
 ];
 
 const DEFAULT_SORT = "newest";
@@ -795,7 +801,8 @@ export default function ProductsPage() {
         )}
 
         {/* PAGE HEADER */}
-        <section className="shop-header">
+        <section className="shop-header jp-scene-band">
+          <PageScene name="shop" />
           <div className="shop-header-inner">
             <nav className="shop-breadcrumb" aria-label="Breadcrumb">
               <Link to="/">Home</Link> <span aria-hidden="true">/</span> <span>Shop</span>
@@ -815,7 +822,7 @@ export default function ProductsPage() {
                 </li>
               )}
               <li>Materials: {PRINT_MATERIAL_NAMES}</li>
-              <li>{gstInvoices ? "GST invoices" : "Invoice with every order"}</li>
+              <li>{gstInvoices ? "GST invoices" : "Bill with every order"}</li>
               <li>Made in Coimbatore</li>
             </ul>
           </div>
@@ -838,47 +845,26 @@ export default function ProductsPage() {
                 />
               </div>
 
-              <div className="shop-sort">
-                <label htmlFor="sort-products" className="sr-only">Sort by</label>
-                <select
-                  id="sort-products"
+              <div className="shop-menus">
+                <ShopMenu
+                  icon={LayoutGrid}
+                  label="Category"
+                  summary={categories.find((item) => item.id === categoryId)?.name}
+                  options={[
+                    { value: "", label: "All products" },
+                    ...categories.map((item) => ({ value: item.id, label: item.name })),
+                  ]}
+                  value={categoryId || ""}
+                  onChange={(value) => updateFilters({ category: value })}
+                />
+                <ShopMenu
+                  icon={ArrowUpDown}
+                  label="Sort"
+                  summary={sort === DEFAULT_SORT ? "" : SORT_OPTIONS.find((option) => option.value === sort).label}
+                  options={SORT_OPTIONS}
                   value={sort}
-                  onChange={(event) =>
-                    updateFilters({
-                      sort: event.target.value === DEFAULT_SORT ? "" : event.target.value,
-                    })
-                  }
-                >
-                  {SORT_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      Sort: {option.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="shop-filters-bottom">
-              <div className="shop-chips" role="group" aria-label="Category">
-                <button
-                  type="button"
-                  className={!categoryId ? "active" : ""}
-                  aria-pressed={!categoryId}
-                  onClick={() => updateFilters({ category: "" })}
-                >
-                  All products
-                </button>
-                {categories.map((item) => (
-                  <button
-                    type="button"
-                    key={item.id}
-                    className={categoryId === item.id ? "active" : ""}
-                    aria-pressed={categoryId === item.id}
-                    onClick={() => updateFilters({ category: item.id })}
-                  >
-                    {item.name}
-                  </button>
-                ))}
+                  onChange={(value) => updateFilters({ sort: value === DEFAULT_SORT ? "" : value })}
+                />
               </div>
 
               <span className="shop-count" aria-live="polite">

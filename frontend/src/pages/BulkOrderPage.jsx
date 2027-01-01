@@ -1,88 +1,59 @@
-import { useEffect, useMemo } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { BadgePercent, Building2, Palette, Receipt, Truck } from "lucide-react";
+import { useEffect } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { PenTool, ShoppingBag } from "lucide-react";
 
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
-import BulkOrderForm, { BULK_MIN_QUANTITY } from "../components/quote/BulkOrderForm";
-import { useGstInvoices, useProduct } from "../queries/catalog";
-
-import "../styles/quote.css";
+import BulkCustom from "../components/bulk/BulkCustom";
+import BulkProducts from "../components/bulk/BulkProducts";
+import { BULK_MIN_QUANTITY } from "../components/bulk/bulkOrder";
 import { CONTACT_WHATSAPP, WHATSAPP_NUMBER } from "../data/contact";
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+import "../styles/bulk-order.css";
 
-const BENEFITS = [
-  { icon: BadgePercent, title: "Bulk pricing", text: "Lower prices per piece as the quantity grows." },
-  { icon: Palette, title: "Your branding", text: "Custom colours, logos and packaging for gifts and events." },
-  { icon: Receipt, title: "Invoice included", text: "Every order comes with an invoice for your records.", gstTitle: "GST invoice", gstText: "Add your GSTIN and we invoice your business." },
-  { icon: Truck, title: "Delivered to you", text: "We deliver ourselves, or by courier for other cities." },
+const DIVISIONS = [
+  { to: "/bulk-order", icon: ShoppingBag, title: "Shop products", text: "Choose from our shop and get the bulk offer" },
+  { to: "/bulk-order/custom", icon: PenTool, title: "Customised products", text: "Upload a design, describe it, or send a photo or video" },
 ];
 
+// /bulk-order: shop products in bulk. /bulk-order/custom: made to the customer's design.
 export default function BulkOrderPage() {
-  const [searchParams] = useSearchParams();
-  const gstInvoices = useGstInvoices();
-  const productId = searchParams.get("product");
-  // Opened from a product page: prefill that product (usually already cached).
-  const isProductId = UUID_PATTERN.test(productId || "");
-  const productQuery = useProduct(productId, { enabled: isProductId });
-  const found = productQuery.data?.data;
-  const product = useMemo(
-    () => (found?.id ? { id: found.id, name: found.name } : null),
-    [found?.id, found?.name]
-  );
-  const loadingProduct = isProductId && productQuery.isPending;
+  const { pathname } = useLocation();
+  const custom = pathname.replace(/\/$/, "") === "/bulk-order/custom";
 
   useEffect(() => {
-    document.title = "Bulk Orders | JP Smart Tech Labs";
-  }, []);
+    document.title = `${custom ? "Customised Bulk Orders" : "Bulk Orders"} | JP Smart Tech Labs`;
+  }, [custom]);
 
   return (
     <>
       <Navbar />
 
-      <main className="quote-page bulk-page">
-        <section className="quote-page-intro">
-          <span className="quote-page-eyebrow">For businesses, schools and events</span>
-          <h1>
-            Bulk <span>orders</span>
-          </h1>
-          <p>
-            Need {BULK_MIN_QUANTITY} or more pieces of a product, or a custom part in volume? Tell us
-            what you need and we&apos;ll send a quotation with bulk pricing. For a one-off custom
-            print, use <Link to="/quote">Request a Quote</Link>.
-          </p>
+      <main className="bulk-page">
+        <header className="bulk-head">
+          <div>
+            <h1>Bulk orders</h1>
+            <p>
+              {BULK_MIN_QUANTITY} pieces or more, for businesses, schools and events. Send your request and we reply
+              with a quotation. Prefer to talk? WhatsApp{" "}
+              <a href={CONTACT_WHATSAPP} target="_blank" rel="noopener noreferrer">{WHATSAPP_NUMBER}</a>.
+            </p>
+          </div>
 
-          <ul className="quote-page-steps">
-            {BENEFITS.map(({ icon: Icon, title, text, gstTitle, gstText }) => (
-              <li key={title}>
-                <Icon size={20} aria-hidden="true" />
-                <div>
-                  <strong>{(gstInvoices && gstTitle) || title}</strong>
-                  <span>{(gstInvoices && gstText) || text}</span>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <nav className="bulk-divisions" aria-label="Kind of bulk order">
+            {DIVISIONS.map(({ to, icon: Icon, title, text }) => {
+              const active = (to === "/bulk-order/custom") === custom;
+              return (
+                <Link key={to} to={to} className={active ? "active" : ""} aria-current={active ? "page" : undefined}>
+                  <Icon size={22} aria-hidden="true" />
+                  <span><strong>{title}</strong><small>{text}</small></span>
+                </Link>
+              );
+            })}
+          </nav>
+        </header>
 
-          <p className="bulk-page-note">
-            <Building2 size={16} aria-hidden="true" />
-            <span>
-              Prefer to talk? WhatsApp us on{" "}
-              <a href={CONTACT_WHATSAPP} target="_blank" rel="noopener noreferrer">
-                {WHATSAPP_NUMBER}
-              </a>.
-            </span>
-          </p>
-        </section>
-
-        <section className="quote-page-form">
-          {loadingProduct ? (
-            <p className="bulk-page-loading">Loading product...</p>
-          ) : (
-            <BulkOrderForm product={product} />
-          )}
-        </section>
+        {custom ? <BulkCustom /> : <BulkProducts />}
       </main>
 
       <Footer />

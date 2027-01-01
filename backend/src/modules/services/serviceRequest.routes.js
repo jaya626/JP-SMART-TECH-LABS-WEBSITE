@@ -1,6 +1,6 @@
 const express = require("express");
 const rateLimit = require("express-rate-limit");
-const { param } = require("express-validator");
+const { body, param } = require("express-validator");
 
 const authenticate = require("../../middleware/authenticate");
 const authorize = require("../../middleware/authorize");
@@ -45,6 +45,62 @@ router.get(
         try {
             const data = await getCustomerRequestInvoice(req.supabase, req.user.id, req.params.requestId);
             res.status(200).json({ success: true, message: "Bill ready", data });
+        } catch (error) {
+            next(error);
+        }
+    }
+);
+
+// GET /api/v1/service-requests/:requestId/quotation: once the price is sent
+router.get(
+    "/:requestId/quotation",
+    param("requestId").isUUID().withMessage("Invalid request"),
+    validateRequest,
+    async (req, res, next) => {
+        try {
+            const data = await getCustomerRequestInvoice(req.supabase, req.user.id, req.params.requestId, { quotation: true });
+            res.status(200).json({ success: true, message: "Quotation ready", data });
+        } catch (error) {
+            next(error);
+        }
+    }
+);
+
+const answerLimiter = rateLimit({
+    windowMs: 60 * 60 * 1000,
+    limit: 60,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { success: false, message: "Too many tries. Please try again later." }
+});
+
+// POST /api/v1/service-requests/:requestId/accept: the quotation goes into the cart
+router.post(
+    "/:requestId/accept",
+    answerLimiter,
+    param("requestId").isUUID().withMessage("Invalid request"),
+    validateRequest,
+    async (req, res, next) => {
+        try {
+            const data = await service.respondToQuotation(req.supabase, req.params.requestId, { accept: true });
+            res.status(200).json({ success: true, message: "Added to your cart", data });
+        } catch (error) {
+            next(error);
+        }
+    }
+);
+
+// POST /api/v1/service-requests/:requestId/changes: { message }
+router.post(
+    "/:requestId/changes",
+    answerLimiter,
+    param("requestId").isUUID().withMessage("Invalid request"),
+    body("message").isString().trim().isLength({ min: 1, max: 1000 }).withMessage("Tell us what to change (up to 1000 characters)"),
+    validateRequest,
+    async (req, res, next) => {
+        try {
+            const data = await service.respondToQuotation(req.supabase, req.params.requestId, { accept: false, message: req.body.message });
+            res.status(200).json({ success: true, message: "Your message has been sent", data });
         } catch (error) {
             next(error);
         }

@@ -21,6 +21,15 @@ const updateProfileValidator = [
         .matches(INDIAN_MOBILE)
         .withMessage(PHONE_MESSAGE),
 
+    body("organisation")
+        .optional({ values: "null" })
+        .isString()
+        .withMessage("Organisation must be text")
+        .bail()
+        .trim()
+        .isLength({ max: 150 })
+        .withMessage("Organisation must be at most 150 characters"),
+
     validateRequest
 ];
 

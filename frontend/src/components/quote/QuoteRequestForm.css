@@ -75,22 +75,6 @@
   margin: 0;
 }
 
-.quote-file-picker {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  border: 1px dashed var(--jp-blue);
-  border-radius: 10px;
-  cursor: pointer;
-  font-weight: 600;
-  color: var(--jp-heading);
-}
-
-.quote-file-picker input {
-  display: none;
-}
-
 .quote-link {
   border: 0;
   background: none;
@@ -241,4 +225,92 @@
   display: flex;
   align-items: center;
   gap: 6px;
+}
+
+/* Photos, videos and design files to send along */
+.quote-references { display: grid; gap: 10px; }
+
+.quote-drop {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  border: 1.5px dashed var(--jp-border-strong);
+  border-radius: 12px;
+  background: var(--jp-surface-soft);
+  color: var(--jp-heading);
+  cursor: pointer;
+}
+.quote-drop:hover,
+.quote-drop.is-dragging { border-color: var(--jp-blue); background: var(--jp-surface-muted); }
+.quote-drop:focus-within { outline: 2px solid var(--jp-blue); outline-offset: 2px; }
+.quote-drop.is-disabled { opacity: 0.55; cursor: not-allowed; }
+.quote-drop > svg { flex-shrink: 0; color: var(--jp-blue-text); }
+.quote-drop > span { display: grid; gap: 3px; font-size: 14px; }
+.quote-drop small { color: var(--jp-muted); font-size: 12px; font-weight: 500; line-height: 1.45; }
+.quote-drop input { position: absolute; width: 1px; height: 1px; padding: 0; opacity: 0; pointer-events: none; }
+
+.quote-chosen { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.quote-chosen li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px 6px 12px;
+  border: 1px solid var(--jp-border);
+  border-radius: 10px;
+  color: var(--jp-heading);
+  font-size: 13px;
+}
+.quote-chosen svg { flex-shrink: 0; }
+.quote-chosen strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quote-chosen span { color: var(--jp-muted); font-size: 12px; font-weight: 500; }
+.quote-chosen button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--jp-muted);
+  cursor: pointer;
+}
+.quote-chosen button:hover { background: var(--jp-surface-muted); color: var(--jp-danger); }
+
+/* Type of service */
+.quote-services {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.quote-services legend { margin-bottom: 6px; padding: 0; color: var(--jp-heading); font-size: 13px; font-weight: 700; }
+.quote-services label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border: 1px solid var(--jp-border);
+  border-radius: 10px;
+  background: var(--jp-surface-soft);
+  color: var(--jp-text);
+  font-size: 14px;
+  cursor: pointer;
+}
+.quote-services input { flex-shrink: 0; width: 16px; height: 16px; margin: 0; accent-color: var(--jp-primary-fill); }
+.quote-services label:has(:checked) {
+  border-color: var(--jp-primary);
+  background: rgba(var(--jp-primary-rgb), 0.07);
+  color: var(--jp-heading);
+  font-weight: 700;
+}
+.quote-services label:focus-within { outline: 2px solid var(--jp-blue); outline-offset: 2px; }
+.quote-field textarea.quote-notes { min-height: 62px; }
+
+@media (max-width: 560px) {
+  .quote-services { grid-template-columns: 1fr; }
 }

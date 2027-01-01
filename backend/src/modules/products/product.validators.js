@@ -32,7 +32,7 @@ const PRODUCT_STATUSES = ["draft", "active", "archived"];
 // PRODUCT LIST SORT OPTIONS
 // ==========================================
 
-const PRODUCT_SORT_OPTIONS = ["newest", "price_asc", "price_desc", "name_asc"];
+const PRODUCT_SORT_OPTIONS = ["newest", "oldest", "price_asc", "price_desc", "name_asc", "name_desc"];
 
 // ==========================================
 // SELLER DETAIL FIELDS (create and update)
@@ -261,7 +261,7 @@ const updateProductValidator = [
         .optional()
         .trim()
         .isLength({ min: 2, max: 100 })
-        .withMessage("Invalid SKU"),
+        .withMessage("Invalid Product ID"),
 
     body("basePricePaise")
         .optional()

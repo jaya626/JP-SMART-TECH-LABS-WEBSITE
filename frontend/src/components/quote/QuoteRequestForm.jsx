@@ -5,12 +5,9 @@ import { CircleCheck, FileUp, Send } from "lucide-react";
 import "./QuoteRequestForm.css";
 
 import { getApiErrorMessage, getAuthSession, isSignedIn } from "../../services/api";
-import {
-  MAX_QUOTE_FILE_BYTES,
-  QUOTE_FILE_EXTENSIONS,
-  submitQuoteRequest,
-} from "../../services/quoteService";
+import { submitQuoteRequest } from "../../services/quoteService";
 import { isTotalTooLarge, TOTAL_UPLOAD_MESSAGE } from "../../utils/uploadLimits";
+import ReferenceFiles from "./ReferenceFiles";
 
 const SERVICES = [
   ["3d-model-printing", "3D model printing"],
@@ -29,16 +26,14 @@ const todayIso = () => new Date().toISOString().slice(0, 10);
 /**
  * Sends a custom print request to the seller's Custom Studio.
  *
- * attachedFile: a File already chosen elsewhere.
- * attachedFiles: several Files (the customise page), sent together.
+ * attachedFiles: Files chosen elsewhere (the customise page). Without them the
+ *   customer can add photos, videos and design files here.
  * getPicture: draws a JPG of the models for the bill (the customise page).
  * defaults: prefilled fields (material, colour, quantity, print settings,
  *   and "parts": JSON with each file's settings and Bambu figures).
  */
 export default function QuoteRequestForm({
-  attachedFile = null,
   attachedFiles = null,
-  allowFileUpload = true,
   getPicture = null,
   defaults = {},
   onSubmitted,
@@ -57,7 +52,7 @@ export default function QuoteRequestForm({
     requiredDate: "",
     budgetRupees: "",
   });
-  const [file, setFile] = useState(attachedFile);
+  const [files, setFiles] = useState([]);
   const [errors, setErrors] = useState({});
   const [message, setMessage] = useState("");
   const [progress, setProgress] = useState(0);
@@ -69,27 +64,6 @@ export default function QuoteRequestForm({
     setErrors((current) => ({ ...current, [field]: "" }));
   };
 
-  const chooseFile = (event) => {
-    const chosen = event.target.files?.[0] || null;
-    event.target.value = "";
-    if (!chosen) return;
-
-    const extension = chosen.name.slice(chosen.name.lastIndexOf(".")).toLowerCase();
-
-    if (!QUOTE_FILE_EXTENSIONS.includes(extension)) {
-      setErrors((current) => ({ ...current, file: "Upload an STL, OBJ, 3MF, STEP, ZIP, PDF or image file." }));
-      return;
-    }
-
-    if (chosen.size > MAX_QUOTE_FILE_BYTES) {
-      setErrors((current) => ({ ...current, file: "The file must be 20 MB or smaller." }));
-      return;
-    }
-
-    setErrors((current) => ({ ...current, file: "" }));
-    setFile(chosen);
-  };
-
   const validate = () => {
     const next = {};
     const quantity = Number(fields.quantity);
@@ -99,7 +73,6 @@ export default function QuoteRequestForm({
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 1000) next.quantity = "Quantity must be 1 to 1000.";
     if (fields.requiredDate && fields.requiredDate < todayIso()) next.requiredDate = "Pick today or a later date.";
     if (fields.budgetRupees !== "" && !(Number(fields.budgetRupees) >= 0)) next.budgetRupees = "Enter a valid amount.";
-    if (file && file.size > MAX_QUOTE_FILE_BYTES) next.file = "The file must be 20 MB or smaller.";
     if (attachedFiles?.length && isTotalTooLarge(attachedFiles)) next.file = TOTAL_UPLOAD_MESSAGE;
 
     return next;
@@ -136,7 +109,7 @@ export default function QuoteRequestForm({
           estimatePaise: defaults.estimatePaise,
           parts: defaults.parts,
         },
-        attachedFiles?.length ? attachedFiles : file,
+        attachedFiles?.length ? attachedFiles : files.length ? files : null,
         setProgress,
         picture
       );
@@ -206,11 +179,13 @@ export default function QuoteRequestForm({
   const errorText = (field) =>
     errors[field] ? <small className="quote-error" role="alert">{errors[field]}</small> : null;
 
+  const attached = Boolean(attachedFiles?.length);
+
   return (
     <form className="quote-form" onSubmit={handleSubmit} noValidate>
       <div className="quote-grid">
         <label className="quote-field quote-span-2">
-          <span>Project title</span>
+          <span>Project title *</span>
           <input
             value={fields.title}
             onChange={update("title")}
@@ -223,12 +198,12 @@ export default function QuoteRequestForm({
         </label>
 
         <label className="quote-field quote-span-2">
-          <span>What do you need?</span>
+          <span>What do you need? *</span>
           <textarea
             value={fields.description}
             onChange={update("description")}
             maxLength={2000}
-            rows={4}
+            rows={attached ? 4 : 5}
             placeholder="Size, use, finish, strength or anything else we should know"
             aria-invalid={Boolean(errors.description)}
             disabled={isSending}
@@ -236,17 +211,29 @@ export default function QuoteRequestForm({
           {errorText("description")}
         </label>
 
-        <label className="quote-field">
-          <span>Service</span>
-          <select value={fields.service} onChange={update("service")} disabled={isSending}>
+        {attached ? (
+          <label className="quote-field">
+            <span>Service</span>
+            <select value={fields.service} onChange={update("service")} disabled={isSending}>
+              {SERVICES.map(([value, label]) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <fieldset className="quote-services quote-span-2" disabled={isSending}>
+            <legend>Type of service</legend>
             {SERVICES.map(([value, label]) => (
-              <option key={value} value={value}>{label}</option>
+              <label key={value}>
+                <input type="radio" name="service" value={value} checked={fields.service === value} onChange={update("service")} />
+                <span>{label}</span>
+              </label>
             ))}
-          </select>
-        </label>
+          </fieldset>
+        )}
 
         <label className="quote-field">
-          <span>Quantity</span>
+          <span>Quantity *</span>
           <input
             type="number"
             min={1}
@@ -272,34 +259,38 @@ export default function QuoteRequestForm({
           {errorText("requiredDate")}
         </label>
 
-        <label className="quote-field">
-          <span>Budget in ₹ (optional)</span>
-          <input
-            type="number"
-            min={0}
-            step="1"
-            value={fields.budgetRupees}
-            onChange={update("budgetRupees")}
-            aria-invalid={Boolean(errors.budgetRupees)}
-            disabled={isSending}
-          />
-          {errorText("budgetRupees")}
-        </label>
+        {attached && (
+          <label className="quote-field">
+            <span>Budget in ₹ (optional)</span>
+            <input
+              type="number"
+              min={0}
+              step="1"
+              value={fields.budgetRupees}
+              onChange={update("budgetRupees")}
+              aria-invalid={Boolean(errors.budgetRupees)}
+              disabled={isSending}
+            />
+            {errorText("budgetRupees")}
+          </label>
+        )}
 
         <label className="quote-field quote-span-2">
           <span>Notes (optional)</span>
-          <input
+          <textarea
+            className="quote-notes"
             value={fields.notes}
             onChange={update("notes")}
             maxLength={1000}
+            rows={2}
             placeholder="Colour, finish, delivery details"
             disabled={isSending}
           />
         </label>
       </div>
 
-      <div className="quote-file">
-        {attachedFiles?.length ? (
+      {attached ? (
+        <div className="quote-file">
           <ul className="quote-file-list">
             {attachedFiles.map((item, index) => (
               <li key={`${item.name}-${index}`}>
@@ -307,29 +298,14 @@ export default function QuoteRequestForm({
               </li>
             ))}
           </ul>
-        ) : file ? (
-          <p>
-            <FileUp size={16} /> <strong>{file.name}</strong> ({formatSize(file.size)})
-            {allowFileUpload && !attachedFile && (
-              <button type="button" className="quote-link" onClick={() => setFile(null)} disabled={isSending}>
-                Remove
-              </button>
-            )}
-          </p>
-        ) : allowFileUpload ? (
-          <label className="quote-file-picker">
-            <FileUp size={16} />
-            Attach a design file (optional, up to 20 MB)
-            <input
-              type="file"
-              accept={QUOTE_FILE_EXTENSIONS.join(",")}
-              onChange={chooseFile}
-              disabled={isSending}
-            />
-          </label>
-        ) : null}
-        {errorText("file")}
-      </div>
+          {errorText("file")}
+        </div>
+      ) : (
+        <div className="quote-field">
+          <span>Reference files (optional)</span>
+          <ReferenceFiles files={files} onChange={setFiles} disabled={isSending} />
+        </div>
+      )}
 
       {message && <p className="quote-message" role="alert">{message}</p>}
 
@@ -341,7 +317,7 @@ export default function QuoteRequestForm({
         )}
         <button type="submit" className="quote-primary" disabled={isSending}>
           <Send size={16} />
-          {isSending ? ((file || attachedFiles?.length) && progress < 100 ? `Uploading ${progress}%` : "Sending...") : "Send request"}
+          {isSending ? ((files.length || attachedFiles?.length) && progress < 100 ? `Uploading ${progress}%` : "Sending...") : "Send request"}
         </button>
       </div>
     </form>

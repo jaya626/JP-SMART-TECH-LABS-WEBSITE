@@ -1,0 +1,128 @@
+/* The quotation being written, on white paper like its PDF in both themes */
+.quotation-loading,
+.quotation-editor {
+  width: min(100%, 1120px);
+  border: 1px solid var(--jp-border);
+  border-radius: 18px;
+  background: var(--jp-surface);
+  color: var(--jp-text);
+}
+.quotation-loading { display: grid; justify-items: center; gap: 16px; padding: 60px 20px; }
+.quotation-loading p { display: flex; align-items: center; gap: 10px; margin: 0; }
+.quotation-spin { animation: quotationSpin 0.9s linear infinite; }
+@keyframes quotationSpin { to { transform: rotate(360deg); } }
+
+.quotation-bar { padding: 18px 22px; }
+.quotation-bar h1 { margin: 0 0 4px; color: var(--jp-heading); font-size: 20px; }
+.quotation-bar span { color: var(--jp-muted); font-size: 13px; }
+.quotation-asked { margin: 0 22px 16px; padding: 12px 14px; border-radius: 10px; background: #ffedd5; color: #7c2d12; font-size: 14px; white-space: pre-wrap; }
+
+.quotation-paper {
+  --ink: #0b1b2e;
+  --line: #c5ccd5;
+  --orange: #c84a00;
+  margin: 0 22px;
+  padding: 28px;
+  border: 1px solid var(--line);
+  background: #fff;
+  color: var(--ink);
+  font-size: 14px;
+}
+.quotation-paper header { display: flex; align-items: center; gap: 14px; }
+.quotation-paper header img { height: 44px; }
+.quotation-paper header b { padding-left: 14px; border-left: 2px solid var(--line); font-size: 20px; font-style: italic; letter-spacing: 0.02em; }
+.quotation-paper h2 { width: fit-content; margin: 18px 0 20px; padding-bottom: 4px; border-bottom: 4px solid #f06a0a; color: var(--ink); font-size: 30px; font-style: italic; font-weight: 800; }
+
+.quotation-paper input,
+.quotation-paper textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 9px;
+  border: 1px solid #aab2bc;
+  border-radius: 7px;
+  /* White paper in the dark theme too, which colours every input */
+  background-color: #fffdf8 !important;
+  color: var(--ink) !important;
+  font: inherit;
+  color-scheme: light;
+}
+.quotation-paper input:focus,
+.quotation-paper textarea:focus { outline: 2px solid #f06a0a; outline-offset: 0; }
+.quotation-paper textarea { resize: vertical; line-height: 1.5; }
+
+.quotation-boxes { display: grid; grid-template-columns: 1.15fr 1fr; gap: 18px; }
+.quotation-boxes section { overflow: hidden; border: 1.5px solid var(--line); border-radius: 10px; }
+.quotation-boxes h3,
+.quotation-tab { display: block; width: fit-content; margin: 0; padding: 8px 16px; border-radius: 0 0 10px 0; background: var(--orange); color: #fff; font-size: 14px; font-weight: 700; }
+.quotation-boxes .navy h3 { background: #12294a; }
+.quotation-boxes dl { margin: 0; padding: 10px 16px 14px; }
+.quotation-boxes dl div { display: grid; grid-template-columns: 110px 1fr; align-items: center; gap: 10px; padding: 5px 0; }
+.quotation-paper dt { color: #54606e; }
+.quotation-paper dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+
+.quotation-lines { margin-top: 20px; border: 1.5px solid var(--line); border-radius: 10px; overflow: hidden; }
+.quotation-line {
+  display: grid;
+  grid-template-columns: 74px minmax(150px, 1fr) 110px 72px 88px 108px 96px 34px;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border-top: 1px solid var(--line);
+}
+.quotation-line.head { border-top: 0; background: #12294a; color: #fff; font-size: 12.5px; font-weight: 700; }
+.quotation-line.head span:nth-child(7) { text-align: right; }
+.quotation-line label > span,
+.quotation-line .cell-total > span { display: none; }
+.cell-picture { display: grid; justify-items: center; gap: 3px; }
+.cell-picture label { position: relative; display: grid; place-items: center; width: 62px; height: 52px; overflow: hidden; border: 1.5px dashed #aab2bc; border-radius: 8px; color: #54606e; cursor: pointer; }
+.cell-picture label.has-picture { border-style: solid; }
+.cell-picture label:focus-within { outline: 2px solid #f06a0a; }
+.cell-picture img { width: 100%; height: 100%; object-fit: contain; }
+.quotation-paper .cell-picture input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.cell-picture button,
+.cell-remove button { border: 0; background: none; color: #a11; font: inherit; font-size: 12px; cursor: pointer; }
+.cell-remove button { display: grid; place-items: center; width: 34px; height: 34px; }
+.cell-remove button:disabled { opacity: 0.3; cursor: not-allowed; }
+.cell-total { text-align: right; overflow-wrap: anywhere; }
+
+.quotation-add { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 9px 14px; border: 1.5px dashed #aab2bc; border-radius: 9px; background: none; color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+.quotation-add:hover { border-color: var(--ink); }
+
+.quotation-end { display: grid; grid-template-columns: 1fr 340px; align-items: start; gap: 24px; margin-top: 22px; }
+.quotation-end textarea { margin-top: 10px; }
+.quotation-end small { color: #54606e; }
+.quotation-tab { border-radius: 10px; }
+.quotation-end dl { overflow: hidden; margin: 0; border: 1.5px solid var(--line); border-radius: 10px; }
+.quotation-end dl div { display: grid; grid-template-columns: 1fr 120px; align-items: center; gap: 10px; padding: 9px 14px; border-top: 1px solid var(--line); }
+.quotation-end dl div:first-child { border-top: 0; }
+.quotation-end dd { text-align: right; }
+.quotation-end dd input { text-align: right; }
+.quotation-end .grand { background: #ffd2a3; font-size: 18px; }
+.quotation-end .grand dt { color: var(--ink); font-weight: 800; }
+
+.quotation-message { display: grid; gap: 8px; margin: 18px 22px 0; color: var(--jp-heading); font-size: 14px; font-weight: 600; }
+.quotation-message textarea { padding: 10px 12px; border: 1px solid var(--jp-border); border-radius: 10px; background: var(--jp-surface); color: var(--jp-text); font: inherit; font-weight: 400; resize: vertical; }
+.quotation-actions { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 18px; padding: 14px 22px; border-top: 1px solid var(--jp-border); border-radius: 0 0 18px 18px; background: var(--jp-surface); }
+.quotation-actions p { flex: 1 1 260px; margin: 0; color: var(--jp-danger); font-size: 14px; font-weight: 600; }
+
+@media (max-width: 860px) {
+  .quotation-bar, .quotation-actions { padding-inline: 16px; }
+  .quotation-paper { margin: 0; padding: 18px 14px; border-inline: 0; }
+  .quotation-message, .quotation-asked { margin-inline: 16px; }
+  .quotation-boxes, .quotation-end { grid-template-columns: minmax(0, 1fr); }
+  .quotation-line.head { display: none; }
+  .quotation-line { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+  .quotation-line label > span,
+  .quotation-line .cell-total > span { display: block; margin-bottom: 3px; color: #54606e; font-size: 12px; font-weight: 400; }
+  .quotation-line:nth-child(2) { border-top: 0; }
+  .cell-picture { grid-column: span 2; }
+  .cell-name { grid-column: span 4; }
+  .cell-material { grid-column: span 3; }
+  .cell-quantity { grid-column: span 3; }
+  .cell-weight { grid-column: span 3; }
+  .cell-price { grid-column: span 3; }
+  .cell-total { grid-column: span 5; text-align: left; }
+  .quotation-line .cell-total > span { display: inline; margin-right: 8px; }
+  .quotation-actions button { flex: 1 1 140px; justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) { .quotation-spin { animation: none; } }

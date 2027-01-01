@@ -4,6 +4,7 @@ import { Loader2, RefreshCw } from "lucide-react";
 
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
+import PageScene from "../components/common/PageScene";
 import GalleryGrid from "../components/gallery/GalleryGrid";
 import GalleryLightbox from "../components/gallery/GalleryLightbox";
 import { useProducts } from "../queries/catalog";
@@ -80,7 +81,8 @@ export default function GalleryPage() {
       <Navbar />
 
       <main className="gallery-page">
-        <section className="gallery-hero page-band jp-grid-band">
+        <section className="gallery-hero page-band jp-scene-band">
+          <PageScene name="gallery" />
           <div className="gallery-hero-inner">
             <nav className="page-breadcrumb" aria-label="Breadcrumb">
               <Link to="/">Home</Link> <span aria-hidden="true">/</span> <span>Gallery</span>

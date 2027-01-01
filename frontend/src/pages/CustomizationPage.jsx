@@ -17,7 +17,7 @@ export default function CustomizationPage() {
     <>
       <Navbar />
       <main>
-        <CustomizationSection headingLevel={1} fitScreen />
+        <CustomizationSection headingLevel={1} fitScreen showGuide />
       </main>
       <Footer />
     </>

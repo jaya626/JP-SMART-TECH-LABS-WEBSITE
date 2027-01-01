@@ -4,6 +4,9 @@ import "../../styles/customization-fields.css";
 // The customer's own details on a cart, checkout or order line.
 export default function CustomizationDetails({ customization }) {
   const items = customizationItems(customization);
+  if (customization?.quotation) {
+    return <p className="customization-quotation">From quotation {customization.quotation.requestNumber}</p>;
+  }
   if (items.length === 0) return null;
 
   return (

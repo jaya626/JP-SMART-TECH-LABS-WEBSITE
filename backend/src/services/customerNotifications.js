@@ -20,21 +20,25 @@ const bell = createBell({
     order_delivered: "orders",
     order_cancelled: "orders",
     refund_processed: "orders",
+    service_request_updated: "requests",
     offer: "offers"
 });
 
-// One order update in the customer's bell. Throws; callers log it.
-const saveOrderUpdate = async (userId, type, { title, message, orderId }) => {
+// One update in the customer's bell. Throws; callers log it.
+const saveUpdate = async (userId, type, { title, message, referenceType, referenceId }) => {
     const { error } = await supabaseAdmin.from("notifications").insert({
         user_id: userId,
         notification_type: type,
         title,
         message,
-        reference_type: orderId ? "order" : null,
-        reference_id: orderId || null
+        reference_type: referenceId ? referenceType : null,
+        reference_id: referenceId || null
     });
     if (error) throw error;
 };
+
+const saveOrderUpdate = (userId, type, { orderId, ...update }) =>
+    saveUpdate(userId, type, { ...update, referenceType: "order", referenceId: orderId });
 
 // ------------------------------------------
 // Offers: what the customer wants
@@ -174,6 +178,7 @@ const sendOffer = async (offer, channels, apiUrl) => {
 module.exports = {
     listNotifications: bell.listNotifications,
     markRead: bell.markRead,
+    saveUpdate,
     saveOrderUpdate,
     getPreferences,
     savePreferences,

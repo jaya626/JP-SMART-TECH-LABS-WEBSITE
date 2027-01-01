@@ -1,8 +1,10 @@
 const { supabaseAdmin } = require("../../database/supabase");
+const { ordersOfRequests } = require("../services/requestOrders");
 const ApiError = require("../../utils/ApiError");
 const { fail, requireRow, getProfilesByIds, customerName } = require("./seller.helpers");
 const { withMediaUrls } = require("../products/review-media");
 const { describeRequest } = require("../contact/contact.service");
+const quotations = require("./seller.quotation.service");
 
 // ==========================================
 // COUPONS
@@ -329,10 +331,14 @@ const listCustomRequests = async (supabase) => {
 
     if (error) fail(error, "Unable to load custom requests");
 
-    const profiles = await getProfilesByIds((data || []).map((request) => request.user_id));
+    const [profiles, orders] = await Promise.all([
+        getProfilesByIds((data || []).map((request) => request.user_id)),
+        ordersOfRequests(supabase, (data || []).map((request) => request.id))
+    ]);
 
     return (data || []).map((request) => ({
         ...request,
+        order: orders[request.id] || null,
         customer: {
             name: customerName(profiles[request.user_id]),
             email: profiles[request.user_id]?.email || null,
@@ -354,6 +360,8 @@ const REQUEST_TRANSITIONS = {
 };
 
 const updateCustomRequest = async (supabase, userId, requestId, input) => {
+    if (input.quotation !== undefined) return quotations.send(supabase, userId, requestId, input.quotation);
+
     const { data: existing, error: readError } = await supabase
         .from("service_requests")
         .select("id, status, requirements")
@@ -368,27 +376,22 @@ const updateCustomRequest = async (supabase, userId, requestId, input) => {
 
     if (input.status !== undefined && input.status !== existing.status) {
         const allowed = REQUEST_TRANSITIONS[existing.status] || [];
+        if (input.status === "quoted") {
+            throw new ApiError(400, "Write the quotation first.");
+        }
         if (!allowed.includes(input.status)) {
             throw new ApiError(400, `A ${existing.status.replace(/_/g, " ")} request cannot be moved to ${input.status.replace(/_/g, " ")}.`);
         }
 
+        // The order of an accepted quotation moves its request along.
+        const order = (await ordersOfRequests(supabase, [requestId]))[requestId];
+        if (order) throw new ApiError(400, `This request became order ${order.order_number}. Update that order instead.`);
+
         row.status = input.status;
-        if (input.status === "quoted") row.quoted_at = now;
         if (input.status === "completed") row.completed_at = now;
         if (input.status === "rejected" && !input.rejectionReason) {
             throw new ApiError(400, "Give a reason when rejecting a request.");
         }
-    }
-
-    if (input.quotation !== undefined) {
-        const { printCostPaise = 0, materialCostPaise = 0, deliveryChargePaise = 0, validUntil = null } = input.quotation;
-        row.quoted_price_paise = printCostPaise + materialCostPaise + deliveryChargePaise;
-        row.requirements = {
-            ...(existing.requirements || {}),
-            quotation: { printCostPaise, materialCostPaise, deliveryChargePaise, validUntil }
-        };
-
-        if ((row.status || existing.status) === "quoted" && !row.quoted_at) row.quoted_at = now;
     }
 
     if (input.sellerNotes !== undefined) row.seller_notes = input.sellerNotes || null;

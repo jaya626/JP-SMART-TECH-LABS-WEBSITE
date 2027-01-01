@@ -745,7 +745,7 @@ function SellerOrders() {
                     disabled={Boolean(documentBusy)}
                   >
                     {documentBusy === "invoice" ? <Loader2 size={16} className="orders-spin" /> : <FileText size={16} />}
-                    Download invoice
+                    Download bill
                   </button>
                   <button
                     type="button"
@@ -816,10 +816,13 @@ function SellerOrders() {
                     <div className="orders-product-info">
                       <strong>{item.name}</strong>
                       <span>
-                        {[item.sku, item.material].filter(Boolean).join(" · ")}
+                        {[item.sku && `Product ID: ${item.sku}`, item.material].filter(Boolean).join(" · ")}
                         {item.sku || item.material ? " · " : ""}
                         Qty: {item.quantity} × {formatCurrency(item.unitPaise)}
                       </span>
+                      {item.customization?.quotation && (
+                        <span>From quotation {item.customization.quotation.requestNumber} (Custom Studio)</span>
+                      )}
                     </div>
 
                     <strong className="orders-product-price">

@@ -1,56 +1,51 @@
 /* ==========================================
-   REQUEST A QUOTE PAGE
+   REQUEST A QUOTATION PAGE
 ========================================== */
 .quote-page {
-  max-width: 1180px;
+  max-width: 1120px;
   margin: 0 auto;
-  padding: calc(76px + clamp(32px, 5vw, 64px)) clamp(16px, 4vw, 24px) 64px;
+  padding: calc(76px + clamp(28px, 4vw, 48px)) clamp(16px, 4vw, 24px) 64px;
+  color: var(--jp-text);
+}
+
+.quote-page-intro { margin-bottom: 24px; }
+.quote-page-intro h1 { margin: 0 0 8px; font-size: var(--jp-text-3xl); color: var(--jp-heading); }
+.quote-page-intro p { max-width: 64ch; margin: 0; line-height: 1.6; }
+
+.quote-page-columns {
   display: grid;
-  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
-  gap: 40px;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 24px;
   align-items: start;
 }
 
-.quote-page-eyebrow { color: var(--jp-accent-text); font-size: 14px; font-weight: 700; }
-.quote-page-intro h1 { margin: 10px 0 12px; font-size: var(--jp-text-3xl); color: var(--jp-heading); }
-.quote-page-intro h1 span { color: var(--jp-heading); }
-.quote-page-intro > p { color: var(--jp-text); line-height: 1.6; }
-.quote-page-intro > p a { color: var(--jp-heading); font-weight: 700; }
-
-.quote-page-steps { list-style: none; margin: 28px 0 0; padding: 0; display: grid; gap: 16px; }
-.quote-page-steps li {
-  display: flex;
-  gap: 14px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  background: var(--jp-surface-muted);
-  color: var(--jp-heading);
-}
-.quote-page-steps li div { display: grid; gap: 2px; }
-.quote-page-steps strong { color: var(--jp-heading); }
-.quote-page-steps span { color: var(--jp-text); font-size: 14px; }
-
 .quote-page-form {
-  background: var(--jp-surface);
+  padding: clamp(18px, 3vw, 28px);
   border: 1px solid var(--jp-border);
-  border-radius: 20px;
-  padding: 24px;
-  box-shadow: 0 12px 30px rgba(var(--jp-shadow-rgb), 0.06);
+  border-radius: var(--jp-radius-lg);
+  background: var(--jp-surface);
 }
+
+.quote-page-side { position: sticky; top: 128px; display: grid; gap: 20px; }
+.quote-page-side h2 { margin: 0 0 14px; font-size: 1.0625rem; color: var(--jp-heading); }
+.quote-page-steps { display: grid; gap: 18px; margin: 0; padding: 0; list-style: none; }
+.quote-page-steps li { display: flex; gap: 12px; }
+.quote-page-steps svg { flex-shrink: 0; margin-top: 2px; color: var(--jp-accent-text); }
+.quote-page-steps div { display: grid; gap: 2px; }
+.quote-page-steps strong { color: var(--jp-heading); }
+.quote-page-steps span { font-size: var(--jp-text-sm); line-height: 1.5; }
+.quote-page-links {
+  display: grid;
+  gap: 10px;
+  padding-top: 18px;
+  border-top: 1px solid var(--jp-border);
+  font-size: var(--jp-text-sm);
+  line-height: 1.5;
+}
+.quote-page-links p { margin: 0; }
+.quote-page-links a { color: var(--jp-heading); font-weight: 700; }
 
 @media (max-width: 900px) {
-  .quote-page { grid-template-columns: 1fr; gap: 28px; }
+  .quote-page-columns { grid-template-columns: minmax(0, 1fr); }
+  .quote-page-side { position: static; }
 }
-
-/* Bulk order page */
-.bulk-page-note {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 20px;
-  color: var(--jp-text);
-  font-size: 14px;
-}
-.bulk-page-note svg { flex-shrink: 0; }
-.bulk-page-note a { color: var(--jp-heading); font-weight: 700; white-space: nowrap; }
-.bulk-page-loading { color: var(--jp-text); }

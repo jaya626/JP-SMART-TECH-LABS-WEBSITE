@@ -21,8 +21,8 @@ export const keepProfileInSession = (profile) => {
   );
 };
 
-export const updateProfile = async ({ fullName, phone }) => {
-  const response = await api.patch("/account/profile", { fullName, phone });
+export const updateProfile = async ({ fullName, phone, organisation }) => {
+  const response = await api.patch("/account/profile", { fullName, phone, organisation });
   const profile = response.data.data;
   keepProfileInSession(profile);
   return profile;

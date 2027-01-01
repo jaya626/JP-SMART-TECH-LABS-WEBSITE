@@ -200,7 +200,9 @@ const SETTINGS = {
 
     // Rates and visible price lines for the customise page (STL quotes).
     custom_print_pricing: {
-        defaults: customPrintPricing.DEFAULTS,
+        // normalize fills in the defaults itself: it must see what was really saved
+        // to tell older saves apart.
+        defaults: {},
         normalize: customPrintPricing.normalize,
         sanitize: (v) => customPrintPricing.sanitize(v)
     },

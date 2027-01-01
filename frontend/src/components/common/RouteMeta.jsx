@@ -12,7 +12,7 @@ const DEFAULT_DESCRIPTION =
 // nothing added. Keep "/" the same as the tags in index.html.
 export const SEO_PAGES = {
   "/": {
-    title: "3D Printing Service in Coimbatore | JP Smart Tech Labs",
+    title: "JP Smart Tech Labs",
     description:
       "Precision 3D printing, engineering prototyping & bulk parts in Coimbatore. Upload STL/CAD files 24/7 for instant quotes in PLA, PETG, ABS, Nylon & Resin.",
   },
@@ -47,7 +47,8 @@ export const SEO_PAGES = {
 // (such as a product) can still set a more specific title afterwards.
 const PAGES = [
   ["/customize", "Customize Your 3D Print", "Upload an STL file, choose material, colour and infill, and get an instant 3D printing estimate."],
-  ["/bulk-order", "Bulk Orders", "Bulk 3D printing and product orders from 20 pieces, with business pricing and an invoice for every order."],
+  ["/bulk-order", "Bulk Orders", "Bulk 3D printing and product orders from 20 pieces, with business pricing and a bill for every order."],
+  ["/bulk-order/custom", "Customised Bulk Orders", "Custom 3D printed products in bulk, from 20 pieces: upload a design, describe your idea, or send a photo or video."],
   ["/quote", "Get a Quote", "Request a quote for custom 3D printing and automation projects."],
   ["/about", "About Us", "Meet JP Smart Tech Labs: innovate, build, automate."],
   ["/privacy-policy", "Privacy Policy", "How JP Smart Tech Labs collects, uses and protects your data."],

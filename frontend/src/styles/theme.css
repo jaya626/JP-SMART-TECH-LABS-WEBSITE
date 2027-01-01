@@ -2,9 +2,8 @@
    JP SMART TECH LABS - THEME
    Brand system: Electric Kinetic Orange (#FF5500) for main actions
    and highlights, Deep Technical Indigo (#0F172A) for type and
-   structure, Soft Technical Alabaster pages with a faint drafting
-   grid, white cards, Midnight Obsidian (#090D16) for the top bar
-   and footer. Tech Slicing Cyan = secondary links and 3D metrics,
+   structure, Soft Technical Alabaster pages, white cards, Midnight
+   Obsidian (#090D16) for the top bar and footer. Tech Slicing Cyan = secondary links and 3D metrics,
    Kinetic Volt Lime = success, Warm Sun Gold = ratings and offers.
    Small orange text uses a deeper orange (#C2410C) to stay readable.
    Every page uses these variables, so both themes change here.
@@ -80,7 +79,6 @@
   --jp-tint-rgb: 15, 23, 42;      /* indigo tints */
   --jp-gold-rgb: 245, 158, 11;    /* amber tints */
   --jp-shadow-rgb: 15, 23, 42;
-  --jp-grid-line: rgba(226, 232, 240, 0.9);
 
   /* Status */
   --jp-success: #3f6a0b;
@@ -166,7 +164,6 @@
   --jp-tint-rgb: 241, 245, 249;
   --jp-gold-rgb: 251, 191, 36;
   --jp-shadow-rgb: 0, 0, 0;
-  --jp-grid-line: rgba(51, 65, 85, 0.45);
 
   --jp-success: #a3e635;
   --jp-danger: #fb7185;
@@ -198,12 +195,165 @@
   border-color: var(--jp-border);
 }
 
-/* Drafting grid used on page header bands and the hero */
-.jp-grid-band {
-  background-color: var(--jp-bg);
-  background-image:
-    linear-gradient(var(--jp-grid-line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--jp-grid-line) 1px, transparent 1px);
-  background-size: 28px 28px;
+/* Page headers with a 3D print behind the title (components/common/PageScene) */
+.jp-scene-band {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background:
+    radial-gradient(60% 120% at 82% 60%, rgba(var(--jp-primary-rgb), 0.13), transparent 70%),
+    radial-gradient(40% 90% at 60% 0%, rgba(0, 153, 204, 0.1), transparent 70%),
+    var(--jp-bg);
+}
+
+.page-scene {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 auto;
+  width: min(54%, 860px);
+  opacity: 0;
+  transition: opacity 0.8s ease;
+  pointer-events: none;
+}
+
+.page-scene.is-ready {
+  opacity: 1;
+}
+
+.page-scene canvas {
+  display: block;
+}
+
+@media (min-width: 900px) {
+  .jp-scene-band {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 400px;
+  }
+
+  .jp-scene-band > :not(.page-scene) {
+    width: 100%;
+  }
+
+  /* The words stay clear of the print */
+  .jp-scene-band .info-lead,
+  .jp-scene-band .page-facts,
+  .jp-scene-band .shop-header-facts,
+  .jp-scene-band h1,
+  .jp-scene-band .gallery-hero-inner p,
+  .jp-scene-band p {
+    max-width: min(40rem, 50%);
+  }
+}
+
+@media (max-width: 899px) {
+  .page-scene {
+    width: 78%;
+    right: -18%;
+  }
+
+  .page-scene.is-ready {
+    opacity: 0.3;
+  }
+}
+
+/* The shop page's film: the story of an order (components/common/shopStory) */
+.page-scene--shop canvas {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 16%, #000 94%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 16%, #000 94%, transparent);
+}
+
+.page-scene-caption {
+  position: absolute;
+  z-index: 1; /* above the film */
+  left: 50%;
+  bottom: 14px;
+  display: grid;
+  gap: 7px;
+  justify-items: center;
+  padding: 8px 16px 9px;
+  border: 1px solid var(--jp-border);
+  border-radius: 12px;
+  background: var(--jp-surface);
+  color: var(--jp-heading);
+  font-size: var(--jp-text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.page-scene-caption i {
+  display: flex;
+  gap: 4px;
+}
+
+.page-scene-caption b {
+  width: 26px;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--jp-primary) calc(var(--done, 0) * 100%), var(--jp-border) 0);
+}
+
+@media (min-width: 900px) {
+  .page-scene--shop {
+    top: 76px; /* below the fixed page header */
+    width: min(51%, 860px);
+  }
+
+  /* Short, so the products are in view without scrolling */
+  .shop-header.jp-scene-band {
+    min-height: 330px;
+    padding-bottom: 18px;
+  }
+
+  .shop-header.jp-scene-band p,
+  .shop-header.jp-scene-band .shop-header-facts {
+    max-width: min(40rem, 46%);
+  }
+
+  .page-scene--shop .page-scene-caption {
+    bottom: 8px;
+    padding: 5px 12px 7px;
+    gap: 5px;
+  }
+}
+
+/* On phones the film has its own place under the words */
+@media (max-width: 899px) {
+  .shop-header.jp-scene-band {
+    display: flex;
+    flex-direction: column;
+    padding-bottom: 0;
+  }
+
+  .page-scene--shop {
+    position: relative;
+    inset: auto;
+    order: 2;
+    width: auto;
+    height: clamp(170px, 34vw, 250px);
+    margin: 14px calc(-1 * clamp(16px, 4vw, 40px)) 0;
+  }
+
+  .page-scene--shop.is-ready {
+    opacity: 1;
+  }
+
+  .page-scene--shop.is-off {
+    display: none;
+  }
+
+  .page-scene--shop canvas {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+
+  .page-scene-caption {
+    bottom: 8px;
+    padding: 5px 12px 7px;
+    gap: 5px;
+    font-size: var(--jp-text-xs, 0.75rem);
+  }
 }
 

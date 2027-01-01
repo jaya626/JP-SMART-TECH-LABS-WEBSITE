@@ -258,12 +258,12 @@ export async function downloadShippingLabelPdf(invoice) {
   invoice.items.forEach((item, index) => {
     if (stopped) return;
     const name = wrap(item.name, itemWidth, 10, "bold");
-    const detail = [item.material && `Material: ${item.material}`, item.sku && `SKU: ${item.sku}`].filter(Boolean).join("   ");
+    const detail = [item.material && `Material: ${item.material}`, item.sku && `Product ID: ${item.sku}`].filter(Boolean).join("   ");
     const rowH = 4 + name.length * 4.6 + (detail ? 4.4 : 0) + 2;
 
     if (y + rowH > BOTTOM - 6) {
       font(9, "normal", MUTED);
-      text(`+ ${invoice.items.length - index} more item(s) - see the invoice`, M + 3, y + 5);
+      text(`+ ${invoice.items.length - index} more item(s) - see the bill`, M + 3, y + 5);
       stopped = true;
       return;
     }

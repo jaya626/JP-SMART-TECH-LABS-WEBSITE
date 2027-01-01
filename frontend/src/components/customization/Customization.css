@@ -1,13 +1,13 @@
 /* =========================================
    CUSTOMISE PAGE ("Price your print")
-   Title, then two cards side by side: print options on the left,
-   upload and 3D simulation on the right. On /customize the whole
-   section fits the window (studio--fit) and only the options list
-   scrolls. Narrow screens stack the cards, simulation first.
+   One workspace, like a slicer: the files on the left, the 3D view
+   in the middle, the options and the price on the right. On
+   /customize it fits the window (studio--fit) and only the lists
+   scroll. Narrow screens stack: files, 3D view, options.
 ========================================= */
 
 .studio {
-  --studio-radius: 16px;
+  --studio-radius: 18px;
   padding: clamp(28px, 4vw, 56px) clamp(16px, 3vw, 40px);
   background: var(--jp-bg);
   color: var(--jp-text);
@@ -15,7 +15,11 @@
 }
 
 .studio-head {
-  max-width: 1440px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  max-width: 1560px;
   margin: 0 auto 16px;
 }
 
@@ -37,56 +41,116 @@
   line-height: 1.5;
 }
 
-.studio-grid {
+.studio-frame {
+  position: relative;
   display: grid;
-  grid-template-columns: minmax(340px, 0.85fr) minmax(0, 1.4fr);
-  gap: 18px;
-  max-width: 1440px;
+  grid-template-columns: minmax(0, 1fr) minmax(330px, 372px);
+  max-width: 1560px;
   /* Always fits the window below the 77px header, title included. */
-  height: clamp(420px, calc(100dvh - 77px - 120px), 760px);
+  height: clamp(460px, calc(100dvh - 77px - 120px), 800px);
   margin: 0 auto;
+  border: 1px solid var(--jp-border);
+  border-radius: var(--studio-radius);
+  background: var(--jp-surface);
+  box-shadow: 0 18px 50px rgba(var(--jp-shadow-rgb), 0.1);
+  overflow: hidden;
 }
 
-/* ---------- cards ---------- */
+.studio-frame.has-files {
+  grid-template-columns: 258px minmax(0, 1fr) minmax(330px, 372px);
+}
 
-.studio-card {
-  position: relative;
+.studio-files,
+.studio-view,
+.studio-side {
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  border: 1px solid var(--jp-border);
-  border-radius: var(--studio-radius);
-  background: var(--jp-surface);
-  box-shadow: 0 10px 30px rgba(var(--jp-shadow-rgb), 0.06);
-  overflow: hidden;
 }
 
-.studio-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px 16px;
+.studio-files {
+  border-right: 1px solid var(--jp-border);
+}
+
+.studio-side {
+  border-left: 1px solid var(--jp-border);
+}
+
+.studio-files-head,
+.studio-side-head {
+  padding: 16px 16px 12px;
+}
+
+.studio-side-head {
   border-bottom: 1px solid var(--jp-border);
 }
 
-.studio-card-head h3 {
+.studio-files-head h3,
+.studio-side-head h3 {
   margin: 0;
   color: var(--jp-heading);
   font-size: 16px;
   font-weight: 700;
 }
 
-.studio-card-head p {
-  margin: 2px 0 0;
+.studio-files-head p,
+.studio-side-head p {
+  margin: 4px 0 0;
   color: var(--jp-muted);
-  font-size: 12px;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+/* One file, or all files */
+.studio-scope {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-top: 10px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--jp-surface-soft);
+}
+
+.studio-scope button {
+  min-height: 34px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--jp-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.studio-scope button[aria-pressed="true"] {
+  background: var(--jp-surface);
+  color: var(--jp-primary);
+  box-shadow: 0 1px 4px rgba(var(--jp-shadow-rgb), 0.16);
+}
+
+.studio-scope + .studio-target,
+.studio-scope + p {
+  margin-top: 10px;
+}
+
+div.studio-target {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+
+.studio-side-head div.studio-target p {
+  margin: 0;
 }
 
 .studio-target strong {
   display: inline-block;
-  max-width: 220px;
+  max-width: 170px;
   overflow: hidden;
   color: var(--jp-heading);
   text-overflow: ellipsis;
@@ -94,26 +158,38 @@
   vertical-align: bottom;
 }
 
-.studio-card-body {
+.studio-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--jp-primary);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.studio-link:hover {
+  text-decoration: underline;
+}
+
+.studio-side-body {
   flex: 1;
   min-height: 0;
-  padding: 14px 16px;
+  padding: 16px;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
-.studio-card-foot {
+.studio-side-foot {
   display: grid;
   gap: 10px;
   padding: 14px 16px;
   border-top: 1px solid var(--jp-border);
   background: var(--jp-surface-soft);
-}
-
-.studio-head-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
 }
 
 /* ---------- buttons ---------- */
@@ -236,6 +312,7 @@
 
 .studio-choice {
   display: grid;
+  align-content: center;
   gap: 2px;
   min-height: 44px;
   padding: 7px 8px;
@@ -386,75 +463,102 @@
 
 /* ---------- files ---------- */
 
-/* Chips wrap onto a second line; more than that scrolls without a bar. */
-.studio-files {
-  display: flex;
-  flex-wrap: wrap;
+.studio-files ul {
+  flex: 0 1 auto;
+  display: grid;
   gap: 6px;
-  max-height: 84px;
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--jp-border);
+  margin: 0;
+  padding: 2px 10px 10px;
   overflow-y: auto;
-  scrollbar-width: none;
-}
-
-.studio-files::-webkit-scrollbar {
-  display: none;
+  list-style: none;
 }
 
 .studio-file {
-  display: inline-flex;
-  flex-shrink: 0;
+  position: relative;
+  display: flex;
   align-items: center;
-  gap: 6px;
-  max-width: 220px;
-  min-height: 32px;
-  padding: 0 10px;
-  border: 1px solid var(--jp-border);
-  border-radius: 999px;
-  background: var(--jp-surface);
-  color: var(--jp-heading);
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
+  min-width: 0;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  transition: background 0.15s, border-color 0.15s;
 }
 
-div.studio-file {
-  padding: 0 4px 0 10px;
-  cursor: default;
+.studio-file:hover {
+  background: var(--jp-surface-soft);
 }
 
 .studio-file.active {
   border-color: var(--jp-primary);
-  background: rgba(var(--jp-primary-rgb), 0.1);
+  background: rgba(var(--jp-primary-rgb), 0.09);
+}
+
+.studio-file--all svg {
+  flex-shrink: 0;
+  color: var(--jp-primary);
 }
 
 .studio-file-open {
-  display: inline-flex;
+  flex: 1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 6px;
+  gap: 2px 10px;
   min-width: 0;
-  padding: 0;
+  padding: 9px 4px 9px 10px;
   border: 0;
   background: none;
-  color: inherit;
+  color: var(--jp-heading);
   font: inherit;
+  text-align: left;
   cursor: pointer;
 }
 
-.studio-file-name {
+/* The name and the price on one line, the chosen options under them */
+.studio-file-words {
+  display: contents;
+}
+
+.studio-file-open > :first-child {
+  grid-row: 1 / 3;
+}
+
+.studio-file-words small {
+  grid-row: 2;
+  grid-column: 2 / 4;
+}
+
+.studio-file-words strong,
+.studio-file-words small {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.studio-file-words strong {
+  font-size: 13.5px;
+}
+
+.studio-file-words small {
+  color: var(--jp-muted);
+  font-size: 12px;
+}
+
+.studio-file-price {
+  grid-row: 1;
+  grid-column: 3;
+  font-size: 12.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
 .studio-file-remove {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
+  width: 26px;
+  height: 26px;
+  margin-right: 5px;
   border: 0;
   border-radius: 50%;
   background: transparent;
@@ -467,6 +571,34 @@ div.studio-file {
   color: var(--jp-primary);
 }
 
+.studio-add {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  margin: 2px 10px 14px;
+  border: 1.5px dashed var(--jp-border-strong, var(--jp-border));
+  border-radius: 12px;
+  background: transparent;
+  color: var(--jp-heading);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.studio-add:hover:not(:disabled) {
+  border-color: var(--jp-primary);
+  color: var(--jp-primary);
+}
+
+.studio-add:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
 .studio-count {
   padding: 1px 7px;
   border-radius: 999px;
@@ -476,10 +608,10 @@ div.studio-file {
 
 .studio-dot {
   flex-shrink: 0;
-  width: 10px;
-  height: 10px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.22), 0 0 0 1px var(--jp-border);
 }
 
 /* ---------- stage ---------- */
@@ -488,7 +620,8 @@ div.studio-file {
   position: relative;
   flex: 1;
   min-height: 0;
-  background: #16181c;
+  /* The same colours as the 3D view's sky and floor */
+  background: linear-gradient(#2b313b, #1b1f26 60%, #15181d);
 }
 
 .studio-viewer,
@@ -507,22 +640,56 @@ div.studio-file {
   top: 12px;
   right: 12px;
   display: grid;
-  gap: 6px;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 13px;
+  background: rgba(24, 28, 34, 0.62);
+  backdrop-filter: blur(12px);
 }
 
 .studio-viewer-zoom button {
+  display: grid;
+  place-items: center;
   width: 34px;
   height: 34px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 0;
   border-radius: 9px;
-  background: rgba(22, 24, 28, 0.75);
+  background: transparent;
   color: #f2f2f2;
-  font-size: 16px;
   cursor: pointer;
-  backdrop-filter: blur(8px);
 }
 
 .studio-viewer-zoom button:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.studio-viewer-zoom button[aria-pressed="true"] {
+  background: var(--jp-primary-fill);
+  color: var(--jp-on-primary);
+}
+
+/* Each model's name above it, while all are shown */
+.studio-viewer-name {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: 160px;
+  padding: 4px 10px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: rgba(24, 28, 34, 0.72);
+  color: #ffffff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.studio-viewer-name:hover {
   border-color: var(--jp-primary);
 }
 
@@ -553,18 +720,18 @@ div.studio-file {
 .studio-drop,
 .studio-empty {
   position: absolute;
-  inset: 14px;
+  inset: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  border: 1.5px dashed rgba(255, 255, 255, 0.22);
-  border-radius: 12px;
+  padding: 20px;
+  border: 0;
   background: transparent;
-  color: rgba(255, 255, 255, 0.7);
+  color: rgba(255, 255, 255, 0.74);
   font-family: inherit;
-  font-size: 13px;
+  font-size: 13.5px;
   text-align: center;
 }
 
@@ -572,29 +739,95 @@ div.studio-file {
   cursor: pointer;
 }
 
-.studio-drop:hover,
-.studio-card--sim.is-dragging .studio-drop {
+/* A floor running to the horizon, as in the 3D view */
+.studio-drop::before {
+  content: "";
+  position: absolute;
+  inset: 42% -60% -60%;
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.1) 1px, transparent 1px) 0 0 / 44px 44px,
+    linear-gradient(90deg, rgba(255, 255, 255, 0.1) 1px, transparent 1px) 0 0 / 44px 44px;
+  transform: perspective(420px) rotateX(62deg);
+  transform-origin: 50% 0;
+  -webkit-mask-image: linear-gradient(transparent, #000 45%);
+  mask-image: linear-gradient(transparent, #000 45%);
+  pointer-events: none;
+}
+
+.studio-drop {
+  overflow: hidden;
+}
+
+.studio-drop > * {
+  position: relative;
+}
+
+.studio-drop::after {
+  content: "";
+  position: absolute;
+  inset: 14px;
+  border: 1.5px dashed rgba(255, 255, 255, 0.24);
+  border-radius: 14px;
+  pointer-events: none;
+}
+
+.studio-drop:hover::after,
+.studio-frame.is-dragging .studio-drop::after {
   border-color: var(--jp-primary);
   background: rgba(var(--jp-primary-rgb), 0.08);
 }
 
 .studio-drop strong {
   color: #ffffff;
-  font-size: 16px;
-}
-
-.studio-empty {
-  border: 0;
+  font-size: 20px;
 }
 
 .studio-drop-icon {
   display: grid;
   place-items: center;
-  width: 58px;
-  height: 58px;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 4px;
+  border-radius: 20px;
+  background: var(--jp-primary-fill);
+  color: var(--jp-on-primary);
+  box-shadow: 0 12px 30px rgba(var(--jp-primary-rgb), 0.35);
+}
+
+.studio-drop-action {
+  margin-top: 8px;
+  padding: 11px 22px;
+  border-radius: 11px;
+  background: #ffffff;
+  color: #16181c;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.studio-drop-steps {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 22px;
+  margin-top: 26px;
+  font-weight: 600;
+}
+
+.studio-drop-steps > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.studio-drop-steps b {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
   border-radius: 50%;
-  background: rgba(var(--jp-primary-rgb), 0.16);
-  color: var(--jp-primary);
+  color: #ffffff;
+  font-size: 12px;
 }
 
 .studio-drop-over {
@@ -853,6 +1086,107 @@ div.studio-file {
   margin-top: 16px;
 }
 
+/* ---------- the guide ---------- */
+
+.studio-mixed {
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.16);
+  color: var(--jp-warning, #b45309);
+  font-size: 11.5px;
+  font-style: normal;
+  font-weight: 600;
+}
+
+.studio-guide {
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+}
+
+.studio-guide-light {
+  position: fixed;
+  border: 2px solid var(--jp-primary);
+  border-radius: 16px;
+  box-shadow: 0 0 0 200vmax rgba(8, 10, 14, 0.62);
+}
+
+.studio-guide-card {
+  position: fixed;
+  width: min(330px, calc(100vw - 24px));
+  padding: 16px 18px;
+  border: 1px solid var(--jp-border);
+  border-radius: 16px;
+  background: var(--jp-surface);
+  color: var(--jp-text);
+  font-family: var(--jp-font);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+}
+
+.studio-guide-top,
+.studio-guide-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.studio-guide-top {
+  justify-content: space-between;
+  color: var(--jp-primary);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.studio-guide-top button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin: -6px -8px -6px 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--jp-muted);
+  cursor: pointer;
+}
+
+.studio-guide-card h3 {
+  margin: 8px 0 6px;
+  color: var(--jp-heading);
+  font-size: 18px;
+}
+
+.studio-guide-card p {
+  margin: 0 0 16px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.studio-guide-dots {
+  display: flex;
+  gap: 5px;
+  margin-right: auto;
+}
+
+.studio-guide-dots i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--jp-border);
+}
+
+.studio-guide-dots i.on {
+  width: 18px;
+  border-radius: 4px;
+  background: var(--jp-primary);
+}
+
+.studio-guide-foot .studio-primary,
+.studio-guide-foot .studio-ghost {
+  min-height: 40px;
+}
+
 /* ---------- fit to the window (/customize, desktop) ---------- */
 
 @media (min-width: 1025px) and (min-height: 480px) {
@@ -863,16 +1197,20 @@ div.studio-file {
        fixed and overlaps its top. */
     height: calc(100vh - 36px);
     height: calc(100dvh - 36px);
-    min-height: 480px;
-    padding: calc(77px + 12px) clamp(16px, 3vw, 40px) 14px;
+    min-height: 520px;
+    padding: calc(77px + 12px) clamp(16px, 2vw, 28px) 14px;
   }
 
   .studio--fit .studio-head {
+    width: 100%;
+    margin-bottom: 10px;
+  }
+
+  .studio--fit .studio-head > div {
     display: flex;
     align-items: baseline;
     gap: 16px;
-    width: 100%;
-    margin-bottom: 12px;
+    min-width: 0;
   }
 
   .studio--fit .studio-head p {
@@ -882,7 +1220,7 @@ div.studio-file {
     white-space: nowrap;
   }
 
-  .studio--fit .studio-grid {
+  .studio--fit .studio-frame {
     flex: 1;
     width: 100%;
     height: auto;
@@ -890,20 +1228,50 @@ div.studio-file {
   }
 
   .studio--fit .studio-head h1 {
+    flex-shrink: 0;
     font-size: clamp(22px, 2vw, 28px);
   }
 }
 
-/* ---------- tablets and phones: stacked, simulation first ---------- */
+/* ---------- tablets and phones: stacked ---------- */
 
 @media (max-width: 1024px) {
-  .studio-grid {
-    grid-template-columns: 1fr;
+  .studio-frame,
+  .studio-frame.has-files {
+    display: flex;
+    flex-direction: column;
     height: auto;
+    overflow: visible;
   }
 
-  .studio-card--sim {
-    order: -1;
+  .studio-files {
+    border-right: 0;
+  }
+
+  /* The files side by side, moved with a finger */
+  .studio-files ul {
+    display: flex;
+    gap: 8px;
+    padding: 0 12px 12px;
+    overflow-x: auto;
+    scroll-padding: 12px;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+
+  .studio-file {
+    flex: 0 0 auto;
+    width: min(250px, 72vw);
+    border-color: var(--jp-border);
+    scroll-snap-align: start;
+  }
+
+  .studio-file--all {
+    width: 176px;
+  }
+
+  .studio-add {
+    margin: 0 12px 12px;
   }
 
   .studio-stage {
@@ -911,21 +1279,32 @@ div.studio-file {
     height: min(62vh, 460px);
   }
 
-  .studio-card-body {
+  .studio-frame:not(.has-files) .studio-stage {
+    border-radius: var(--studio-radius) var(--studio-radius) 0 0;
+    overflow: hidden;
+  }
+
+  .studio-side {
+    border-left: 0;
+    border-top: 1px solid var(--jp-border);
+  }
+
+  .studio-side-body {
     overflow: visible;
   }
 
-  .studio-card--options .studio-card-foot {
+  .studio-side-foot {
     position: sticky;
     bottom: 0;
-  }
-
-  .studio-card--options {
-    overflow: visible;
+    border-radius: 0 0 var(--studio-radius) var(--studio-radius);
   }
 }
 
 @media (max-width: 640px) {
+  .studio-head {
+    align-items: flex-start;
+  }
+
   .studio-details {
     grid-auto-flow: row;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -934,10 +1313,6 @@ div.studio-file {
   /* The size is the longest line: give it the whole row. */
   .studio-details div:first-child {
     grid-column: 1 / -1;
-  }
-
-  .studio-card-head {
-    flex-wrap: wrap;
   }
 
   .studio-viewer-hint {

@@ -350,3 +350,6 @@
     grid-column: 1 / -1;
   }
 }
+
+/* A line ordered from a quotation */
+.customization-quotation { margin: 4px 0 0; color: var(--jp-muted); font-size: 0.78rem; }

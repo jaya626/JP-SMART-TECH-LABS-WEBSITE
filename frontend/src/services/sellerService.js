@@ -87,6 +87,16 @@ export const updateSellerReview = (reviewId, changes) => patch(`/seller/reviews/
 export const getCustomRequests = () => get("/seller/custom-requests");
 export const updateCustomRequest = (requestId, changes) => patch(`/seller/custom-requests/${requestId}`, changes);
 export const getCustomRequestInvoice = (requestId) => get(`/seller/custom-requests/${requestId}/invoice`);
+export const getCustomRequestQuotation = (requestId) => get(`/seller/custom-requests/${requestId}/quotation`);
+// The quotation filled in from what the customer sent, its PDF data, and a
+// picture for one of its items.
+export const getQuotationDraft = (requestId) => get(`/seller/custom-requests/${requestId}/quotation/draft`);
+export const previewQuotation = (requestId, quotation) => post(`/seller/custom-requests/${requestId}/quotation/preview`, quotation);
+export const uploadQuotationImage = (requestId, image) => {
+  const form = new FormData();
+  form.append("image", image);
+  return post(`/seller/custom-requests/${requestId}/quotation/images`, form, multipart);
+};
 export const getCustomRequestFileUrl = (requestId, fileIndex = 0) =>
   get(`/seller/custom-requests/${requestId}/attachment${fileIndex ? `?file=${fileIndex}` : ""}`);
 

@@ -483,13 +483,13 @@ function SellerSettings() {
                 )}
 
                 <div className="settings-field">
-                  <label htmlFor="business-gst-rate">GST included in prices (for invoices)</label>
+                  <label htmlFor="business-gst-rate">GST included in prices (for bills)</label>
                   <select
                     id="business-gst-rate"
                     value={String(business.gstRate ?? 0)}
                     onChange={(event) => updateField(setBusiness, "gstRate", Number(event.target.value))}
                   >
-                    <option value="0">Not shown on invoices</option>
+                    <option value="0">Not shown on bills</option>
                     <option value="5">5%</option>
                     <option value="18">18%</option>
                     <option value="40">40%</option>
@@ -497,7 +497,7 @@ function SellerSettings() {
                 </div>
 
                 {renderInput(
-                  "Default HSN code (invoices)",
+                  "Default HSN code (bills)",
                   business.defaultHsn || "",
                   (value) => updateField(setBusiness, "defaultHsn", value.replace(/\D/g, "").slice(0, 8)),
                   "e.g. 3926"

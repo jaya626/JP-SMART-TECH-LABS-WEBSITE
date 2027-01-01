@@ -14,8 +14,10 @@ export const DEFAULT_PRICING = {
     { name: "Nylon", ratePaisePerGram: 900, enabled: true },
     { name: "Resin", ratePaisePerGram: 1000, enabled: true },
   ],
-  machineRatePaisePerHour: 6000,
-  setupFeePaise: 9900,
+  wastagePercent: 5,
+  machineRatePaisePerHour: 0,
+  setupFeePaise: 0,
+  deliveryChargePaise: 6900,
   minimumPricePaise: 4000,
   // The seller's own charges: { name, per, amountPaise | percent, show }
   extraCharges: [],
@@ -26,10 +28,13 @@ export const DEFAULT_PRICING = {
   ],
   show: {
     weight: true,
-    printTime: true,
+    wastage: true,
+    supports: false,
+    printTime: false,
     materialCost: true,
     machineCost: true,
     bulkDiscount: true,
+    deliveryCharge: true,
     setupFee: true,
   },
   note: "This is an estimate. We confirm the final price after checking your files.",
@@ -98,11 +103,15 @@ export const priceFile = (figures, settings, pricing) => {
   const rate = material?.ratePaisePerGram ?? 0;
   const hours = figures.printSeconds / 3600;
 
-  const materialCost = figures.weightGrams * rate;
+  // The plastic that is used but not part of the print (purge, brim, skirt).
+  const wastageGrams = figures.weightGrams * ((pricing.wastagePercent || 0) / 100);
+  const billedGrams = figures.weightGrams + wastageGrams;
+  const materialCost = billedGrams * rate;
   const machineCost = hours * pricing.machineRatePaisePerHour;
   const charges = pieceCharges(figures, hours, pricing);
   const chargesCost = charges.reduce((total, charge) => total + charge.amount, 0);
-  const unitPrice = Math.max(pricing.minimumPricePaise, materialCost + machineCost + chargesCost);
+  const cost = materialCost + machineCost + chargesCost;
+  const unitPrice = Math.max(pricing.minimumPricePaise, cost);
   const quantity = settings.quantity;
   const subtotal = unitPrice * quantity;
   const percent = bulkPercentFor(quantity, pricing.bulkTiers);
@@ -110,7 +119,12 @@ export const priceFile = (figures, settings, pricing) => {
 
   return {
     weightGrams: figures.weightGrams,
+    wastageGrams,
+    billedGrams,
+    ratePaisePerGram: rate,
     printSeconds: figures.printSeconds,
+    // What a small part costs on top, to reach the minimum price.
+    minimumTopUp: (unitPrice - cost) * quantity,
     materialCost: materialCost * quantity,
     machineCost: machineCost * quantity,
     charges: charges.map((charge) => ({ ...charge, amount: charge.amount * quantity })),
@@ -123,19 +137,20 @@ export const priceFile = (figures, settings, pricing) => {
   };
 };
 
-// Whole order: the priced files, the setup fee and the seller's charges per
-// order once, then percentage charges on that sum.
+// Whole order: the priced files, then the delivery charge, the setup fee and
+// the seller's charges per order once, then percentage charges on that sum.
 export const priceOrder = (lines, pricing) => {
   const priced = lines.filter(Boolean);
   const sum = (key) => priced.reduce((total, line) => total + line[key], 0);
   const itemsTotal = sum("total");
   const setupFee = priced.length ? pricing.setupFeePaise : 0;
+  const deliveryCharge = priced.length ? pricing.deliveryChargePaise || 0 : 0;
   const extra = priced.length ? pricing.extraCharges || [] : [];
 
   const fixed = extra
     .filter((charge) => charge.per === "order")
     .map((charge) => ({ name: charge.name, show: charge.show, amount: charge.amountPaise }));
-  const beforePercent = itemsTotal + setupFee + fixed.reduce((total, charge) => total + charge.amount, 0);
+  const beforePercent = itemsTotal + deliveryCharge + setupFee + fixed.reduce((total, charge) => total + charge.amount, 0);
   const percents = extra
     .filter((charge) => charge.per === "percent")
     .map((charge) => ({
@@ -153,6 +168,7 @@ export const priceOrder = (lines, pricing) => {
     machineCost: sum("machineCost"),
     subtotal: sum("subtotal"),
     bulkDiscount: sum("bulkDiscount"),
+    deliveryCharge,
     setupFee,
     charges: [...fixed, ...percents],
     total: beforePercent + percents.reduce((total, charge) => total + charge.amount, 0),

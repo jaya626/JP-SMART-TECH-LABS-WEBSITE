@@ -6,6 +6,13 @@ const { notifyOrderStatus, notifyStoreOfCancellation } = require("../../services
 const PROFILE_COLUMNS =
     "id, full_name, email, phone, role, avatar_url, is_active, created_at, updated_at";
 
+// The organisation comes with migration 051; before it, profiles load without.
+const withOrganisation = async (run) => {
+    const result = await run(`${PROFILE_COLUMNS}, organisation`);
+    const missing = ["42703", "PGRST204"].includes(result.error?.code);
+    return missing ? { ...(await run(PROFILE_COLUMNS)), organisationMissing: true } : result;
+};
+
 const ADDRESS_COLUMNS =
     "id, address_type, full_name, phone, address_line1, address_line2, " +
     "landmark, city, state, postal_code, country, is_default, created_at, updated_at";
@@ -25,11 +32,11 @@ const isMissingCoordinateColumn = (error) =>
 // ==========================================
 
 const getProfile = async (userId) => {
-    const { data, error } = await supabaseAdmin
+    const { data, error } = await withOrganisation((columns) => supabaseAdmin
         .from("profiles")
-        .select(PROFILE_COLUMNS)
+        .select(columns)
         .eq("id", userId)
-        .maybeSingle();
+        .maybeSingle());
 
     if (error) {
         throw new ApiError(500, "Unable to load your profile");
@@ -42,21 +49,28 @@ const getProfile = async (userId) => {
     return data;
 };
 
-// Only the name and phone can be changed here. Email is the login identity
-// and role/is_active are managed by staff.
-const updateProfile = async (userId, { fullName, phone }) => {
-    const { data, error } = await supabaseAdmin
+// Only the name, phone and organisation can be changed here. Email is the
+// login identity and role/is_active are managed by staff.
+// organisation: undefined leaves it as it is, empty removes it.
+const updateProfile = async (userId, { fullName, phone, organisation }) => {
+    const { data, error, organisationMissing } = await withOrganisation((columns) => supabaseAdmin
         .from("profiles")
         .update({
             full_name: fullName,
-            phone
+            phone,
+            ...(organisation !== undefined && columns.includes("organisation") ? { organisation: organisation || null } : {})
         })
         .eq("id", userId)
-        .select(PROFILE_COLUMNS)
-        .maybeSingle();
+        .select(columns)
+        .maybeSingle());
 
     if (error) {
         throw new ApiError(500, "Unable to update your profile");
+    }
+
+    if (organisationMissing && organisation) {
+        console.error("[PROFILE] Organisation not saved: run migration 051.");
+        throw new ApiError(503, "Your organisation can't be saved yet. Your other details were saved.");
     }
 
     if (!data) {

@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { CATALOG_KEY } from "../lib/queryClient";
 import { getCategories } from "../services/categoryService";
@@ -106,6 +106,14 @@ export const useProduct = (productId, options = {}) => {
     enabled: Boolean(productId),
     placeholderData: () => productFromLists(client, productId),
     ...options,
+  });
+};
+
+// Several products at once, one query result each, in the same order.
+export const useProductsById = (ids) => {
+  const client = useQueryClient();
+  return useQueries({
+    queries: ids.map((id) => ({ ...productQuery(id), placeholderData: () => productFromLists(client, id) })),
   });
 };
 

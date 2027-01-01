@@ -11,8 +11,10 @@ const MAX_FILE_SIZE = 20 * 1024 * 1024;
 const MAX_FILES = 10;
 
 const ALLOWED_EXTENSIONS = [
-    ".stl", ".obj", ".3mf", ".step", ".stp", ".zip",
-    ".pdf", ".jpg", ".jpeg", ".png", ".webp"
+    ".stl", ".obj", ".3mf", ".step", ".stp", ".gcode", ".zip",
+    ".pdf", ".jpg", ".jpeg", ".png", ".webp",
+    // Reference videos
+    ".mp4", ".mov", ".webm"
 ];
 
 const upload = multer({
@@ -25,7 +27,7 @@ const upload = multer({
         if (!ALLOWED_EXTENSIONS.includes(extension)) {
             return callback(new ApiError(
                 400,
-                "Upload an STL, OBJ, 3MF, STEP, ZIP, PDF or image file"
+                "Upload an STL, OBJ, 3MF, STEP, G-code, ZIP, PDF, image or video file"
             ));
         }
 

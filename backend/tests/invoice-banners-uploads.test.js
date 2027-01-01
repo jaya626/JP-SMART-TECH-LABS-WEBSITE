@@ -179,7 +179,7 @@ describe("invoice data", () => {
     test("customer invoice has seller, buyer, HSN, GST split and words", async () => {
         const data = await invoice.getCustomerInvoice(userClient(ORDER), "u1", ORDER.id);
 
-        expect(data.invoiceNumber).toBe("INV/JP/26-27/20261212-0001");
+        expect(data.invoiceNumber).toBe("BILL/JP/26-27/20261212-0001");
         expect(data.seller).toMatchObject({ name: "JP SMART TECH LABS", gstin: "33ABCDE1234F1Z5", pincode: "641001" });
         expect(data.buyer).toMatchObject({ name: "Asha Kumar", pincode: "641032", state: "Tamil Nadu" });
         expect(data.items[0]).toMatchObject({ hsn: "3926", quantity: 2, amountPaise: 99800, weightGrams: 300 });
@@ -197,10 +197,36 @@ describe("invoice data", () => {
 
     test.each([
         ["pending", /once the store confirms/],
-        ["cancelled", /no invoice/]
+        ["cancelled", /no bill/]
     ])("customer cannot get an invoice for a %s order", async (status, message) => {
         await expect(invoice.getCustomerInvoice(userClient({ ...ORDER, status }), "u1", ORDER.id))
             .rejects.toMatchObject({ statusCode: 400, message: expect.stringMatching(message) });
+    });
+
+    test("shows the customer's organisation", async () => {
+        mockAdminTables.profiles.data.organisation = "Asha Works";
+        const data = await invoice.getCustomerInvoice(userClient(ORDER), "u1", ORDER.id);
+        expect(data.buyer.organisation).toBe("Asha Works");
+    });
+
+    test("the payment ID is for online payments that went through", async () => {
+        const idFor = async (method, status) => (await invoice.getCustomerInvoice(userClient({
+            ...ORDER, payment_method: method,
+            payments: [{ razorpay_payment_id: "pay_1", payment_status: status, payment_method: "upi" }]
+        }), "u1", ORDER.id)).paymentId;
+
+        expect(await idFor("online", "captured")).toBe("pay_1");
+        expect(await idFor("online", "failed")).toBe("");
+        expect(await idFor("cod", "captured")).toBe("");
+    });
+
+    test("a line without a material shows the product's", async () => {
+        const order = { ...ORDER, order_items: [{ ...ORDER.order_items[0], material_name: null }] };
+        mockAdminTables.products.data[0].product_materials = [
+            { is_active: true, materials: { name: "PLA" } }, { is_active: false, materials: { name: "ABS" } }
+        ];
+        const data = await invoice.getCustomerInvoice(userClient(order), "u1", ORDER.id);
+        expect(data.items[0].material).toBe("PLA");
     });
 
     test("missing order is a 404", async () => {
@@ -229,9 +255,9 @@ describe("bill pictures and custom prints", () => {
             ]
         }
     };
-    const get = (request) => invoice.getCustomerRequestInvoice({
+    const get = (request, options) => invoice.getCustomerRequestInvoice({
         from: (table) => chain(table === "addresses" ? { data: ORDER.shipping_address, error: null } : { data: request, error: null })
-    }, "u1", REQUEST.id);
+    }, "u1", REQUEST.id, options);
 
     beforeEach(() => {
         mockAdminTables.profiles = { data: { full_name: "Asha Kumar", email: "asha@example.com" }, error: null };
@@ -248,10 +274,29 @@ describe("bill pictures and custom prints", () => {
 
     test("a custom print uses the quoted price, the slicer's weights and its picture", async () => {
         const data = await get(REQUEST);
-        expect(data).toMatchObject({ kind: "custom", invoiceNumber: "INV/JP/26-27/CR-261212-7K3QX", subtotalPaise: 47000, shippingPaise: 5000, totalPaise: 52000, paymentStatus: null });
+        expect(data).toMatchObject({ kind: "custom", invoiceNumber: "BILL/JP/26-27/261212-7K3QX", subtotalPaise: 47000, shippingPaise: 5000, totalPaise: 52000, paymentStatus: null });
         expect(data.items[0]).toMatchObject({ name: "Top cap, Holder", material: "PETG", quantity: 3, weightGrams: 94, supportGrams: 2.5, amountPaise: 47000 });
         expect(data.items[0].imageUrl).toBe(`https://signed.test/${REQUEST.requirements.picturePath}`);
         expect(data.buyer).toMatchObject({ city: "Coimbatore", email: "asha@example.com" });
+    });
+
+    test("the quotation is ready before approval, with its own number", async () => {
+        const quoted = { ...REQUEST, status: "quoted", requirements: { ...REQUEST.requirements, quotation: { ...REQUEST.requirements.quotation, validUntil: "2026-12-31T18:29:59Z" } } };
+        const data = await get(quoted, { quotation: true });
+        expect(data).toMatchObject({ quotationNumber: "QUO/JP/26-27/261212-7K3QX", validUntil: "2026-12-31T18:29:59Z", totalPaise: 52000 });
+        expect(data.invoiceNumber).toBeUndefined();
+        // 5% of 94 g, inside the same total; the bill has no such line
+        expect(data.items[0]).toMatchObject({ weightGrams: 94, wastagePercent: 5, wastageGrams: 4.7, amountPaise: 47000 });
+        expect((await get(REQUEST)).items[0].wastageGrams).toBeUndefined();
+
+        quoted.requirements.quotation.wastagePercent = 10;
+        expect((await get(quoted, { quotation: true })).items[0].wastageGrams).toBe(9.4);
+
+        // A bulk order of a product listed in the shop has no wastage
+        quoted.requirements.bulk = { productId: "p1" };
+        expect((await get(quoted, { quotation: true })).items[0].wastageGrams).toBeUndefined();
+
+        await expect(get({ ...REQUEST, status: "under_review" }, { quotation: true })).rejects.toMatchObject({ statusCode: 400 });
     });
 
     test("never links a picture path that is not the request's own", async () => {

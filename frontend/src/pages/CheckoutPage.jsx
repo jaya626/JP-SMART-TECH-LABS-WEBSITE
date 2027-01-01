@@ -89,6 +89,10 @@ export default function CheckoutPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [cartImages, setCartImages] = useState({});
+  const imageOf = (item) =>
+    item.product_id
+      ? cartImages[item.product_id]
+      : cartImages[`${item.cart_item_id}:${quote.items.filter((other) => other.cart_item_id === item.cart_item_id).indexOf(item)}`];
   const [addresses, setAddresses] = useState([]);
   const [selectedAddressId, setSelectedAddressId] = useState(null);
 
@@ -139,6 +143,8 @@ export default function CheckoutPage() {
       for (const item of cart?.items || []) {
         const image = item.products?.product_images?.[0];
         if (image?.image_url) images[item.product_id] = image.image_url;
+        // A quotation's pictures, in the order of its lines
+        item.quotation?.lines.forEach((line, index) => { images[`${item.id}:${index}`] = line.image_url; });
       }
       setCartImages(images);
 
@@ -367,7 +373,7 @@ export default function CheckoutPage() {
             name: item.product_name,
             quantity: item.quantity,
             material: item.material_name,
-            image: cartImages[item.product_id],
+            image: imageOf(item),
             total_paise: item.line_total_paise,
           })),
           subtotal_paise: quote.subtotal_paise,
@@ -978,11 +984,11 @@ export default function CheckoutPage() {
           </div>
 
           <div className="jp-checkout-products">
-            {items.map((item) => (
-              <div className="jp-checkout-product" key={item.cart_item_id}>
+            {items.map((item, index) => (
+              <div className="jp-checkout-product" key={`${item.cart_item_id}-${index}`}>
                 <div className="jp-checkout-product-image">
-                  {cartImages[item.product_id] ? (
-                    <img src={cartImages[item.product_id]} alt={item.product_name} />
+                  {imageOf(item) ? (
+                    <img src={imageOf(item)} alt={item.product_name} />
                   ) : (
                     <PackageCheck size={23} />
                   )}

@@ -154,6 +154,7 @@
 }
 
 .gallery-hero h1 {
+  margin-top: 12px;
   font-size: var(--jp-text-3xl);
 }
 

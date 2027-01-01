@@ -9,11 +9,14 @@ const toRupees = (paise) => String(Math.round(Number(paise) || 0) / 100);
 const toPaise = (rupees) => Math.round(Number(rupees || 0) * 100);
 
 const ROW_LABELS = {
-  weight: "Filament weight",
+  weight: "Weight",
+  wastage: "Wastage",
+  supports: "Support weight",
   printTime: "Print time",
-  materialCost: "Material cost",
+  materialCost: "Product price",
   machineCost: "Machine time cost",
   bulkDiscount: "Bulk discount",
+  deliveryCharge: "Delivery charge",
   setupFee: "Setup fee",
 };
 
@@ -31,6 +34,8 @@ const toForm = (pricing) => {
   const value = { ...DEFAULT_PRICING, ...(pricing || {}) };
   return {
     materials: value.materials.map((item) => ({ ...item, rate: toRupees(item.ratePaisePerGram) })),
+    wastage: String(value.wastagePercent),
+    deliveryCharge: toRupees(value.deliveryChargePaise),
     machineRate: toRupees(value.machineRatePaisePerHour),
     setupFee: toRupees(value.setupFeePaise),
     minimumPrice: toRupees(value.minimumPricePaise),
@@ -89,6 +94,8 @@ export default function CustomPrintPricing({ pricing, onSaved, showNotice, showE
           ratePaisePerGram: toPaise(item.rate),
           enabled: item.enabled,
         })),
+        wastagePercent: Number(form.wastage),
+        deliveryChargePaise: toPaise(form.deliveryCharge),
         machineRatePaisePerHour: toPaise(form.machineRate),
         setupFeePaise: toPaise(form.setupFee),
         minimumPricePaise: toPaise(form.minimumPrice),
@@ -126,9 +133,10 @@ export default function CustomPrintPricing({ pricing, onSaved, showNotice, showE
       <div className="store-info-banner">
         <AlertCircle size={18} />
         <span>
-          Price per file = filament weight × material rate + print time × machine rate + your own charges (at least the
-          minimum price), less the bulk discount. The setup fee is added once per quote. Weight and time come from Bambu Studio when
-          slicing is set up on the server, otherwise from an estimate.
+          Product price = (weight + wastage) × material rate × quantity, at least the minimum price per part, less the
+          bulk discount. The delivery charge is added once per quote. A machine rate, a setup fee and your own charges are
+          added only if you set them. Weight comes from Bambu Studio when slicing is set up on the server, otherwise from
+          an estimate.
         </span>
       </div>
 
@@ -161,8 +169,16 @@ export default function CustomPrintPricing({ pricing, onSaved, showNotice, showE
           ))}
         </div>
 
-        <h3 className="custom-pricing-title">Machine time and fees</h3>
+        <h3 className="custom-pricing-title">Wastage, delivery and fees</h3>
         <div className="store-form-grid">
+          <label>Wastage (% of the weight)
+            <input type="number" min="0" max="100" step="0.01" required value={form.wastage}
+              onChange={(event) => setForm({ ...form, wastage: event.target.value })} />
+          </label>
+          <label>Delivery charge per quote (₹)
+            <input type="number" min="0" max="100000" step="0.01" required value={form.deliveryCharge}
+              onChange={(event) => setForm({ ...form, deliveryCharge: event.target.value })} />
+          </label>
           <label>Machine rate (₹ per print hour)
             <input type="number" min="0" max="10000" step="0.01" required value={form.machineRate}
               onChange={(event) => setForm({ ...form, machineRate: event.target.value })} />
@@ -181,8 +197,8 @@ export default function CustomPrintPricing({ pricing, onSaved, showNotice, showE
           <h3 className="custom-pricing-title">Your own charges</h3>
           <p className="custom-pricing-hint">
             Add any cost to the price, such as electricity at ₹10 per print hour, packing or finishing. Each one is a line in
-            the customer's price breakdown; untick Show to charge it without listing it. To remove the machine rate or
-            setup fee above, set it to 0.
+            the customer's price breakdown; untick Show to charge it without listing it. A machine rate or
+            setup fee of 0 is not charged.
           </p>
         </div>
         <div className="custom-pricing-tiers">

@@ -2,12 +2,67 @@ import { useEffect, useRef, useState } from "react";
 
 import * as THREE from "three";
 import { STLLoader } from "three/addons/loaders/STLLoader.js";
+import { Home, Minus, Plus, RotateCw } from "lucide-react";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { PRINT_AREA_MM } from "./printArea";
 
 // Build plate drawn under the models (mm), the size of a common Bambu plate.
 const PLATE_MM = PRINT_AREA_MM;
 const GAP_MM = 12;
+const SKY = "#2b313b";
+const FLOOR = "#1b1f26";
+const NAME_ROOM = 14; // pixels between a model and its name
+
+// The floor: a 10 mm grid with a stronger line every 50 mm that runs to the
+// horizon however far the view zooms out, and the printer's plate marked on it.
+const createFloor = () => {
+  const floor = new THREE.Mesh(
+    new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2),
+    new THREE.ShaderMaterial({
+      uniforms: {
+        uFloor: { value: new THREE.Color(FLOOR) },
+        uSky: { value: new THREE.Color(SKY) },
+        uEye: { value: new THREE.Vector3() },
+        uReach: { value: 1 },
+        uPlate: { value: PLATE_MM / 2 },
+      },
+      vertexShader: `
+        varying vec2 vPlace;
+        void main() {
+          vec4 place = modelMatrix * vec4(position, 1.0);
+          vPlace = place.xz;
+          gl_Position = projectionMatrix * viewMatrix * place;
+        }`,
+      fragmentShader: `
+        uniform vec3 uFloor; uniform vec3 uSky; uniform vec3 uEye; uniform float uReach; uniform float uPlate;
+        varying vec2 vPlace;
+        // Lines one pixel wide, fading away where they would run together.
+        float lines(float every) {
+          vec2 at = vPlace / every;
+          vec2 width = fwidth(at);
+          vec2 near = abs(fract(at - 0.5) - 0.5) / max(width, vec2(1e-6));
+          vec2 line = (1.0 - clamp(near - 0.2, 0.0, 1.0)) * (1.0 - smoothstep(0.06, 0.3, width));
+          return max(line.x, line.y);
+        }
+        void main() {
+          vec2 off = abs(vPlace);
+          float edge = max(off.x, off.y) - uPlate;
+          float pixel = max(fwidth(edge), 1e-6);
+          vec3 color = uFloor * (edge < 0.0 ? 1.28 : 1.0);
+          color = mix(color, vec3(0.075, 0.09, 0.115), lines(10.0) * 0.6);
+          color = mix(color, vec3(0.13, 0.155, 0.2), lines(50.0) * 0.75);
+          color = mix(color, vec3(0.16, 0.19, 0.24), lines(500.0) * 0.8);
+          color = mix(color, vec3(1.0, 0.42, 0.12), (1.0 - clamp(abs(edge) / pixel - 0.6, 0.0, 1.0)) * 0.6);
+          float far = smoothstep(0.15, 1.0, length(vPlace - uEye.xz) / uReach);
+          gl_FragColor = vec4(mix(color, uSky, far), 1.0);
+          #include <colorspace_fragment>
+        }`,
+    }),
+  );
+  floor.frustumCulled = false;
+  floor.renderOrder = -1;
+  return floor;
+};
 
 /**
  * 3D simulation of the uploaded models.
@@ -17,11 +72,12 @@ const GAP_MM = 12;
  * selectedId: "all" shows every model laid out on the plate; an id shows
  *             that model on its own
  * onSelect:   called with a model id when a model is clicked in "all"
- * autoRotate: turn the view slowly
+ * autoRotate: turn the view slowly; onAutoRotate(on) switches it
  */
-function ModelViewer({ models, selectedId = "all", onSelect, autoRotate = false }) {
+function ModelViewer({ models, selectedId = "all", onSelect, autoRotate = false, onAutoRotate }) {
   const mountRef = useRef(null);
   const stateRef = useRef(null);
+  const namesRef = useRef(new Map());
   const onSelectRef = useRef(onSelect);
   const [error, setError] = useState("");
 
@@ -35,7 +91,7 @@ function ModelViewer({ models, selectedId = "all", onSelect, autoRotate = false 
     if (!mount) return undefined;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color("#16181c");
+    scene.background = new THREE.Color(SKY);
 
     const camera = new THREE.PerspectiveCamera(40, 1, 1, 10000);
     camera.position.set(220, 200, 260);
@@ -44,6 +100,8 @@ function ModelViewer({ models, selectedId = "all", onSelect, autoRotate = false 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.NeutralToneMapping;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.autoUpdate = false; // only when the models change
     renderer.setSize(mount.clientWidth || 1, mount.clientHeight || 1);
     mount.appendChild(renderer.domElement);
 
@@ -55,25 +113,22 @@ function ModelViewer({ models, selectedId = "all", onSelect, autoRotate = false 
     // (which shows only the dark underside) and zoom stays in a useful range.
     controls.maxPolarAngle = THREE.MathUtils.degToRad(84);
     controls.minDistance = 20;
-    controls.maxDistance = PLATE_MM * 4;
+    controls.maxDistance = PLATE_MM * 6;
     controls.screenSpacePanning = true;
 
     scene.add(new THREE.HemisphereLight("#ffffff", "#30343c", 1.6));
     const key = new THREE.DirectionalLight("#ffffff", 2.4);
-    key.position.set(150, 260, 180);
-    const rim = new THREE.DirectionalLight("#ffb38a", 0.9);
+    key.castShadow = true;
+    key.shadow.mapSize.setScalar(2048);
+    key.shadow.radius = 5;
+    const rim = new THREE.DirectionalLight("#ffe3d1", 0.7);
     rim.position.set(-200, 120, -160);
-    scene.add(key, rim);
+    scene.add(key, key.target, rim);
 
-    // Textured-PEI-like plate with a fine grid.
-    const plate = new THREE.Mesh(
-      new THREE.BoxGeometry(PLATE_MM, 2, PLATE_MM),
-      new THREE.MeshStandardMaterial({ color: "#2a2d33", roughness: 0.85, metalness: 0.1 }),
-    );
-    plate.position.y = -1;
-    const grid = new THREE.GridHelper(PLATE_MM, 16, "#4a4f58", "#353941");
-    grid.position.y = 0.05;
-    scene.add(plate, grid);
+    const floor = createFloor();
+    const shade = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.38, depthWrite: false }));
+    shade.receiveShadow = true;
+    scene.add(floor, shade);
 
     const group = new THREE.Group();
     scene.add(group);
@@ -113,14 +168,37 @@ function ModelViewer({ models, selectedId = "all", onSelect, autoRotate = false 
       }
     };
 
+    const top = new THREE.Vector3();
+    const placeNames = () => {
+      const shown = []; // names that would cover another one are left out
+      for (const [id, label] of namesRef.current) {
+        const mesh = stateRef.current?.meshes.get(id);
+        if (!mesh) continue;
+        top.set(mesh.position.x, mesh.geometry.boundingBox.max.y, mesh.position.z).project(camera);
+        const x = ((top.x + 1) / 2) * mount.clientWidth;
+        const y = ((1 - top.y) / 2) * mount.clientHeight - NAME_ROOM;
+        label.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
+        const covered = shown.some(([otherX, otherY]) => Math.abs(otherX - x) < 110 && Math.abs(otherY - y) < 28);
+        label.style.visibility = covered ? "hidden" : "visible";
+        if (!covered) shown.push([x, y]);
+      }
+    };
+
     let frame = 0;
     const animate = () => {
       frame = requestAnimationFrame(animate);
       keepOnPlate();
       controls.update();
+      // The floor goes where the view goes, so its end is never seen.
+      const away = camera.position.distanceTo(controls.target);
+      const reach = away * 9 + PLATE_MM;
+      floor.scale.setScalar(reach * 1.5);
+      floor.position.set(camera.position.x, -away * 0.0004, camera.position.z);
+      floor.material.uniforms.uEye.value.copy(camera.position);
+      floor.material.uniforms.uReach.value = reach;
+      placeNames();
       renderer.render(scene, camera);
     };
-    animate();
 
     const resize = new ResizeObserver(() => {
       if (!mount.clientWidth || !mount.clientHeight) return;
@@ -130,7 +208,8 @@ function ModelViewer({ models, selectedId = "all", onSelect, autoRotate = false 
     });
     resize.observe(mount);
 
-    stateRef.current = { scene, camera, renderer, controls, group, panBounds, meshes: new Map(), home: null };
+    stateRef.current = { scene, camera, renderer, controls, group, key, shade, panBounds, meshes: new Map(), home: null };
+    animate();
 
     return () => {
       cancelAnimationFrame(frame);
@@ -142,9 +221,11 @@ function ModelViewer({ models, selectedId = "all", onSelect, autoRotate = false 
         mesh.geometry.dispose();
         mesh.material.dispose();
       }
-      plate.geometry.dispose();
-      plate.material.dispose();
-      grid.dispose();
+      for (const part of [floor, shade]) {
+        part.geometry.dispose();
+        part.material.dispose();
+      }
+      key.shadow.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === mount) mount.removeChild(renderer.domElement);
       stateRef.current = null;
@@ -185,6 +266,8 @@ function ModelViewer({ models, selectedId = "all", onSelect, autoRotate = false 
           geometry,
           new THREE.MeshStandardMaterial({ color: model.color, roughness: 0.5, metalness: 0.05, side: THREE.DoubleSide }),
         );
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
         mesh.userData.id = model.id;
         mesh.userData.buffer = model.buffer;
         state.group.add(mesh);
@@ -224,8 +307,10 @@ function ModelViewer({ models, selectedId = "all", onSelect, autoRotate = false 
       if (mesh.visible) visible.push(mesh);
     }
 
-    // Lay the models out in rows on the plate (or in the middle when alone).
+    // Lay the models out in rows on the plate (or in the middle when alone),
+    // the tall ones at the back so they hide nothing.
     if (visible.length > 1) {
+      visible.sort((a, b) => b.geometry.boundingBox.max.y - a.geometry.boundingBox.max.y);
       const sizes = visible.map((mesh) => {
         const size = new THREE.Vector3();
         mesh.geometry.boundingBox.getSize(size);
@@ -277,10 +362,20 @@ function ModelViewer({ models, selectedId = "all", onSelect, autoRotate = false 
     state.camera.position.copy(centre).add(new THREE.Vector3(0.62, 0.5, 0.78).normalize().multiplyScalar(distance));
     state.camera.updateProjectionMatrix();
     state.controls.target.copy(centre);
+    // The light covers what is shown, with room for its shadow.
+    const wide = radius * 1.5;
+    state.key.position.copy(centre).add(new THREE.Vector3(0.45, 1, 0.5).multiplyScalar(radius * 3));
+    state.key.target.position.copy(centre);
+    Object.assign(state.key.shadow.camera, { left: -wide, right: wide, top: wide, bottom: -wide, near: radius * 0.5, far: radius * 8 });
+    state.key.shadow.camera.updateProjectionMatrix();
+    state.key.shadow.normalBias = radius * 0.006;
+    state.shade.scale.setScalar(radius * 6);
+    state.shade.position.set(centre.x, 0, centre.z);
+    state.renderer.shadowMap.needsUpdate = true;
     // Zoom and pan limits follow the size of what is shown. The far limit
     // always leaves room to see the whole model, however large it is.
     state.controls.minDistance = Math.max(5, radius * 0.6);
-    state.controls.maxDistance = Math.max(distance * 1.5, Math.min(distance * 3, PLATE_MM * 3));
+    state.controls.maxDistance = Math.max(distance * 3, PLATE_MM * 4);
     const margin = Math.max(radius * 0.5, 10);
     state.panBounds.min.set(bounds.min.x - margin, 0, bounds.min.z - margin);
     state.panBounds.max.set(bounds.max.x + margin, Math.max(bounds.max.y, 10), bounds.max.z + margin);
@@ -313,10 +408,27 @@ function ModelViewer({ models, selectedId = "all", onSelect, autoRotate = false 
     <div className="studio-viewer">
       <div ref={mountRef} className="studio-viewer-canvas" />
 
+      {selectedId === "all" && models.length > 1 && models.map((model) => (
+        <button
+          key={model.id}
+          ref={(label) => {
+            if (label) namesRef.current.set(model.id, label);
+            else namesRef.current.delete(model.id);
+          }}
+          type="button"
+          className="studio-viewer-name"
+          onClick={() => onSelect?.(model.id)}
+          title={`Set up ${model.name}`}
+        >
+          {model.name.replace(/\.stl$/i, "")}
+        </button>
+      ))}
+
       <div className="studio-viewer-zoom">
-        <button type="button" onClick={() => zoom(0.8)} aria-label="Zoom in" title="Zoom in">+</button>
-        <button type="button" onClick={() => zoom(1.25)} aria-label="Zoom out" title="Zoom out">−</button>
-        <button type="button" onClick={resetView} aria-label="Reset view" title="Reset view">⌂</button>
+        <button type="button" onClick={() => zoom(0.8)} aria-label="Zoom in" title="Zoom in"><Plus size={17} /></button>
+        <button type="button" onClick={() => zoom(1.25)} aria-label="Zoom out" title="Zoom out"><Minus size={17} /></button>
+        <button type="button" onClick={resetView} aria-label="Reset view" title="Reset view"><Home size={16} /></button>
+        <button type="button" onClick={() => onAutoRotate?.(!autoRotate)} aria-pressed={autoRotate} aria-label="Turn the view" title={autoRotate ? "Stop turning" : "Turn the view"}><RotateCw size={16} /></button>
       </div>
 
       {error && <p className="studio-viewer-error" role="alert">{error}</p>}

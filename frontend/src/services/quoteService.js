@@ -8,8 +8,9 @@ import api from "./api";
 export const MAX_QUOTE_FILE_BYTES = 20 * 1024 * 1024;
 
 export const QUOTE_FILE_EXTENSIONS = [
-  ".stl", ".obj", ".3mf", ".step", ".stp", ".zip",
+  ".stl", ".obj", ".3mf", ".step", ".stp", ".gcode", ".zip",
   ".pdf", ".jpg", ".jpeg", ".png", ".webp",
+  ".mp4", ".mov", ".webm",
 ];
 
 // fields: { title, description, service, material, color, quantity, infill,
@@ -48,6 +49,19 @@ export const getQuoteRequestInvoice = async (requestId) => {
   const response = await api.get(`/service-requests/${requestId}/invoice`);
   return response.data.data;
 };
+
+// Quotation of a request, once we have sent the price.
+export const getQuoteRequestQuotation = async (requestId) => {
+  const response = await api.get(`/service-requests/${requestId}/quotation`);
+  return response.data.data;
+};
+
+// The customer's answer: into the cart, or back to us with what should change.
+export const acceptQuotation = async (requestId) =>
+  (await api.post(`/service-requests/${requestId}/accept`)).data.data;
+
+export const askQuotationChanges = async (requestId, message) =>
+  (await api.post(`/service-requests/${requestId}/changes`, { message })).data.data;
 
 export const getMyQuoteRequests = async () => {
   const response = await api.get("/service-requests");

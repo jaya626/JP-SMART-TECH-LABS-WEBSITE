@@ -30,6 +30,7 @@ import { lineLimit, stockOf } from "../utils/stock";
 
 // Fast taps on +/- are batched into one request after this pause.
 const QUANTITY_SAVE_DELAY_MS = 400;
+const REQUESTS_PATH = "/customer-account?section=requests";
 
 /* =========================================
    HELPERS
@@ -40,6 +41,25 @@ const formatPaise = (paise) =>
 
 // The cart API returns live prices, images and material for each line.
 function normalizeCartItem(item) {
+  // An accepted quotation: several items at one agreed price.
+  if (item.quotation) {
+    const { title, request_number: number, lines, delivery_paise: deliveryPaise } = item.quotation;
+    return {
+      id: item.id,
+      name: title,
+      category: `Quotation ${number}`,
+      image: lines.find((line) => line.image_url)?.image_url || null,
+      imageAlt: title,
+      quantity: 1,
+      unitPaise: item.unit_price_paise,
+      linePaise: item.line_total_paise,
+      unavailable: !item.is_available,
+      stock: null,
+      quotedLines: lines,
+      deliveryPaise,
+    };
+  }
+
   const product = item.products || {};
   const image = product.product_images?.[0] || null;
 
@@ -186,6 +206,8 @@ export default function CartPage() {
     }
   };
 
+  const shopProducts = cartProducts.filter((item) => !item.quotedLines);
+
   // Every line of one product shares its stock.
   const productTotals = cartProducts.reduce((totals, item) => {
     totals[item.productId] = (totals[item.productId] || 0) + item.quantity;
@@ -262,14 +284,14 @@ export default function CartPage() {
   };
 
   const handleDownloadCatalogue = async () => {
-    if (downloading || cartProducts.length === 0) return;
+    if (downloading || shopProducts.length === 0) return;
 
     setDownloading(true);
     setError("");
 
     try {
-      await downloadCartCatalogue(cartProducts, {
-        subtotalPaise: summary?.subtotal_paise ?? 0,
+      await downloadCartCatalogue(shopProducts, {
+        subtotalPaise: shopProducts.reduce((total, item) => total + (item.unavailable ? 0 : Number(item.linePaise || 0)), 0),
       });
     } catch (downloadError) {
       console.error("Catalogue download error:", downloadError);
@@ -383,15 +405,17 @@ export default function CartPage() {
                 </div>
 
                 <div className="jp-cart-header-actions">
-                  <button
-                    type="button"
-                    className="jp-catalogue-btn"
-                    onClick={handleDownloadCatalogue}
-                    disabled={downloading}
-                  >
-                    <FileDown size={16} />
-                    {downloading ? "Preparing PDF..." : "Download catalogue (PDF)"}
-                  </button>
+                  {shopProducts.length > 0 && (
+                    <button
+                      type="button"
+                      className="jp-catalogue-btn"
+                      onClick={handleDownloadCatalogue}
+                      disabled={downloading}
+                    >
+                      <FileDown size={16} />
+                      {downloading ? "Preparing PDF..." : "Download catalogue (PDF)"}
+                    </button>
+                  )}
 
                   <Link to="/shop" className="jp-continue-top">
                     <ArrowLeft size={15} />
@@ -425,7 +449,9 @@ export default function CartPage() {
                 >
                   {cartProducts.map((item) => {
                     const pending = pendingIds.has(item.id) || clearing;
-                    const productPath = item.unavailable && !item.needsDetails
+                    const productPath = item.quotedLines
+                      ? REQUESTS_PATH
+                      : item.unavailable && !item.needsDetails
                       ? "/shop"
                       : `/product/${item.productId}`;
 
@@ -469,11 +495,26 @@ export default function CartPage() {
                             {item.unavailable
                               ? item.needsDetails
                                 ? "Needs your details"
-                                : "Currently unavailable"
+                                : item.quotedLines
+                                  ? "This quotation has expired or changed"
+                                  : "Currently unavailable"
                               : formatPaise(item.unitPaise)}
                           </strong>
 
                           <CustomizationDetails customization={item.customization} />
+
+                          {item.quotedLines && (
+                            <ul className="jp-cart-quoted">
+                              {item.quotedLines.map((line, index) => (
+                                <li key={index}>
+                                  {line.name}
+                                  {line.material && ` · ${line.material}`}
+                                  {" · "}{line.quantity} × {formatPaise(line.unit_price_paise)}
+                                </li>
+                              ))}
+                              {item.deliveryPaise > 0 && <li>Delivery {formatPaise(item.deliveryPaise)}, added at checkout</li>}
+                            </ul>
+                          )}
 
                           {item.needsDetails && (
                             <p className="personalize-note">
@@ -493,7 +534,7 @@ export default function CartPage() {
                           {/* QUANTITY AND REMOVE */}
 
                           <div className="jp-cart-controls">
-                            {!item.unavailable && (
+                            {!item.unavailable && !item.quotedLines && (
                               <div className="jp-quantity">
                                 <button
                                   type="button"

@@ -1,7 +1,10 @@
-// The bill (A4 PDF) for shop orders and custom prints, drawn in the browser
+// The bill (A4 PDF) for shop orders and custom prints, and the quotation for
+// custom prints in the same design, drawn in the browser
 // from the data the API returns:
 //   GET /account/orders/:id/invoice           GET /seller/orders/:id/invoice
 //   GET /service-requests/:id/invoice         GET /seller/custom-requests/:id/invoice
+//   GET /service-requests/:id/quotation       GET /seller/custom-requests/:id/quotation
+// A quotation has a quotationNumber in place of the invoiceNumber.
 // jsPDF and the fonts are loaded only when a bill is downloaded.
 //
 // The layout is measured in "px" of the design: 1131 wide, 1600 high.
@@ -12,6 +15,7 @@ import montserrat700 from "../fonts/bill/montserrat-700.ttf?url";
 import montserrat600Italic from "../fonts/bill/montserrat-600-italic.ttf?url";
 import montserrat800Italic from "../fonts/bill/montserrat-800-italic.ttf?url";
 import exo800Italic from "../fonts/bill/exo2-800-italic.ttf?url";
+import signatureUrl from "../assets/bill/signature.png";
 
 import { CONTACT_EMAIL, CONTACT_PHONE } from "../data/contact";
 import { addressLines, formatDate, safeFileName } from "./orderDocuments";
@@ -49,17 +53,34 @@ export const billAmount = (paise, symbol = true) => {
 
 const grams = (value) => (value > 0 ? String(Math.round(value * 100) / 100) : "-");
 
-// Shop products are priced per piece, custom prints per gram.
-export const billRate = (item, custom) => {
-  if (!custom) return billAmount(item.unitPaise, false);
-  return item.weightGrams > 0 ? billAmount(Math.round(item.amountPaise / item.weightGrams), false) : "-";
+// Custom prints are priced per gram, everything else per piece.
+export const billRate = (item, perGram) => {
+  if (!perGram) return billAmount(item.unitPaise, false);
+  const billed = item.weightGrams + (item.wastageGrams || 0);
+  return item.weightGrams > 0 ? billAmount(Math.round(item.amountPaise / billed), false) : "-";
 };
 
-const METHODS = { cod: "Cash on Delivery", online: "Online", upi: "UPI", card: "Card", netbanking: "Net banking", wallet: "Wallet" };
+// A quotation says what weight its price is for: print + wastage.
+export const weightRows = (items) => {
+  const weighed = items.filter((item) => item.wastageGrams > 0);
+  const total = (key) => grams(weighed.reduce((sum, item) => sum + item[key], 0));
+  return weighed.length
+    ? [["Weight", `${total("weightGrams")} g`], [`Wastage (${weighed[0].wastagePercent}%)`, `${total("wastageGrams")} g`]]
+    : [];
+};
+
+const METHODS = { cod: "Cash on Delivery", online: "Online", upi: "UPI", card: "Card", netbanking: "Net banking", wallet: "Wallet", emi: "EMI", paylater: "Pay later" };
 const PAID = { paid: "Paid", partially_refunded: "Paid, part refunded", refunded: "Refunded" };
 
-// [label, value] rows of the "Bill Details" box; rows without a value are left out.
+// [label, value] rows of the "Bill Details" (or "Quotation Details") box; rows without a value are left out.
 export const billDetails = (bill) => {
+  if (bill.quotationNumber) {
+    return [
+      ["Quotation No.", bill.quotationNumber],
+      ["Date", formatDate(bill.invoiceDate)],
+      ["Valid Until", bill.validUntil && formatDate(bill.validUntil)],
+    ].filter(([, value]) => value);
+  }
   const { shipment } = bill;
   const delivery = shipment?.deliveredAt
     ? `Delivered ${formatDate(shipment.deliveredAt)}`
@@ -69,10 +90,21 @@ export const billDetails = (bill) => {
     ["Date", formatDate(bill.invoiceDate)],
     [bill.kind === "custom" ? "Request No." : "Order No.", bill.orderNumber],
     ["Payment", bill.paymentStatus && `${PAID[bill.paymentStatus] || "Unpaid"} (${METHODS[bill.paymentMethod] || "Online"})`],
+    ["Payment ID", bill.paymentId],
     ["Delivery", delivery],
+    // A tax invoice must show the seller's GSTIN.
+    ["Our GSTIN", bill.tax && bill.seller?.gstin],
     ["Needed by", bill.requiredDate && formatDate(bill.requiredDate)],
   ].filter(([, value]) => value);
 };
+
+// The seller's own, or these.
+export const quotationTerms = (bill) => bill.terms?.length ? bill.terms : [
+  "Prices are based on the provided model and specifications.",
+  "Final price may vary based on material and print time.",
+  "Design modifications may incur additional cost.",
+  ...(bill.validUntil ? ["This quotation is valid until the mentioned date."] : []),
+];
 
 // [label, value] rows beside an item's picture.
 export const pictureDetails = (item, custom) => {
@@ -84,9 +116,14 @@ export const pictureDetails = (item, custom) => {
     ["Quantity", custom && parts.length > 1 ? `${item.quantity} pieces` : String(item.quantity)],
     ["Weight", item.weightGrams > 0 ? `${grams(item.weightGrams)} g` : ""],
     ["Supports", supports >= 0.05 ? `${supports.toFixed(1)} g of this weight, removed after printing` : ""],
-    ["SKU", item.sku],
+    ["Product ID", item.sku],
   ].filter(([, value]) => value);
 };
+
+// "Bill_BILL-JP-26-27-270101-48213.pdf" or "Quotation_QUO-JP-26-27-….pdf":
+// file names can't contain "/".
+export const billFileName = ({ invoiceNumber, quotationNumber }) =>
+  quotationNumber ? `Quotation_${safeFileName(quotationNumber)}.pdf` : `Bill_${safeFileName(invoiceNumber)}.pdf`;
 
 // ---------- small pictures ----------
 
@@ -165,22 +202,29 @@ const loadFont = async (url) => {
   return btoa(binary);
 };
 
-const loadAssets = async (bill) => {
+// What every document needs: the fonts, the logo and the icons.
+const loadLetterhead = async () => {
   const names = Object.keys(FONTS);
-  const [fonts, mark, stamp, pictures, ...icons] = await Promise.all([
+  const [fonts, mark, ...icons] = await Promise.all([
     Promise.all(names.map((name) => loadFont(FONTS[name]))),
     loadPdfImage("/brand/jp-logo-v3-mark.png", { max: 500, background: null }),
-    drawStamp("/brand/jp-logo-v3-mark.png").catch(() => null),
-    Promise.all(bill.items.map((item) => loadPdfImage(item.imageUrl, { max: 1200 }))),
     ...Object.keys(ICONS).flatMap((name) => [loadIcon(name, "#0b1b2e"), loadIcon(name, "#ffffff")]),
   ]);
   return {
     fonts: names.map((name, index) => [name, fonts[index]]),
     mark,
-    stamp,
-    pictures,
     icon: (name, white) => icons[Object.keys(ICONS).indexOf(name) * 2 + (white ? 1 : 0)],
   };
+};
+
+const loadAssets = async (bill) => {
+  const [letterhead, stamp, signature, pictures] = await Promise.all([
+    loadLetterhead(),
+    drawStamp("/brand/jp-logo-v3-mark.png").catch(() => null),
+    loadPdfImage(signatureUrl, { max: 500, background: null }),
+    Promise.all(bill.items.map((item) => loadPdfImage(item.imageUrl, { max: 1200 }))),
+  ]);
+  return { ...letterhead, stamp, signature, pictures };
 };
 
 // ---------- drawing ----------
@@ -266,68 +310,105 @@ const roundBox = (x, y, w, h, r, rounded = [0, 1, 2, 3]) => {
       : [sharp[corner]]);
 };
 
-export async function createBillPdf(bill) {
-  const [{ default: JsPdf }, assets] = await Promise.all([import("jspdf"), loadAssets(bill)]);
+// Every page: logo, corners, footer.
+const drawLetterhead = (pdf, p, assets, seller) => {
+  p.fade([[948, 0], [1058, 0], [983, 108], [875, 108]], ORANGE_FADE);
+  p.fill([[1071, 0], [W, 0], [W, 82], [1014, 82]], INK);
+
+  p.image(assets.mark, 66, 34, 184, 93);
+  p.line(270, 43, 270, 122, LINE, 2);
+  // The mark already says JP.
+  p.style("brand", 42, INK);
+  p.text("SMART TECH LABS", 294, 82);
+  const brandEnd = 294 + p.width("SMART TECH LABS");
+  const centre = (294 + brandEnd) / 2;
+  p.style("tab", 12.5, INK);
+  ["INNOVATE", "BUILD", "AUTOMATE"].forEach((word, index) => {
+    pdf.text(word, (centre + [-104, 0, 104][index]) * MM, 104.5 * MM, { align: "center", charSpace: 0.35 });
+  });
+  pdf.setFillColor(...ORANGE);
+  [-46, 42].forEach((x) => pdf.circle((centre + x) * MM, 100 * MM, 3 * MM, "F"));
+  p.line(302, 100, centre - 158, 100, INK, 1.5);
+  p.line(centre + 162, 100, brandEnd - 8, 100, INK, 1.5);
+
+  p.fill([[0, 1532], [1032, 1532], [984, H], [0, H]], INK);
+  p.fade([[1057, 1492], [W, 1492], [W, H], [983, H]], ORANGE_FADE);
+  const contacts = [
+    ["phone", seller.phone || CONTACT_PHONE],
+    ["mail", seller.email || CONTACT_EMAIL],
+    ["pin", [seller.city, seller.state].filter(Boolean).join(", ") || "Coimbatore, Tamil Nadu"],
+    ["globe", (seller.website || "www.jpsmarttechlabs.com").replace(/^https?:\/\//, "").replace(/\/$/, "")],
+  ];
+  let size = 18;
+  const total = () => contacts.reduce((sum, [, value]) => sum + 28 + p.width(value) + 18, 0);
+  p.style("bold", size, WHITE);
+  while (total() > 940 && size > 10) p.style("bold", (size -= 0.5), WHITE);
+  let x = 63;
+  contacts.forEach(([name, value]) => {
+    p.image(assets.icon(name, true), x, 1557, 20, 20);
+    p.text(value, x + 28, 1573);
+    x += 46 + p.width(value);
+  });
+};
+
+const newPdf = async (assets) => {
+  const { default: JsPdf } = await import("jspdf");
   const pdf = new JsPdf({ unit: "mm", format: "a4", compress: true });
   assets.fonts.forEach(([name, data]) => {
     pdf.addFileToVFS(`${name}.ttf`, data);
     pdf.addFont(`${name}.ttf`, name, "normal", undefined, "Identity-H");
   });
+  return pdf;
+};
+
+// A page with our letterhead for another document (see requestPdf.js).
+export const startLetterPdf = async () => {
+  const assets = await loadLetterhead();
+  const pdf = await newPdf(assets);
+  const p = pen(pdf);
+  const drawPage = () => drawLetterhead(pdf, p, assets, {});
+  drawPage();
+  return {
+    pdf, p, MM, LEFT, RIGHT, END: CONTENT_END, INK, MUTED, ORANGE,
+    nextPage: () => {
+      pdf.addPage();
+      drawPage();
+      return 176;
+    },
+    numberPages: () => numberPages(pdf, p),
+  };
+};
+
+// Page numbers, only when there is more than one page.
+const numberPages = (pdf, p) => {
+  const pages = pdf.getNumberOfPages();
+  for (let page = 1; pages > 1 && page <= pages; page += 1) {
+    pdf.setPage(page);
+    p.style("bold", 18, INK);
+    p.text(`Page ${page} of ${pages}`, 1030, 1514, "right");
+  }
+};
+
+export async function createBillPdf(bill) {
+  const assets = await loadAssets(bill);
+  const pdf = await newPdf(assets);
 
   const custom = bill.kind === "custom";
+  const perGram = custom && bill.rateBy !== "piece";
   const { seller, buyer, tax } = bill;
-  const title = tax ? "TAX INVOICE" : "BILL";
+  const quotation = Boolean(bill.quotationNumber);
+  const number = bill.quotationNumber || bill.invoiceNumber;
+  const title = quotation ? "QUOTATION" : tax ? "TAX INVOICE" : "BILL";
   const p = pen(pdf);
-  pdf.setProperties({ title: `${title} ${bill.invoiceNumber}`, author: seller.name });
+  pdf.setProperties({ title: `${title} ${number}`, author: seller.name });
 
-  // ---------- every page: logo, corners, footer ----------
-  const drawPage = () => {
-    p.fade([[948, 0], [1058, 0], [983, 108], [875, 108]], ORANGE_FADE);
-    p.fill([[1071, 0], [W, 0], [W, 82], [1014, 82]], INK);
-
-    p.image(assets.mark, 66, 34, 184, 93);
-    p.line(270, 43, 270, 122, LINE, 2);
-    p.style("brand", 37, ORANGE);
-    p.text("JP", 294, 82);
-    const brandX = 294 + p.width("JP ");
-    p.style("brand", 37, INK);
-    p.text("SMART TECH LABS", brandX, 82);
-    const brandEnd = brandX + p.width("SMART TECH LABS");
-    const centre = (294 + brandEnd) / 2;
-    p.style("tab", 12.5, INK);
-    ["INNOVATE", "BUILD", "AUTOMATE"].forEach((word, index) => {
-      pdf.text(word, (centre + [-104, 0, 104][index]) * MM, 104.5 * MM, { align: "center", charSpace: 0.35 });
-    });
-    pdf.setFillColor(...ORANGE);
-    [-46, 42].forEach((x) => pdf.circle((centre + x) * MM, 100 * MM, 3 * MM, "F"));
-    p.line(302, 100, centre - 158, 100, INK, 1.5);
-    p.line(centre + 162, 100, brandEnd - 8, 100, INK, 1.5);
-
-    p.fill([[0, 1532], [1032, 1532], [984, H], [0, H]], INK);
-    p.fade([[1057, 1492], [W, 1492], [W, H], [983, H]], ORANGE_FADE);
-    const contacts = [
-      ["phone", seller.phone || CONTACT_PHONE],
-      ["mail", seller.email || CONTACT_EMAIL],
-      ["pin", [seller.city, seller.state].filter(Boolean).join(", ") || "Coimbatore, Tamil Nadu"],
-      ["globe", (seller.website || "www.jpsmarttechlabs.com").replace(/^https?:\/\//, "").replace(/\/$/, "")],
-    ];
-    let size = 18;
-    const total = () => contacts.reduce((sum, [, value]) => sum + 28 + p.width(value) + 18, 0);
-    p.style("bold", size, WHITE);
-    while (total() > 940 && size > 10) p.style("bold", (size -= 0.5), WHITE);
-    let x = 63;
-    contacts.forEach(([name, value]) => {
-      p.image(assets.icon(name, true), x, 1557, 20, 20);
-      p.text(value, x + 28, 1573);
-      x += 46 + p.width(value);
-    });
-  };
+  const drawPage = () => drawLetterhead(pdf, p, assets, seller);
 
   const nextPage = () => {
     pdf.addPage();
     drawPage();
     p.style("bold", 18, MUTED);
-    p.text(`${title} ${bill.invoiceNumber}, continued`, LEFT, 168);
+    p.text(`${title} ${number}, continued`, LEFT, 168);
     return 190;
   };
 
@@ -338,15 +419,11 @@ export async function createBillPdf(bill) {
   p.text(title, LEFT, 222);
   const titleWidth = p.width(title);
   pdf.setFillColor(...ORANGE);
-  pdf.rect(LEFT * MM, 242 * MM, (titleWidth + 14) * MM, 6 * MM, "F");
+  pdf.rect(LEFT * MM, 242 * MM, (quotation ? 170 : titleWidth + 14) * MM, 6 * MM, "F");
   p.fill([[643, 174], [655, 174], [613, 245], [601, 245]], ORANGE);
   p.style("tagline", 23.5, INK);
   p.text("3D PRINTING & PROTOTYPING", 686, 203);
   p.text("SERVICES", 686, 234);
-
-  // The seller's address and GSTIN, which a tax invoice must show.
-  const sellerLine = [seller.address && addressLines(seller).join(", "), seller.gstin && `GSTIN ${seller.gstin}`].filter(Boolean).join("   |   ");
-  if (sellerLine) p.fit(sellerLine, LEFT, 283, RIGHT - LEFT, ["body", 17, MUTED]);
 
   // ---------- customer and bill details ----------
   const ROW = 37;
@@ -391,7 +468,8 @@ export async function createBillPdf(bill) {
     });
   };
   drawBox(LEFT, 531, 297, ORANGE_FADE, "person", "Customer Details", customerRows, [121, 256, 276]);
-  drawBox(627, 441, 223, NAVY_FADE, "paper", "Bill Details", detailRows, [650, 768, 786]);
+  if (quotation) drawBox(627, 441, 296, NAVY_FADE, "paper", "Quotation Details", detailRows, [650, 788, 802]);
+  else drawBox(627, 441, 223, NAVY_FADE, "paper", "Bill Details", detailRows, [650, 768, 786]);
 
   // ---------- items ----------
   const edges = [LEFT, 128, 586, 692, 757, 846, 937, RIGHT];
@@ -405,7 +483,7 @@ export async function createBillPdf(bill) {
     p.fade(roundBox(edges[6], y, RIGHT - edges[6], 62, 12, [1]), ORANGE_FADE);
     p.style("bold", 20, WHITE);
     ["S.No", "Item Description", "Material", "Qty"].forEach((label, i) => p.text(label, middle(i), y + 38, "center"));
-    [["Weight", "(g)"], ["Rate", custom ? "(₹ / g)" : "(₹ / pc)"], ["Total", "(₹)"]].forEach(([label, unit], i) => {
+    [["Weight", "(g)"], ["Rate", perGram ? "(₹ / g)" : "(₹ / pc)"], ["Total", "(₹)"]].forEach(([label, unit], i) => {
       p.style("bold", 20, WHITE);
       p.text(label, middle(i + 4), y + 28, "center");
       p.style("bold", 17, WHITE);
@@ -424,7 +502,7 @@ export async function createBillPdf(bill) {
     const name = p.wrap(item.name, edges[2] - edges[1] - 30);
     p.style("body", 20);
     const material = p.wrap(item.material || "-", edges[3] - edges[2] - 14);
-    const codes = [item.sku && `SKU ${item.sku}`, tax && item.hsn && `HSN ${item.hsn}`].filter(Boolean).join("   ");
+    const codes = [item.sku && `Product ID ${item.sku}`, tax && item.hsn && `HSN ${item.hsn}`].filter(Boolean).join("   ");
     const height = Math.max(name.length * 26 + (codes ? 22 : 0), material.length * 24) + 32;
     if (y + height > CONTENT_END) {
       closeTable();
@@ -442,14 +520,14 @@ export async function createBillPdf(bill) {
     material.forEach((value, i) => p.text(value, middle(2), base + (i - (material.length - 1) / 2) * 24, "center"));
     p.fit(item.quantity, middle(3), base, 55, ["body", 20], "center");
     p.fit(grams(item.weightGrams), middle(4), base, 78, ["body", 20], "center");
-    p.fit(billRate(item, custom), middle(5), base, 80, ["body", 20], "center");
+    p.fit(billRate(item, perGram), middle(5), base, 80, ["body", 20], "center");
     p.fit(billAmount(item.amountPaise, false), RIGHT - 15, base, 104, ["bold", 20], "right");
     y += height;
   });
   closeTable();
 
   // ---------- totals ----------
-  const rows = [[custom ? "Printed object price" : "Product price", billAmount(bill.subtotalPaise)]];
+  const rows = [...(quotation ? weightRows(bill.items) : []), [perGram ? "Printed object price" : custom ? "Price" : "Product price", billAmount(bill.subtotalPaise)]];
   if (!custom || bill.shippingPaise > 0) rows.push(["Delivery charge", bill.shippingPaise > 0 ? billAmount(bill.shippingPaise) : "Free"]);
   if (bill.discountPaise > 0) rows.push(["Discount", `- ${billAmount(bill.discountPaise)}`]);
   const taxRows = !tax ? [] : [
@@ -463,7 +541,10 @@ export async function createBillPdf(bill) {
   const split = 920;
   const totalsHeight = rows.length * 41 + 57;
   const taxHeight = taxRows.length ? taxRows.length * 23 + 14 : 0;
-  if (y + 46 + totalsHeight + taxHeight > SIGN_OFF) y = nextPage();
+  p.style("body", 20, MUTED);
+  const terms = quotation ? quotationTerms(bill).map((term) => p.wrap(term, 465)) : [];
+  const termsHeight = terms.length ? 70 + terms.reduce((sum, lines) => sum + lines.length * 24.5 + 7, 0) : 0;
+  if (y + 46 + Math.max(totalsHeight + taxHeight, termsHeight) > SIGN_OFF) y = nextPage();
   else y += 46;
   const totalsTop = y;
 
@@ -494,23 +575,40 @@ export async function createBillPdf(bill) {
     y -= 10;
   }
 
-  // Left of the totals: the amount in words, and what a tax invoice must say.
-  p.style("body", 17, MUTED);
-  p.text("Amount in words", LEFT, totalsTop + 18);
-  p.style("bold", 18, INK);
-  const words = p.wrap(bill.amountInWords, 480);
-  words.forEach((value, i) => p.text(value, LEFT, totalsTop + 42 + i * 23));
-  if (tax) {
-    p.style("body", 16, MUTED);
-    const noteY = totalsTop + 46 + words.length * 23;
-    if (bill.placeOfSupply) p.text(`Place of supply: ${bill.placeOfSupply}`, LEFT, noteY);
-    p.text("Tax payable under reverse charge: No", LEFT, noteY + (bill.placeOfSupply ? 21 : 0));
-    y = Math.max(y, noteY + 24);
+  // Left of the totals: a quotation's terms, or the amount in words and what a
+  // tax invoice must say.
+  if (quotation) {
+    const top = totalsTop - 4;
+    p.fade([[LEFT + 20, top], [LEFT + 288, top], [LEFT + 293, top + 6], [LEFT + 269, top + 51], [LEFT + 5, top + 51], [LEFT + 1, top + 46]], ORANGE_FADE);
+    p.style("tab", 21, WHITE);
+    p.text("Terms & Conditions", LEFT + 31, top + 33);
+    let termY = totalsTop + 74;
+    terms.forEach((lines) => {
+      pdf.setFillColor(...ORANGE);
+      pdf.circle(80 * MM, (termY - 7) * MM, 5 * MM, "F");
+      p.style("body", 20, MUTED);
+      lines.forEach((value, i) => p.text(value, 99, termY + i * 24.5));
+      termY += lines.length * 24.5 + 7;
+    });
+    y = Math.max(y, totalsTop + termsHeight);
+  } else {
+    p.style("body", 17, MUTED);
+    p.text("Amount in words", LEFT, totalsTop + 18);
+    p.style("bold", 18, INK);
+    const words = p.wrap(bill.amountInWords, 480);
+    words.forEach((value, i) => p.text(value, LEFT, totalsTop + 42 + i * 23));
+    if (tax) {
+      p.style("body", 16, MUTED);
+      const noteY = totalsTop + 46 + words.length * 23;
+      if (bill.placeOfSupply) p.text(`Place of supply: ${bill.placeOfSupply}`, LEFT, noteY);
+      p.text("Tax payable under reverse charge: No", LEFT, noteY + (bill.placeOfSupply ? 21 : 0));
+      y = Math.max(y, noteY + 24);
+    }
   }
 
   // ---------- pictures ----------
   const shown = bill.items.map((item, index) => ({ item, picture: assets.pictures[index] })).filter(({ picture }) => picture);
-  const heading = custom ? "Model picture" : shown.length > 1 ? "Product pictures" : "Product picture";
+  const heading = perGram && shown.length === 1 ? "Model picture" : custom ? (shown.length > 1 ? "Pictures" : "Picture") : shown.length > 1 ? "Product pictures" : "Product picture";
   const drawHeading = () => {
     pdf.setFillColor(...ORANGE);
     pdf.rect(LEFT * MM, y * MM, 6 * MM, 24 * MM, "F");
@@ -543,7 +641,7 @@ export async function createBillPdf(bill) {
 
   if (shown.length === 1) {
     y += 25;
-    if (y + 41 + 230 > SIGN_OFF - 20) y = nextPage();
+    if (y + 41 + 160 > SIGN_OFF - 20) y = nextPage();
     drawHeading();
     const [{ item, picture }] = shown;
     const height = Math.min(357, SIGN_OFF - 20 - y);
@@ -577,27 +675,50 @@ export async function createBillPdf(bill) {
   p.style("title", 27, INK);
   p.text("Thank You!", 148, 1398);
   p.style("body", 21, MUTED);
-  p.text("For your order.", 148, 1429);
+  p.text(quotation ? "For your interest." : "For your order.", 148, 1429);
 
-  p.image(assets.stamp, 719, 1366, 100, 100);
-  p.style("bold", 20, INK);
-  p.text("Authorised By", 1018, 1378, "right");
+  p.image(assets.stamp, 722, 1366, 100, 100);
+  // Signed on the line, beside the seal
+  if (assets.signature) p.contain(assets.signature, 832, 1350, 180, 84);
   p.line(719, 1438, 1018, 1438, INK, 1.5);
-  p.fit(seller.name, 1018, 1463, 180, ["bold", 20, INK], "right");
+  p.style("bold", 20, INK);
+  p.text("Authorised By", 828, 1461);
+  p.fit(seller.name, 828, 1484, 190, ["bold", 20, INK]);
 
-  p.style("body", 15, MUTED);
-  p.text("Report a damaged, wrong or faulty item within 2 days of delivery. This is a computer generated bill and needs no signature.", LEFT, 1514);
-
-  const pages = pdf.getNumberOfPages();
-  for (let page = 1; pages > 1 && page <= pages; page += 1) {
-    pdf.setPage(page);
-    p.style("body", 15, MUTED);
-    p.text(`Page ${page} of ${pages}`, 1030, 1514, "right");
-  }
+  numberPages(pdf, p);
   return pdf;
 }
 
 export async function downloadBillPdf(bill) {
   const pdf = await createBillPdf(bill);
-  pdf.save(`${safeFileName(bill.invoiceNumber)}.pdf`);
+  pdf.save(billFileName(bill));
+}
+
+// Opens a PDF in a new tab. Call it straight from the click, so the browser
+// allows the tab: const show = openPdfTab(); show(await createBillPdf(bill), name)
+export const openPdfTab = () => {
+  const tab = window.open("", "_blank");
+  return {
+    show: (pdf, fileName) => {
+      if (!tab) {
+        pdf.save(fileName); // pop-ups are blocked
+        return;
+      }
+      const url = URL.createObjectURL(pdf.output("blob"));
+      tab.location.replace(url);
+      setTimeout(() => URL.revokeObjectURL(url), 10 * 60 * 1000);
+    },
+    close: () => tab?.close(),
+  };
+};
+
+export async function openBillPdf(loadBill) {
+  const tab = openPdfTab();
+  try {
+    const bill = await loadBill();
+    tab.show(await createBillPdf(bill), billFileName(bill));
+  } catch (error) {
+    tab.close();
+    throw error;
+  }
 }

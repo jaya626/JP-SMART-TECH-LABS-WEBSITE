@@ -13,6 +13,7 @@ export const STATIC_PATHS = [
   "/shop",
   "/customize",
   "/bulk-order",
+  "/bulk-order/custom",
   "/services",
   "/materials",
   "/gallery",

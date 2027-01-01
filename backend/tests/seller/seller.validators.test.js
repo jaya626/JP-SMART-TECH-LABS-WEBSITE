@@ -72,19 +72,18 @@ describe("Coupon validation", () => {
 });
 
 describe("Custom request validation", () => {
-    test("accepts a quotation and converts amounts to integers", async () => {
+    test("accepts a quotation", async () => {
         const response = await request(app)
             .patch(`/custom-requests/${UUID}`)
-            .send({ status: "quoted", quotation: { printCostPaise: "120000", materialCostPaise: 50000, deliveryChargePaise: 0 } });
+            .send({ status: "quoted", quotation: { lines: [{ name: "Gear", quantity: 1, unitPaise: 50000 }], deliveryChargePaise: 0 } });
 
         expect(response.statusCode).toBe(200);
-        expect(response.body.body.quotation.printCostPaise).toBe(120000);
     });
 
-    test("rejects negative quotation amounts", async () => {
+    test("rejects a quotation without items", async () => {
         const response = await request(app)
             .patch(`/custom-requests/${UUID}`)
-            .send({ quotation: { printCostPaise: -1 } });
+            .send({ quotation: { lines: [] } });
 
         expect(response.statusCode).toBe(400);
     });

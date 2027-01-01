@@ -83,7 +83,7 @@ const listOrders = handle(async (req, res) => {
 // GET /api/v1/account/orders/:orderId/invoice
 const getInvoice = handle(async (req, res) => {
     const invoice = await getCustomerInvoice(req.supabase, req.user.id, req.params.orderId);
-    respond(res, 200, "Invoice ready", invoice);
+    respond(res, 200, "Bill ready", invoice);
 });
 
 const cancelOrder = handle(async (req, res) => {

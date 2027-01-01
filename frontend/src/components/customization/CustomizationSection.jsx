@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Box, CheckCircle2, CopyCheck, Files, LoaderCircle, Plus, RotateCw, Upload, X } from "lucide-react";
+import { Box, CheckCircle2, CircleHelp, CopyCheck, Files, LoaderCircle, Plus, Upload, X } from "lucide-react";
 
 import QuoteRequestForm from "../quote/QuoteRequestForm";
 import { PRINT_MATERIALS } from "../../data/printMaterials";
@@ -21,6 +21,9 @@ import { bestTurn, combineTurns, isTurned, NO_TURN, turnModel, TURNS } from "./o
 import { readStl } from "./stlInfo";
 import { isOversize, PRINT_AREA_MM } from "./printArea";
 import { isTotalTooLarge, TOTAL_UPLOAD_MESSAGE } from "../../utils/uploadLimits";
+import { hasDecided, CONSENT_EVENT } from "../../lib/consent";
+import { hasSeenGuide, markGuideSeen } from "../../lib/studioGuide";
+import StudioGuide from "./StudioGuide";
 import { colorHex, DEFAULT_SETTINGS, fixSettings, PrintOptionsPanel } from "./PrintSettings";
 
 import "./Customization.css";
@@ -33,6 +36,21 @@ const MAX_BYTES = 20 * 1024 * 1024;
 const SLICE_DELAY_MS = 700;
 const POLL_MS = 1500;
 const SETTING_KEYS = ["material", "color", "nozzle", "layer", "infill", "quantity"];
+
+// What the guide says: on a first visit, and when a second file is added.
+const FILES_GUIDE = [
+  { target: "files", title: "Every file has its own options", text: "Pick a file here to choose its own material, colour and quantity. The line under each name shows what is chosen for it." },
+  { target: "scope", title: "One file, or all together", text: "“One file” changes only the file you picked. “All files” changes every file at once." },
+];
+const guideSteps = (files) => [
+  files
+    ? { target: "stage", title: "Check your model in 3D", text: "Drag to turn it, scroll or pinch to zoom. Drop more files here at any time." }
+    : { target: "stage", title: "Add your 3D files", text: "Drop one or more STL files here, or press to choose them. You see them in 3D at once." },
+  ...(files > 1 ? FILES_GUIDE : []),
+  { target: "options", title: "Choose how it is printed", text: "Material, colour, strength (infill) and quantity. Not sure? Keep what is chosen already; it suits most prints." },
+  { target: "price", title: "See the price and ask for a quote", text: "The price changes as you choose. Press the orange button to send it to us. We reply with the exact price, and nothing is charged before you approve it." },
+];
+const GUIDE_WAIT_MS = 4000;
 
 const DENSITY = Object.fromEntries(PRINT_MATERIALS.map((material) => [material.name, material.density]));
 
@@ -50,6 +68,8 @@ const wait = (ms, signal) =>
 
 // Weight (supports included) and, on its own line, how much is supports.
 const weightText = (figures) => (figures ? `${figures.weightGrams.toFixed(1)} g` : "—");
+// Two decimals, so the price breakdown adds up.
+const exactGrams = (value) => `${Number(value.toFixed(2))} g`;
 const supportText = (figures) => {
   if (!figures) return "—";
   if (figures.source === "bambu") return "Included";
@@ -263,10 +283,22 @@ function SliceStatus({ model, estimate }) {
 
 // headingLevel 1 when the section is the whole page (/customize), 2 on the
 // home page. fitScreen makes it fill the window below the header.
-function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
+// The bulk order page starts at 20 pieces and sends the files with its own form:
+// renderQuote({ files, getPicture, defaults, close }).
+function CustomizationSection({
+  headingLevel = 2,
+  fitScreen = false,
+  heading = "Price your print",
+  quoteLabel = "Request a quote",
+  startQuantity = DEFAULT_SETTINGS.quantity,
+  maxQuantity = 1000,
+  renderQuote = null,
+  showGuide = false,
+}) {
   const Heading = headingLevel === 1 ? "h1" : "h2";
   const inputRef = useRef(null);
   const nextId = useRef(1);
+  const lastFile = useRef(null); // the file last set up on its own
 
   const [models, setModels] = useState([]);
   const [selectedId, setSelectedId] = useState("all");
@@ -279,6 +311,36 @@ function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
   const [notice, setNotice] = useState("");
   const [showPrice, setShowPrice] = useState(false);
   const [showQuote, setShowQuote] = useState(false);
+  const [guide, setGuide] = useState(""); // "start", "files" or closed
+
+  // A first visit starts with the guide, once the cookie question is answered
+  // (or has been left alone for a while).
+  useEffect(() => {
+    if (!showGuide || hasSeenGuide("start")) return undefined;
+    const start = () => setGuide((open) => open || "start");
+    const timer = setTimeout(start, hasDecided() ? 600 : GUIDE_WAIT_MS);
+    window.addEventListener(CONSENT_EVENT, start, { once: true });
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener(CONSENT_EVENT, start);
+    };
+  }, [showGuide]);
+
+  // The first time there are several files, show that each has its own options.
+  const severalFiles = models.length > 1;
+  useEffect(() => {
+    if (severalFiles && !hasSeenGuide("files")) setGuide((open) => open || "files");
+  }, [severalFiles]);
+
+  const closeGuide = () => {
+    markGuideSeen("start");
+    if (severalFiles) markGuideSeen("files");
+    setGuide("");
+  };
+
+  useEffect(() => {
+    if (selectedId !== "all") lastFile.current = selectedId;
+  }, [selectedId]);
 
   // Seller pricing and slicer status (the page still works without them).
   useEffect(() => {
@@ -365,7 +427,7 @@ function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
           size: file.size,
           format: result.format,
           info: result.info,
-          settings: { ...DEFAULT_SETTINGS, material: defaultMaterial },
+          settings: { ...DEFAULT_SETTINGS, material: defaultMaterial, quantity: startQuantity },
           slice: { status: "idle", figures: null, error: "", position: 0 },
         });
       } catch {
@@ -392,7 +454,7 @@ function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
   const mixedKeys = SETTING_KEYS.filter(
     (key) => editing.length > 1 && editing.some((model) => model.settings[key] !== editing[0].settings[key]),
   );
-  const shownSettings = editing[0]?.settings || { ...DEFAULT_SETTINGS, material: defaultMaterial };
+  const shownSettings = editing[0]?.settings || { ...DEFAULT_SETTINGS, material: defaultMaterial, quantity: startQuantity };
 
   const changeSetting = (key, value) => {
     const ids = new Set(editing.map((model) => model.id));
@@ -424,7 +486,7 @@ function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
   const applyToAll = () => {
     if (!selected) return;
     setModels((current) => current.map((model) => ({ ...model, settings: { ...selected.settings } })));
-    setNotice(`${selected.name}'s options now apply to all ${models.length} ${models.length === 1 ? "file" : "files"}.`);
+    setNotice(`${selected.name}'s options are copied to all ${models.length} files.`);
     window.setTimeout(() => setNotice(""), 3000);
   };
 
@@ -494,182 +556,136 @@ function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
         .join("\n")
     : "";
 
+  const quoteFiles = models.map((model) => model.file);
+  const quoteDefaults = {
+    title:
+      models.length === 1
+        ? `3D print: ${models[0].name.replace(/\.stl$/i, "")}`
+        : `3D print: ${models.length} models`,
+    description: quoteDescription.slice(0, 2000),
+    service: "3d-model-printing",
+    material: models.length === 1 ? models[0].settings.material : undefined,
+    color: models.length === 1 ? models[0].settings.color : undefined,
+    infill: models.length === 1 ? models[0].settings.infill : undefined,
+    layerHeight: models.length === 1 ? models[0].settings.layer : undefined,
+    quantity: Math.min(maxQuantity, models.reduce((sum, model) => sum + model.settings.quantity, 0)),
+    estimatePaise: oversizeCount > 0 ? undefined : Math.round(order.total || 0),
+    parts: JSON.stringify(quoteParts),
+  };
+
   const show = pricing.show || DEFAULT_PRICING.show;
 
   return (
     <section className={`studio${fitScreen ? " studio--fit" : ""}`} id="customization">
       <header className="studio-head">
-        <Heading>Price your print</Heading>
-        <p>
-          Add STL files, check them in 3D and choose how each is printed.
-          {slicer?.available ? " Weight and time from Bambu Studio." : ""}
-        </p>
+        <div>
+          <Heading>{heading}</Heading>
+          <p>
+            Add STL files, check them in 3D and choose how each is printed.
+            {slicer?.available ? " Weight and time from Bambu Studio." : ""}
+          </p>
+        </div>
+        <button type="button" className="studio-ghost" onClick={() => setGuide("start")}>
+          <CircleHelp size={15} /> How to use
+        </button>
       </header>
 
-      <h2 className="sr-only">Print options and files</h2>
+      <h2 className="sr-only">Files, 3D view and print options</h2>
 
-      <div className="studio-grid">
-        {/* ============ LEFT: PRINT OPTIONS ============ */}
-        <section className="studio-card studio-card--options" aria-labelledby="studio-options-title">
-          <div className="studio-card-head">
-            <div>
-              <h3 id="studio-options-title">Print options</h3>
-              <p className="studio-target">
-                {models.length === 0
-                  ? "Add a file to start"
-                  : selected
-                    ? <>For <strong title={selected.name}>{selected.name}</strong></>
-                    : <>For all <strong>{models.length}</strong> {models.length === 1 ? "file" : "files"}</>}
-              </p>
-            </div>
-            {selected && models.length > 1 && (
-              <button type="button" className="studio-ghost" onClick={applyToAll}>
-                <CopyCheck size={15} /> Apply to all files
-              </button>
-            )}
-          </div>
-
-          <div className="studio-card-body">
-            {notice && <p className="studio-notice" role="status">{notice}</p>}
-            <PrintOptionsPanel
-              values={shownSettings}
-              mixedKeys={mixedKeys}
-              materials={materials}
-              onChange={changeSetting}
-              turned={editing.some((model) => isTurned(model.turn))}
-              onTurn={turnFiles}
-              disabled={models.length === 0}
-            />
-          </div>
-
-          <footer className="studio-card-foot">
-            <div className="studio-total">
-              <span>
-                {models.length === 0
-                  ? "Estimated total"
-                  : oversizeCount > 0
-                    ? "Total"
-                  : slicing
-                    ? models.some((model) => ["queued", "running"].includes(model.slice.status))
-                      ? "Slicing in Bambu Studio…"
-                      : "Measuring your model…"
-                    : allBambu
-                      ? "Total from Bambu Studio"
-                      : "Estimated total"}
-              </span>
-              <strong>{!models.length ? "₹ —" : oversizeCount > 0 ? "On request" : order.count < models.length ? "₹ …" : formatRupees(order.total)}</strong>
-            </div>
-            <div className="studio-actions">
-              <button type="button" className="studio-secondary" disabled={!models.length} onClick={() => setShowPrice(true)}>
-                Price breakdown
-              </button>
-              <button type="button" className="studio-primary" disabled={!models.length} onClick={() => setShowQuote(true)}>
-                Request a quote
-              </button>
-            </div>
-          </footer>
-        </section>
-
-        {/* ============ RIGHT: UPLOAD AND SIMULATION ============ */}
-        <section
-          className={`studio-card studio-card--sim${dragging ? " is-dragging" : ""}`}
-          aria-labelledby="studio-sim-title"
-          onDragOver={(event) => {
-            event.preventDefault();
-            setDragging(true);
+      <div
+        className={`studio-frame${models.length ? " has-files" : ""}${dragging ? " is-dragging" : ""}`}
+        onDragOver={(event) => {
+          event.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setDragging(false);
+        }}
+        onDrop={(event) => {
+          event.preventDefault();
+          setDragging(false);
+          addFiles(event.dataTransfer.files);
+        }}
+      >
+        <input
+          ref={inputRef}
+          type="file"
+          accept=".stl,model/stl"
+          multiple
+          hidden
+          aria-label="Upload STL files"
+          onChange={(event) => {
+            addFiles(event.target.files);
+            event.target.value = "";
           }}
-          onDragLeave={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget)) setDragging(false);
-          }}
-          onDrop={(event) => {
-            event.preventDefault();
-            setDragging(false);
-            addFiles(event.dataTransfer.files);
-          }}
-        >
-          <input
-            ref={inputRef}
-            type="file"
-            accept=".stl,model/stl"
-            multiple
-            hidden
-            aria-label="Upload STL files"
-            onChange={(event) => {
-              addFiles(event.target.files);
-              event.target.value = "";
-            }}
-          />
+        />
 
-          <div className="studio-card-head">
-            <div>
-              <h3 id="studio-sim-title">Upload and simulation</h3>
-              <p>STL files, up to {MAX_FILES} at 20 MB each</p>
+        {/* ============ FILES ============ */}
+        {models.length > 0 && (
+          <section className="studio-files" aria-labelledby="studio-files-title" data-guide="files">
+            <div className="studio-files-head">
+              <h3 id="studio-files-title">Your files <span className="studio-count">{models.length}</span></h3>
+              {models.length > 1 && <p>Each file has its own options. Pick one to set it up.</p>}
             </div>
-            <div className="studio-head-actions">
-              {models.length > 0 && (
-                <button
-                  type="button"
-                  className={`studio-round${autoRotate ? " active" : ""}`}
-                  onClick={() => setAutoRotate((value) => !value)}
-                  aria-pressed={autoRotate}
-                  aria-label={autoRotate ? "Stop turning the view" : "Turn the view"}
-                  title={autoRotate ? "Stop turning" : "Turn the view"}
-                >
-                  <RotateCw size={17} />
-                </button>
+            <ul>
+              {models.length > 1 && (
+                <li className={`studio-file studio-file--all${selected ? "" : " active"}`}>
+                  <button type="button" className="studio-file-open" aria-pressed={!selected} onClick={() => setSelectedId("all")}>
+                    <Files size={17} aria-hidden="true" />
+                    <span className="studio-file-words">
+                      <strong>All files</strong>
+                      <small>Set {models.length} files at once</small>
+                    </span>
+                  </button>
+                </li>
               )}
-              <button
-                type="button"
-                className="studio-ghost"
-                onClick={() => inputRef.current?.click()}
-                disabled={reading || models.length >= MAX_FILES}
-              >
-                <Plus size={15} /> Add files
-              </button>
-            </div>
-          </div>
+              {lines.map(({ model, oversize, price }) => {
+                const { settings } = model;
+                const active = selectedId === model.id || models.length === 1;
+                return (
+                  <li key={model.id} className={`studio-file${active ? " active" : ""}`}>
+                    <button
+                      type="button"
+                      className="studio-file-open"
+                      aria-pressed={active}
+                      onClick={() => setSelectedId(model.id)}
+                      title={`${model.name} · ${formatSize(model.size)}`}
+                    >
+                      <span className="studio-dot" style={{ background: colorHex(settings.color) }} />
+                      <span className="studio-file-words">
+                        <strong>{model.name.replace(/\.stl$/i, "")}</strong>
+                        <small>{settings.material} · {settings.layer.toFixed(2)} mm · {settings.infill}% · × {settings.quantity}</small>
+                      </span>
+                      <span className="studio-file-price">
+                        {oversize ? "Ask" : price ? formatRupees(price.total) : <LoaderCircle size={13} className="studio-spin" aria-label="Working out the price" />}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className="studio-file-remove"
+                      onClick={() => removeModel(model.id)}
+                      aria-label={`Remove ${model.name}`}
+                      title="Remove"
+                    >
+                      <X size={14} />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <button
+              type="button"
+              className="studio-add"
+              onClick={() => inputRef.current?.click()}
+              disabled={reading || models.length >= MAX_FILES}
+            >
+              <Plus size={16} /> {models.length >= MAX_FILES ? `${MAX_FILES} files added` : "Add files"}
+            </button>
+          </section>
+        )}
 
-          {models.length > 0 && (
-            <div className="studio-files" role="tablist" aria-label="Files">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={selectedId === "all"}
-                className={`studio-file${selectedId === "all" ? " active" : ""}`}
-                onClick={() => setSelectedId("all")}
-              >
-                <Files size={14} /> All files <span className="studio-count">{models.length}</span>
-              </button>
-              {models.map((model) => (
-                <div key={model.id} className={`studio-file${selectedId === model.id ? " active" : ""}`}>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={selectedId === model.id}
-                    className="studio-file-open"
-                    onClick={() => setSelectedId(model.id)}
-                    title={`${model.name} · ${formatSize(model.size)}`}
-                  >
-                    <span className="studio-dot" style={{ background: colorHex(model.settings.color) }} />
-                    <span className="studio-file-name">{model.name.replace(/\.stl$/i, "")}</span>
-                    {["queued", "running"].includes(model.slice.status) && (
-                      <LoaderCircle size={12} className="studio-spin" aria-label="Slicing" />
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    className="studio-file-remove"
-                    onClick={() => removeModel(model.id)}
-                    aria-label={`Remove ${model.name}`}
-                    title="Remove"
-                  >
-                    <X size={13} />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-
+        {/* ============ 3D VIEW ============ */}
+        <section className="studio-view" aria-label="3D view" data-guide="stage">
           <div className="studio-stage">
             {models.length > 0 ? (
               <Suspense
@@ -685,13 +701,20 @@ function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
                   selectedId={selectedId}
                   onSelect={setSelectedId}
                   autoRotate={autoRotate}
+                  onAutoRotate={setAutoRotate}
                 />
               </Suspense>
             ) : (
               <button type="button" className="studio-drop" onClick={() => inputRef.current?.click()} disabled={reading}>
-                <span className="studio-drop-icon"><Upload size={26} /></span>
-                <strong>{reading ? "Reading files…" : "Drop STL files here"}</strong>
-                <span>or click to choose. You can add several at once.</span>
+                <span className="studio-drop-icon"><Upload size={28} /></span>
+                <strong>{reading ? "Reading files…" : "Drop your STL files here"}</strong>
+                <span>Up to {MAX_FILES} files, 20 MB each</span>
+                <span className="studio-drop-action">Choose files</span>
+                <span className="studio-drop-steps">
+                  <span><b>1</b> Add files</span>
+                  <span><b>2</b> Choose options</span>
+                  <span><b>3</b> See the price</span>
+                </span>
               </button>
             )}
             {dragging && models.length > 0 && (
@@ -702,6 +725,17 @@ function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
           </div>
 
           {uploadError && <p className="studio-error" role="alert">{uploadError}</p>}
+          {(selected ? selectedLine?.oversize : oversizeCount > 0) && (
+            <p className="studio-error studio-error--soft" role="status">
+              {selected || models.length === 1
+                ? "We need to split this model"
+                : `We need to split ${oversizeCount} of your models`}
+              {`: our printer fits up to ${PRINT_AREA_MM} × ${PRINT_AREA_MM} × ${PRINT_AREA_MM} mm. Request a quote and we'll reply with the price.`}
+            </p>
+          )}
+          {selected?.slice.status === "failed" && (
+            <p className="studio-error studio-error--soft">{selected.slice.error}</p>
+          )}
 
           {/* Details of the selected file, or a summary of all files */}
           {models.length > 0 && (
@@ -726,19 +760,80 @@ function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
               )}
             </dl>
           )}
-          {(selected ? selectedLine?.oversize : oversizeCount > 0) && (
-            <p className="studio-error studio-error--soft" role="status">
-              {selected || models.length === 1
-                ? "We need to split this model"
-                : `We need to split ${oversizeCount} of your models`}
-              {`: our printer fits up to ${PRINT_AREA_MM} × ${PRINT_AREA_MM} × ${PRINT_AREA_MM} mm. Request a quote and we'll reply with the price.`}
-            </p>
-          )}
-          {selected?.slice.status === "failed" && (
-            <p className="studio-error studio-error--soft">{selected.slice.error}</p>
-          )}
+        </section>
+
+        {/* ============ PRINT OPTIONS ============ */}
+        <section className="studio-side" aria-labelledby="studio-options-title" data-guide="options">
+          <div className="studio-side-head">
+            <h3 id="studio-options-title">Print options</h3>
+            {models.length === 0 && <p>Add a file to choose its options.</p>}
+            {models.length === 1 && <p className="studio-target">For <strong title={models[0].name}>{models[0].name}</strong></p>}
+            {models.length > 1 && (
+              <>
+                <div className="studio-scope" role="group" aria-label="What the options change" data-guide="scope">
+                  <button type="button" aria-pressed={Boolean(selected)} onClick={() => !selected && setSelectedId(lastFile.current && models.some((model) => model.id === lastFile.current) ? lastFile.current : models[0].id)}>
+                    One file
+                  </button>
+                  <button type="button" aria-pressed={!selected} onClick={() => setSelectedId("all")}>
+                    All {models.length} files
+                  </button>
+                </div>
+                {selected ? (
+                  <div className="studio-target">
+                    <p>Changing only <strong title={selected.name}>{selected.name}</strong></p>
+                    <button type="button" className="studio-link" onClick={applyToAll}><CopyCheck size={14} /> Copy to all files</button>
+                  </div>
+                ) : (
+                  <p>Changes go to all {models.length} files. Pick a file to make it different.</p>
+                )}
+              </>
+            )}
+          </div>
+
+          <div className="studio-side-body">
+            {notice && <p className="studio-notice" role="status">{notice}</p>}
+            <PrintOptionsPanel
+              values={shownSettings}
+              mixedKeys={mixedKeys}
+              materials={materials}
+              onChange={changeSetting}
+              turned={editing.some((model) => isTurned(model.turn))}
+              onTurn={turnFiles}
+              maxQuantity={maxQuantity}
+              disabled={models.length === 0}
+            />
+          </div>
+
+          <footer className="studio-side-foot" data-guide="price">
+            <div className="studio-total">
+              <span>
+                {models.length === 0
+                  ? "Estimated total"
+                  : oversizeCount > 0
+                    ? "Total"
+                  : slicing
+                    ? models.some((model) => ["queued", "running"].includes(model.slice.status))
+                      ? "Slicing in Bambu Studio…"
+                      : "Measuring your model…"
+                    : allBambu
+                      ? "Total from Bambu Studio"
+                      : "Estimated total"}
+              </span>
+              <strong>{!models.length ? "₹ —" : oversizeCount > 0 ? "On request" : order.count < models.length ? "₹ …" : formatRupees(order.total)}</strong>
+            </div>
+            <div className="studio-actions">
+              <button type="button" className="studio-secondary" disabled={!models.length} onClick={() => setShowPrice(true)}>
+                Price breakdown
+              </button>
+              <button type="button" className="studio-primary" disabled={!models.length} onClick={() => setShowQuote(true)}>
+                {quoteLabel}
+              </button>
+            </div>
+          </footer>
         </section>
       </div>
+
+      {guide && <StudioGuide key={guide} steps={guide === "files" ? FILES_GUIDE : guideSteps(models.length)} onClose={closeGuide} />}
 
       {/* ============ PRICE BREAKDOWN ============ */}
       {showPrice && (
@@ -755,7 +850,9 @@ function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
             </div>
 
             <div className="studio-price-files">
-              {lines.map(({ model, figures, oversize, price }) => (
+              {lines.map(({ model, figures, oversize, price }) => {
+                const each = model.settings.quantity > 1 ? " (each)" : "";
+                return (
                 <div className="studio-price-file" key={model.id}>
                   <div className="studio-price-file-head">
                     <span className="studio-dot" style={{ background: colorHex(model.settings.color) }} />
@@ -773,25 +870,42 @@ function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
                   )}
                   {price && (
                     <dl>
-                      {show.weight && <div><dt>Weight (each)</dt><dd>{weightText(figures)}</dd></div>}
-                      {show.weight && <div><dt>Supports (each)</dt><dd>{supportText(figures)}</dd></div>}
-                      {show.printTime && <div><dt>Print time (each)</dt><dd>{formatDuration(figures.printSeconds)}</dd></div>}
-                      {show.materialCost && <div><dt>Material</dt><dd>{formatRupees(price.materialCost)}</dd></div>}
+                      {show.weight && <div><dt title="Supports included">Weight{each}</dt><dd>{exactGrams(price.weightGrams)}</dd></div>}
+                      {show.supports && <div><dt>Supports, in this weight</dt><dd>{supportText(figures)}</dd></div>}
+                      {show.wastage && price.wastageGrams > 0 && (
+                        <div><dt>Wastage ({pricing.wastagePercent}% of the weight)</dt><dd>{exactGrams(price.wastageGrams)}</dd></div>
+                      )}
+                      {show.printTime && <div><dt>Print time{each}</dt><dd>{formatDuration(figures.printSeconds)}</dd></div>}
+                      {show.materialCost && (
+                        <div>
+                          <dt>Product ({exactGrams(price.billedGrams)} × ₹{price.ratePaisePerGram / 100} × {price.quantity})</dt>
+                          <dd>{formatRupees(price.materialCost)}</dd>
+                        </div>
+                      )}
                       {show.machineCost && price.machineCost > 0 && <div><dt>Machine time</dt><dd>{formatRupees(price.machineCost)}</dd></div>}
                       {price.charges.filter((charge) => charge.show).map((charge) => (
                         <div key={charge.name}><dt>{charge.name}</dt><dd>{formatRupees(charge.amount)}</dd></div>
                       ))}
+                      {price.minimumTopUp > 0 && (
+                        <div><dt>Added to reach the minimum price</dt><dd>{formatRupees(price.minimumTopUp)}</dd></div>
+                      )}
                       {show.bulkDiscount && price.bulkDiscount > 0 && (
                         <div className="studio-discount"><dt>Bulk discount ({price.bulkPercent}%)</dt><dd>− {formatRupees(price.bulkDiscount)}</dd></div>
                       )}
-                      <div className="studio-line-total"><dt>File total</dt><dd>{formatRupees(price.total)}</dd></div>
+                      {lines.length > 1 && (
+                        <div className="studio-line-total"><dt>File total</dt><dd>{formatRupees(price.total)}</dd></div>
+                      )}
                     </dl>
                   )}
                 </div>
-              ))}
+                );
+              })}
             </div>
 
             <dl className="studio-price-summary">
+              {show.deliveryCharge && order.deliveryCharge > 0 && (
+                <div><dt>Delivery charge</dt><dd>{formatRupees(order.deliveryCharge)}</dd></div>
+              )}
               {show.setupFee && order.setupFee > 0 && (
                 <div><dt>Setup fee (once per order)</dt><dd>{formatRupees(order.setupFee)}</dd></div>
               )}
@@ -802,7 +916,7 @@ function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
                 </div>
               ))}
               <div className="studio-grand-total">
-                <dt>{allBambu ? "Total" : "Estimated total"}</dt>
+                <dt>Grand total</dt>
                 <dd>{oversizeCount > 0 ? "On request" : formatRupees(order.total)}</dd>
               </div>
             </dl>
@@ -826,7 +940,7 @@ function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
                   setShowQuote(true);
                 }}
               >
-                Request a quote
+                {quoteLabel}
               </button>
             </div>
           </div>
@@ -841,7 +955,7 @@ function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
         >
           <div className="studio-modal studio-modal--quote" role="dialog" aria-modal="true" aria-labelledby="studio-quote-title">
             <div className="studio-modal-head">
-              <h3 id="studio-quote-title">Request a quote</h3>
+              <h3 id="studio-quote-title">{quoteLabel}</h3>
               <button type="button" className="studio-round" onClick={() => setShowQuote(false)} aria-label="Close">
                 <X size={17} />
               </button>
@@ -851,27 +965,16 @@ function CustomizationSection({ headingLevel = 2, fitScreen = false }) {
               with your request. We'll reply with the exact price.
             </p>
 
-            <QuoteRequestForm
-              attachedFiles={models.map((model) => model.file)}
-              allowFileUpload={false}
-              getPicture={drawPicture}
-              defaults={{
-                title:
-                  models.length === 1
-                    ? `3D print: ${models[0].name.replace(/\.stl$/i, "")}`
-                    : `3D print: ${models.length} models`,
-                description: quoteDescription.slice(0, 2000),
-                service: "3d-model-printing",
-                material: models.length === 1 ? models[0].settings.material : undefined,
-                color: models.length === 1 ? models[0].settings.color : undefined,
-                infill: models.length === 1 ? models[0].settings.infill : undefined,
-                layerHeight: models.length === 1 ? models[0].settings.layer : undefined,
-                quantity: Math.min(1000, models.reduce((sum, model) => sum + model.settings.quantity, 0)),
-                estimatePaise: oversizeCount > 0 ? undefined : Math.round(order.total || 0),
-                parts: JSON.stringify(quoteParts),
-              }}
-              onCancel={() => setShowQuote(false)}
-            />
+            {renderQuote ? (
+              renderQuote({ files: quoteFiles, getPicture: drawPicture, defaults: quoteDefaults, close: () => setShowQuote(false) })
+            ) : (
+              <QuoteRequestForm
+                attachedFiles={quoteFiles}
+                getPicture={drawPicture}
+                defaults={quoteDefaults}
+                onCancel={() => setShowQuote(false)}
+              />
+            )}
           </div>
         </div>
       )}

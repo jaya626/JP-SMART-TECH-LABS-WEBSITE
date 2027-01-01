@@ -21,7 +21,7 @@ const CATEGORIES = [
   {
     id: "preferences",
     title: "Preferences",
-    text: "Remember your light or dark theme, and the shop as you last saw it so it opens faster.",
+    text: "Remember your light or dark theme, the guides you have seen, and the shop as you last saw it so it opens faster.",
   },
   {
     id: "analytics",

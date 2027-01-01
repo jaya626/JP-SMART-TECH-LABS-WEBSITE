@@ -7,6 +7,7 @@ const { upload } = require("../../middleware/upload");
 
 const catalog = require("./seller.catalog.service");
 const engagement = require("./seller.engagement.service");
+const quotations = require("./seller.quotation.service");
 const sales = require("./seller.sales.service");
 const store = require("./seller.store.service");
 const banners = require("./seller.banners.service");
@@ -166,6 +167,28 @@ router.get(
     handle("Bill ready", (req) => getSellerRequestInvoice(req.supabase, req.params.requestId))
 );
 router.get(
+    "/custom-requests/:requestId/quotation",
+    v.customRequestIdValidator,
+    handle("Quotation ready", (req) => getSellerRequestInvoice(req.supabase, req.params.requestId, { quotation: true }))
+);
+router.get(
+    "/custom-requests/:requestId/quotation/draft",
+    v.customRequestIdValidator,
+    handle("Quotation loaded", (req) => quotations.getDraft(req.supabase, req.params.requestId))
+);
+router.post(
+    "/custom-requests/:requestId/quotation/preview",
+    v.previewQuotationValidator,
+    handle("Preview ready", (req) => quotations.preview(req.supabase, req.params.requestId, req.body))
+);
+router.post(
+    "/custom-requests/:requestId/quotation/images",
+    upload.single("image"),
+    verifyFileSignatures,
+    v.customRequestIdValidator,
+    handle("Picture added", (req) => quotations.uploadImage(req.supabase, req.params.requestId, req.file), 201)
+);
+router.get(
     "/custom-requests/:requestId/attachment",
     v.customRequestIdValidator,
     handle("Download link created", (req) =>
@@ -177,7 +200,7 @@ router.get("/orders", handle("Orders loaded", (req) => sales.listOrders(req.supa
 router.get(
     "/orders/:orderId/invoice",
     v.orderIdValidator,
-    handle("Invoice ready", (req) => getSellerInvoice(req.supabase, req.params.orderId))
+    handle("Bill ready", (req) => getSellerInvoice(req.supabase, req.params.orderId))
 );
 router.get("/orders/:orderId", v.orderIdValidator, handle("Order loaded", (req) => sales.getOrder(req.supabase, req.params.orderId)));
 router.get(

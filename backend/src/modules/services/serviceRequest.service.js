@@ -5,7 +5,12 @@ const { supabaseAdmin } = require("../../database/supabase");
 const ApiError = require("../../utils/ApiError");
 const { isEmailConfigured, sendNotificationEmail } = require("../../services/email.service");
 const { modelPicturePath } = require("../../services/invoice.service");
+const { loadLineImages, publicLines } = require("../../services/quotation.lines");
+const { notifyStoreOfQuotationChanges } = require("../../services/orderEmails");
+const { ordersOfRequests } = require("./requestOrders");
+const rpcError = require("../../utils/rpcError");
 const { fileRequestInInbox } = require("../contact/contact.service");
+const customPrintPricing = require("../customPrint/customPrint.pricing");
 
 const BUCKET = "service-attachments";
 const MAX_PICTURE_BYTES = 2 * 1024 * 1024;
@@ -82,6 +87,42 @@ const readParts = (raw, count) => {
     }));
 };
 
+// The products of a bulk order with their shop price now and the seller's bulk
+// discount for that quantity. All looked up here: the browser only says which
+// products and how many.
+const loadBulkItems = async (items) => {
+    const [{ data: products, error }, { data: setting }] = await Promise.all([
+        supabaseAdmin
+            .from("products")
+            .select("id, name, base_price_paise, sale_price_paise")
+            .in("id", items.map((item) => item.productId))
+            .eq("status", "active"),
+        supabaseAdmin.from("store_settings").select("value").eq("key", customPrintPricing.SETTING_KEY).maybeSingle()
+    ]);
+    if (error) dbFail(error, "Unable to load the products");
+
+    const byId = new Map((products || []).map((product) => [product.id, product]));
+    const { bulkTiers } = customPrintPricing.normalize(setting?.value);
+
+    return items.map(({ productId, quantity }) => {
+        const product = byId.get(productId);
+        if (!product) throw new ApiError(400, "A product you chose is no longer available. Please remove it and try again.");
+
+        const base = Number(product.base_price_paise);
+        const sale = Number(product.sale_price_paise);
+        const pricePaise = sale > 0 && sale < base ? sale : base;
+        const discountPercent = bulkTiers.reduce((best, tier) => (quantity >= tier.minQty ? Math.max(best, tier.percent) : best), 0);
+        return {
+            productId,
+            name: product.name,
+            quantity,
+            pricePaise,
+            discountPercent,
+            totalPaise: Math.round(pricePaise * quantity * (1 - discountPercent / 100))
+        };
+    });
+};
+
 // Keeps the customise page's picture of the models for the bill. The request
 // matters more than its picture, so a problem here is only logged.
 const storePicture = async (supabase, userId, requestId, picture) => {
@@ -100,6 +141,14 @@ const storePicture = async (supabase, userId, requestId, picture) => {
 // picture: the customise page's JPG of the models, if any.
 const createServiceRequest = async (supabase, user, input, files, picture = null) => {
     const requestId = crypto.randomUUID();
+    // Before any upload, so a product that is gone leaves no files behind.
+    const items = input.service === "bulk-order" && Array.isArray(input.items) ? await loadBulkItems(input.items) : [];
+    if (items.length) {
+        input.quantity = items.reduce((sum, item) => sum + item.quantity, 0);
+        input.productId = items[0].productId;
+        input.productName = items.map((item) => `${item.name} x ${item.quantity}`).join(", ");
+        input.estimatePaise = items.reduce((sum, item) => sum + item.totalPaise, 0);
+    }
     const uploads = (Array.isArray(files) ? files : files ? [files] : []).filter(Boolean);
     const storedFiles = [];
 
@@ -161,7 +210,9 @@ const createServiceRequest = async (supabase, user, input, files, picture = null
             companyName: input.companyName || null,
             gstin: input.gstin || null,
             deliveryCity: input.deliveryCity || null,
-            phone: input.phone || null
+            phone: input.phone || null,
+            referenceLink: input.referenceLink || null,
+            ...(items.length ? { items } : {})
         };
     }
 
@@ -224,7 +275,37 @@ const listMyServiceRequests = async (supabase, userId) => {
 
     if (error) dbFail(error, "Unable to load your requests");
 
-    return data || [];
+    const requests = (data || []).map((request) => ({ ...request, user_id: userId }));
+    const ids = requests.map((request) => request.id);
+    const [orders, links, { data: inCart }] = await Promise.all([
+        ordersOfRequests(supabase, ids),
+        loadLineImages(requests),
+        ids.length
+            ? supabase.from("cart_items").select("service_request_id").in("service_request_id", ids)
+            : { data: [] }
+    ]);
+    const cart = new Set((inCart || []).map((item) => item.service_request_id));
+
+    return requests.map(({ user_id: _userId, ...request }, index) => ({
+        ...request,
+        order: orders[request.id] || null,
+        in_cart: cart.has(request.id),
+        quotation_lines: request.quoted_price_paise > 0 ? publicLines(requests[index], links) : []
+    }));
+};
+
+// The customer's answer to a quotation: into the cart, or back to the seller
+// with what should change. The database checks everything (migration 053).
+const respondToQuotation = async (supabase, requestId, { accept, message = null }) => {
+    const { data, error } = await supabase.rpc("respond_to_quotation", {
+        p_request_id: requestId,
+        p_accept: accept,
+        p_message: message
+    });
+    if (error) throw rpcError(error, accept ? "Unable to add the quotation to your cart" : "Unable to send your message", "053");
+
+    if (!accept) notifyStoreOfQuotationChanges(data, message);
+    return data;
 };
 
 module.exports = {
@@ -232,5 +313,6 @@ module.exports = {
     newRequestNumber,
     safeFileName,
     createServiceRequest,
-    listMyServiceRequests
+    listMyServiceRequests,
+    respondToQuotation
 };

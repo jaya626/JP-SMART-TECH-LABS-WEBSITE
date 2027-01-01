@@ -10,6 +10,7 @@ import {
 
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
+import PageScene from "../components/common/PageScene";
 
 import {
   CONTACT_CITY,
@@ -127,7 +128,8 @@ function ContactPage() {
       <Navbar />
 
       <main className="contact-page">
-        <section className="page-band jp-grid-band" aria-labelledby="contact-title">
+        <section className="page-band jp-scene-band" aria-labelledby="contact-title">
+          <PageScene name="contact" />
           <div className="contact-container">
             <nav className="page-breadcrumb" aria-label="Breadcrumb">
               <Link to="/">Home</Link> <span aria-hidden="true">/</span> <span>Contact us</span>

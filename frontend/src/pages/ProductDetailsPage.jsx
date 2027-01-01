@@ -560,7 +560,7 @@ export default function ProductDetailsPage() {
     const details = {};
 
     if (product.sku) {
-      details["SKU"] = product.sku;
+      details["Product ID"] = product.sku;
     }
 
     if (product.weight_grams != null) {
@@ -921,23 +921,27 @@ export default function ProductDetailsPage() {
 
               {product.materials.length > 0 && (
                 <div className="details-material">
-                  <label htmlFor="details-material-select">Material</label>
+                  <span className="details-material-label" id="details-material-label">Material:</span>
 
-                  <select
-                    id="details-material-select"
-                    value={selectedMaterialId ?? ""}
-                    onChange={(event) => setSelectedMaterialId(event.target.value)}
-                    disabled={isBusy}
-                  >
-                    {product.materials.map((material) => (
-                      <option key={material.id} value={material.id}>
-                        {material.name}
-                        {material.additionalPaise > 0
-                          ? ` (+${formatRupees(material.additionalPaise)})`
-                          : ""}
-                      </option>
-                    ))}
-                  </select>
+                  {product.materials.length === 1 ? (
+                    <span className="details-material-name">{product.materials[0].name}</span>
+                  ) : (
+                    // Several materials: plain words, and the chosen one is marked.
+                    <div className="details-material-options" role="group" aria-labelledby="details-material-label">
+                      {product.materials.map((material) => (
+                        <button
+                          key={material.id}
+                          type="button"
+                          aria-pressed={material.id === selectedMaterialId}
+                          onClick={() => setSelectedMaterialId(material.id)}
+                          disabled={isBusy}
+                        >
+                          {material.name}
+                          {material.additionalPaise > 0 && ` (+${formatRupees(material.additionalPaise)})`}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -982,10 +986,12 @@ export default function ProductDetailsPage() {
 
               {/* AVAILABILITY */}
 
-              <div className={`details-stock${stock === 0 ? " is-out" : stockNote ? " is-low" : ""}`}>
-                <span className="stock-dot" />
-                {stockNote || "Printed to order in our Coimbatore workshop"}
-              </div>
+              {stockNote && (
+                <div className={`details-stock${stock === 0 ? " is-out" : " is-low"}`}>
+                  <span className="stock-dot" />
+                  {stockNote}
+                </div>
+              )}
 
               {/* PURCHASE ACTIONS */}
 

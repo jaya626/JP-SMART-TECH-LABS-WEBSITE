@@ -19,8 +19,11 @@ export const OPEN_SETTINGS_EVENT = "jp:open-cookie-settings";
 // Products, categories and offers as last seen (lib/savedCatalog.js).
 export const SAVED_CATALOG_KEY = "jp-catalog";
 
+// The parts of the customise page's guide already seen (lib/studioGuide.js).
+export const GUIDE_KEY = "jp-studio-guide";
+
 // Storage that belongs to the "preferences" category, removed when it is refused.
-const PREFERENCE_KEYS = { local: ["jp-theme", SAVED_CATALOG_KEY], session: ["jp-shop-counts"] };
+const PREFERENCE_KEYS = { local: ["jp-theme", SAVED_CATALOG_KEY, GUIDE_KEY], session: ["jp-shop-counts"] };
 
 const hasWindow = () => typeof window !== "undefined";
 

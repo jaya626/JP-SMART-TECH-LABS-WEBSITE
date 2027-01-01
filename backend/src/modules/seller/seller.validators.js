@@ -197,6 +197,12 @@ const updateReviewValidator = [
     validateRequest
 ];
 
+// The lines are checked one by one when they are read (services/quotation.lines.js).
+const quotationRules = (prefix = "") => [
+    body(`${prefix}lines`).optional().isArray({ min: 1, max: 30 }).withMessage("A quotation needs 1 to 30 items"),
+    body(`${prefix}validUntil`).optional({ values: "null" }).isISO8601().withMessage("Quotation validity date is not valid")
+];
+
 const updateCustomRequestValidator = [
     uuidParam("requestId", "request"),
     body("status")
@@ -204,20 +210,14 @@ const updateCustomRequestValidator = [
         .isIn(["submitted", "under_review", "quoted", "approved", "in_progress", "completed", "rejected", "cancelled"])
         .withMessage("Invalid request status"),
     body("quotation").optional().isObject().withMessage("Quotation must be an object"),
-    ...["printCostPaise", "materialCostPaise", "deliveryChargePaise"].map((field) =>
-        body(`quotation.${field}`)
-            .optional()
-            .isInt({ min: 0, max: 100000000 })
-            .withMessage("Quotation amounts must be 0 or more")
-            .toInt()
-    ),
-    body("quotation.validUntil").optional({ values: "null" }).isISO8601().withMessage("Quotation validity date is not valid"),
+    ...quotationRules("quotation."),
     optionalText("sellerNotes", "Notes", 2000),
     optionalText("rejectionReason", "Rejection reason", 500),
     validateRequest
 ];
 
 const customRequestIdValidator = [uuidParam("requestId", "request"), validateRequest];
+const previewQuotationValidator = [uuidParam("requestId", "request"), ...quotationRules(), validateRequest];
 
 // ==========================================
 // ORDERS
@@ -418,6 +418,7 @@ module.exports = {
     updateReviewValidator,
     updateCustomRequestValidator,
     customRequestIdValidator,
+    previewQuotationValidator,
     updateOrderStatusValidator,
     updateShipmentValidator,
     orderIdValidator,

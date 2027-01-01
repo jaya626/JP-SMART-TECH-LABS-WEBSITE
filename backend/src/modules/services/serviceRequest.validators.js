@@ -13,6 +13,19 @@ const optionalText = (field, max, label) =>
         .isLength({ max })
         .withMessage(`${label} must be at most ${max} characters`);
 
+const BULK_MIN_QUANTITY = 20;
+const MAX_BULK_ITEMS = 20;
+
+// Products of a bulk order: JSON text, [{ productId, quantity }].
+const readBulkItems = (raw) => {
+    const list = JSON.parse(raw);
+    const valid = Array.isArray(list) && list.length > 0 && list.length <= MAX_BULK_ITEMS && list.every((item) =>
+        /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(item?.productId) &&
+        Number.isInteger(item.quantity) && item.quantity >= BULK_MIN_QUANTITY && item.quantity <= 100000);
+    if (!valid || new Set(list.map((item) => item.productId.toLowerCase())).size !== list.length) throw new Error("Invalid items");
+    return list.map(({ productId, quantity }) => ({ productId: productId.toLowerCase(), quantity }));
+};
+
 const createServiceRequestValidator = [
     body("title")
         .isString()
@@ -38,6 +51,23 @@ const createServiceRequestValidator = [
     // Bulk orders (service "bulk-order")
     body("productId").optional({ values: "falsy" }).isUUID().withMessage("Invalid product"),
     optionalText("productName", 200, "Product name"),
+    body("items")
+        .optional({ values: "falsy" })
+        .customSanitizer((value) => {
+            try {
+                return readBulkItems(value);
+            } catch {
+                return "invalid";
+            }
+        })
+        .custom((value, { req }) => Array.isArray(value) && req.body.service === "bulk-order")
+        .withMessage(`Choose up to ${MAX_BULK_ITEMS} products, with at least ${BULK_MIN_QUANTITY} pieces of each`),
+    body("referenceLink")
+        .optional({ values: "falsy" })
+        .trim()
+        .isLength({ max: 500 })
+        .isURL({ protocols: ["http", "https"], require_protocol: true })
+        .withMessage("Enter a full link, starting with https://"),
     optionalText("companyName", 150, "Company name"),
     optionalText("deliveryCity", 100, "Delivery city"),
     body("gstin")
@@ -59,8 +89,8 @@ const createServiceRequestValidator = [
         .withMessage("Quantity must be between 1 and 100000")
         .bail()
         .toInt()
-        .custom((value, { req }) => req.body.service !== "bulk-order" || value >= 20)
-        .withMessage("Bulk orders start at 20 pieces"),
+        .custom((value, { req }) => req.body.service !== "bulk-order" || value >= BULK_MIN_QUANTITY)
+        .withMessage(`Bulk orders start at ${BULK_MIN_QUANTITY} pieces`),
 
     body("service")
         .custom((value, { req }) => value !== "bulk-order" || Boolean(req.body.quantity))

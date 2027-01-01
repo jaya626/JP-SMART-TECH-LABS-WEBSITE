@@ -63,10 +63,13 @@ export const fixSettings = (settings) => {
   return { ...settings, layer: nearest.value };
 };
 
-function ChoiceRow({ label, children }) {
+// Said beside an option that is not the same in all files.
+const Mixed = ({ when }) => (when ? <em className="studio-mixed">differs between files</em> : null);
+
+function ChoiceRow({ label, mixed = false, children }) {
   return (
     <fieldset className="studio-field">
-      <legend>{label}</legend>
+      <legend>{label}<Mixed when={mixed} /></legend>
       <div className="studio-choices">{children}</div>
     </fieldset>
   );
@@ -91,15 +94,16 @@ function Choice({ active, onClick, children, title, mixed = false }) {
  * mixedKeys: settings that differ between files (shown as mixed)
  * onChange:  (key, value) => void
  * turned:    a file shown is not in the position it was uploaded in
+ * maxQuantity: the most pieces of one file
  * onTurn:    ("forward" | "sideways" | "spin" | "best" | "reset") => void
  */
-export function PrintOptionsPanel({ values, mixedKeys = [], materials, onChange, turned, onTurn, disabled = false }) {
+export function PrintOptionsPanel({ values, mixedKeys = [], materials, onChange, turned, onTurn, maxQuantity = 1000, disabled = false }) {
   const isMixed = (key) => mixedKeys.includes(key);
   const layers = LAYERS_BY_NOZZLE[values.nozzle] || LAYERS_BY_NOZZLE[0.4];
 
   return (
     <div className={`studio-options${disabled ? " is-disabled" : ""}`} aria-disabled={disabled}>
-      <ChoiceRow label="Material">
+      <ChoiceRow label="Material" mixed={isMixed("material")}>
         {materials.map((material) => (
           <Choice
             key={material.name}
@@ -113,7 +117,7 @@ export function PrintOptionsPanel({ values, mixedKeys = [], materials, onChange,
       </ChoiceRow>
 
       <fieldset className="studio-field">
-        <legend>Colour{isMixed("color") ? " (mixed)" : ""}</legend>
+        <legend>Colour<Mixed when={isMixed("color")} /></legend>
         <div className="studio-swatches">
           {COLORS.map((color) => (
             <button
@@ -130,7 +134,7 @@ export function PrintOptionsPanel({ values, mixedKeys = [], materials, onChange,
         </div>
       </fieldset>
 
-      <ChoiceRow label="Nozzle">
+      <ChoiceRow label="Nozzle" mixed={isMixed("nozzle")}>
         {NOZZLES.map((nozzle) => (
           <Choice
             key={nozzle.value}
@@ -143,7 +147,7 @@ export function PrintOptionsPanel({ values, mixedKeys = [], materials, onChange,
         ))}
       </ChoiceRow>
 
-      <ChoiceRow label="Layer height">
+      <ChoiceRow label="Layer height" mixed={isMixed("layer")}>
         {layers.map((layer) => (
           <Choice
             key={layer.value}
@@ -156,7 +160,7 @@ export function PrintOptionsPanel({ values, mixedKeys = [], materials, onChange,
         ))}
       </ChoiceRow>
 
-      <ChoiceRow label="Infill">
+      <ChoiceRow label="Infill" mixed={isMixed("infill")}>
         {INFILLS.map((value) => (
           <Choice
             key={value}
@@ -187,7 +191,7 @@ export function PrintOptionsPanel({ values, mixedKeys = [], materials, onChange,
 
       <div className="studio-field studio-quantity">
         <span className="studio-legend" id="studio-quantity-label">
-          Quantity{isMixed("quantity") ? " (mixed)" : ""}
+          Quantity<Mixed when={isMixed("quantity")} />
         </span>
         <div className="studio-stepper" role="group" aria-labelledby="studio-quantity-label">
           <button
@@ -201,18 +205,18 @@ export function PrintOptionsPanel({ values, mixedKeys = [], materials, onChange,
           <input
             type="number"
             min={1}
-            max={1000}
+            max={maxQuantity}
             value={values.quantity}
             aria-label="Quantity"
             onChange={(event) => {
               const next = Math.round(Number(event.target.value));
-              if (Number.isFinite(next)) onChange("quantity", Math.min(1000, Math.max(1, next)));
+              if (Number.isFinite(next)) onChange("quantity", Math.min(maxQuantity, Math.max(1, next)));
             }}
           />
           <button
             type="button"
-            onClick={() => onChange("quantity", Math.min(1000, values.quantity + 1))}
-            disabled={values.quantity >= 1000}
+            onClick={() => onChange("quantity", Math.min(maxQuantity, values.quantity + 1))}
+            disabled={values.quantity >= maxQuantity}
             aria-label="More"
           >
             +

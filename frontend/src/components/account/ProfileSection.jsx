@@ -10,6 +10,7 @@ import {
   Save,
   X,
   ArrowRight,
+  Building2,
 } from "lucide-react";
 
 import { updateProfile } from "../../services/accountService";
@@ -19,6 +20,7 @@ import { isValidPhone, normalizePhone, PHONE_MESSAGE } from "../../utils/phone";
 const toForm = (profile) => ({
   fullName: profile?.full_name || "",
   phone: profile?.phone || "",
+  organisation: profile?.organisation || "",
 });
 
 const formatDate = (value) =>
@@ -83,7 +85,7 @@ const ProfileSection = ({ profile, onProfileUpdated, onNavigate }) => {
     setMessage(null);
 
     try {
-      const updated = await updateProfile({ fullName, phone });
+      const updated = await updateProfile({ fullName, phone, organisation: form.organisation.trim() });
       onProfileUpdated?.(updated);
       setIsEditing(false);
       setMessage({ type: "success", text: "Profile updated successfully." });
@@ -199,6 +201,28 @@ const ProfileSection = ({ profile, onProfileUpdated, onNavigate }) => {
                   required
                 />
               </div>
+            </div>
+
+            <div className="profile-input-group">
+              <label htmlFor="profile-organisation">Organisation (optional)</label>
+              <div className="profile-input-wrapper">
+                <Building2 size={17} />
+                <input
+                  id="profile-organisation"
+                  type="text"
+                  name="organisation"
+                  value={form.organisation}
+                  onChange={handleChange}
+                  disabled={!isEditing || isSaving}
+                  placeholder={isEditing ? "Company, college or institution" : "Not added"}
+                  maxLength={150}
+                  autoComplete="organization"
+                  aria-describedby="profile-organisation-hint"
+                />
+              </div>
+              <small id="profile-organisation-hint" className="profile-field-hint">
+                Printed on your bills.
+              </small>
             </div>
 
             <div className="profile-input-group">

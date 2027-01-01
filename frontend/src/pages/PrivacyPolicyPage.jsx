@@ -56,7 +56,7 @@ const sections = [
     ],
     bullets: [
       "Essential (always on): secure sign-in cookies that keep you signed in and protect your account (jp_at, jp_rt and jp_csrf, set by our API and not readable by page scripts); your guest cart and sign-in details in your browser's storage; Cloudflare Turnstile security checks; and Razorpay when you pay.",
-      "Preferences (only if you allow them): your light or dark theme, the shop's products, categories and offers as you last saw them (so they show faster next time), and your cart and wishlist counts for the current browser tab.",
+      "Preferences (only if you allow them): your light or dark theme, which guides you have already seen, the shop's products, categories and offers as you last saw them (so they show faster next time), and your cart and wishlist counts for the current browser tab.",
       "Analytics (only if you allow them): Google Analytics, loaded through Google Tag Manager, sets the _ga cookies and tells us which pages are visited, how visitors reach us, and their device type and approximate location. If you turn it off, it stops and we delete these cookies.",
     ],
     ending:
@@ -83,7 +83,7 @@ const sections = [
   {
     title: "How Long We Keep Your Data",
     paragraphs: [
-      "We keep your account data for as long as your account is open. Order, payment and invoice records are kept for as long as Indian tax and accounting laws require, even if you close your account.",
+      "We keep your account data for as long as your account is open. Order, payment and bill records are kept for as long as Indian tax and accounting laws require, even if you close your account.",
       "Photos and videos for personalised products are deleted when you remove the product from your cart. Once ordered, they are kept with the order so we can make, reprint or support it.",
       "Custom request files are kept while your request is open and for a reasonable time afterwards so we can reprint or support the order. Review photos and videos are kept while the review is published; you can remove them by editing your review.",
     ],

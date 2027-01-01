@@ -6,17 +6,20 @@ const ApiError = require("../../utils/ApiError");
 // by the customise page. Amounts are in paise.
 //
 // Price of one file:
-//   unit  = max(minimum, weight_g x material rate + print hours x machine rate
+//   unit  = max(minimum, (weight_g + wastage %) x material rate
+//                        + print hours x machine rate (0 unless the seller sets one)
 //                        + the seller's own charges per hour, gram or piece)
 //   line  = unit x quantity, less the bulk discount for that quantity
-// Order total = sum of lines + setup fee + own charges per order, then own
-// charges in percent on top of that.
+// Order total = sum of lines + delivery charge + setup fee (0 unless set)
+// + own charges per order, then own charges in percent on top of that.
 // ==========================================
 
 const MATERIAL_NAMES = ["PLA", "PETG", "ABS", "TPU", "Nylon", "Resin"];
 
 // Rows of the price breakdown the customer can be shown.
-const BREAKDOWN_ROWS = ["weight", "printTime", "materialCost", "machineCost", "bulkDiscount", "setupFee"];
+const BREAKDOWN_ROWS = [
+    "weight", "wastage", "supports", "printTime", "materialCost", "machineCost", "bulkDiscount", "deliveryCharge", "setupFee"
+];
 
 // What one of the seller's own charges (electricity, packing, GST...) is
 // counted by. "percent" charges hold `percent`, the others `amountPaise`.
@@ -32,8 +35,10 @@ const DEFAULTS = {
         { name: "Nylon", ratePaisePerGram: 900, enabled: true },
         { name: "Resin", ratePaisePerGram: 1000, enabled: true }
     ],
-    machineRatePaisePerHour: 6000,
-    setupFeePaise: 9900,
+    wastagePercent: 5,
+    machineRatePaisePerHour: 0,
+    setupFeePaise: 0,
+    deliveryChargePaise: 6900,
     minimumPricePaise: 4000,
     extraCharges: [],
     bulkTiers: [
@@ -43,10 +48,13 @@ const DEFAULTS = {
     ],
     show: {
         weight: true,
-        printTime: true,
+        wastage: true,
+        supports: false,
+        printTime: false,
         materialCost: true,
         machineCost: true,
         bulkDiscount: true,
+        deliveryCharge: true,
         setupFee: true
     },
     note: "This is an estimate. We confirm the final price after checking your files."
@@ -60,9 +68,18 @@ const amount = (value, label, max = 10000000) => {
     return number;
 };
 
+// Saves from before wastage and delivery were priced charged machine time and
+// a setup fee instead. Those two, and the rows shown, take the new defaults;
+// the seller's rates, minimum price, bulk discounts and own charges stay.
+const upgrade = (value) => {
+    if (value.wastagePercent !== undefined) return value;
+    const { machineRatePaisePerHour, setupFeePaise, show, ...kept } = value;
+    return kept;
+};
+
 // Fills in anything missing from a stored value (older saves, new materials).
 const normalize = (stored) => {
-    const value = stored && typeof stored === "object" ? stored : {};
+    const value = upgrade(stored && typeof stored === "object" ? stored : {});
     const byName = new Map((Array.isArray(value.materials) ? value.materials : []).map((item) => [item?.name, item]));
 
     return {
@@ -74,6 +91,8 @@ const normalize = (stored) => {
                 enabled: typeof saved.enabled === "boolean" ? saved.enabled : material.enabled
             };
         }),
+        wastagePercent: Number.isFinite(value.wastagePercent) ? value.wastagePercent : DEFAULTS.wastagePercent,
+        deliveryChargePaise: Number.isInteger(value.deliveryChargePaise) ? value.deliveryChargePaise : DEFAULTS.deliveryChargePaise,
         machineRatePaisePerHour: Number.isInteger(value.machineRatePaisePerHour) ? value.machineRatePaisePerHour : DEFAULTS.machineRatePaisePerHour,
         setupFeePaise: Number.isInteger(value.setupFeePaise) ? value.setupFeePaise : DEFAULTS.setupFeePaise,
         minimumPricePaise: Number.isInteger(value.minimumPricePaise) ? value.minimumPricePaise : DEFAULTS.minimumPricePaise,
@@ -157,6 +176,11 @@ const sanitize = (input) => {
         throw new ApiError(400, "Two bulk steps have the same quantity");
     }
 
+    const wastagePercent = Math.round(Number(input.wastagePercent) * 100) / 100;
+    if (!Number.isFinite(wastagePercent) || wastagePercent < 0 || wastagePercent > 100) {
+        throw new ApiError(400, "Wastage must be between 0% and 100%");
+    }
+
     const note = input.note === undefined || input.note === null ? "" : input.note;
     if (typeof note !== "string" || note.trim().length > 300) {
         throw new ApiError(400, "The note must be text of at most 300 characters");
@@ -164,6 +188,8 @@ const sanitize = (input) => {
 
     return {
         materials: cleanMaterials,
+        wastagePercent,
+        deliveryChargePaise: amount(input.deliveryChargePaise, "Delivery charge"),
         machineRatePaisePerHour: amount(input.machineRatePaisePerHour, "Machine rate per hour", 1000000),
         setupFeePaise: amount(input.setupFeePaise, "Setup fee"),
         minimumPricePaise: amount(input.minimumPricePaise, "Minimum price"),

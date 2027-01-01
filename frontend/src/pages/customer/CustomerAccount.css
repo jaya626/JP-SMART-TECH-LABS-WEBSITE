@@ -3632,7 +3632,33 @@ a.account-nav-item {
   border-radius: 10px;
   padding: 10px 12px;
 }
-.account-request-bill { cursor: pointer; }
+.account-quotation { margin-top: 14px; padding: 14px 16px; border: 1px solid var(--jp-border); border-radius: 12px; background: var(--jp-surface-soft); }
+.account-quotation-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.account-quotation h4 { margin: 0; color: var(--jp-heading); font-size: 1rem; }
+.account-quotation ul { margin: 8px 0 0; padding: 0; list-style: none; }
+.account-quotation li { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--jp-border); }
+.account-quotation li:first-child { border-top: 0; }
+.account-quotation li > div { flex: 1; min-width: 0; }
+.account-quotation li img { width: 56px; height: 48px; flex-shrink: 0; border-radius: 8px; background: #fff; object-fit: contain; }
+.account-quotation li strong { display: block; color: var(--jp-heading); }
+.account-quotation li span { color: var(--jp-muted); font-size: 0.85rem; }
+.account-quotation li b { color: var(--jp-heading); white-space: nowrap; }
+.account-quotation .total { font-size: 1.1rem; }
+.account-quotation p { margin: 10px 0 0; color: var(--jp-text); font-size: 0.9rem; line-height: 1.5; }
+.account-quotation-message { padding-left: 12px; border-left: 3px solid var(--jp-border); white-space: pre-wrap; }
+.account-quotation-answer { margin-top: 4px; }
+.account-quotation-answer form { display: grid; gap: 8px; margin-top: 14px; }
+.account-quotation-answer label { color: var(--jp-heading); font-size: 0.85rem; font-weight: 600; }
+.account-quotation-answer textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--jp-border); border-radius: 10px; background: var(--jp-surface); color: var(--jp-text); font: inherit; resize: vertical; }
+.account-quotation-buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.account-quotation button,
+.account-quotation-buttons a { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px; padding: 0 16px; border: 1px solid var(--jp-border); border-radius: 10px; background: var(--jp-surface); color: var(--jp-heading); font: inherit; font-size: 0.9rem; font-weight: 600; text-decoration: none; cursor: pointer; }
+.account-quotation button:disabled { opacity: 0.6; cursor: wait; }
+.account-quotation .account-quotation-buttons .primary { border-color: var(--jp-primary-fill); background: var(--jp-primary-fill); color: var(--jp-on-primary); }
+.account-request-documents { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 10px; }
+.account-request-bill { border: 1px solid var(--jp-border); background: var(--jp-surface); color: var(--jp-heading); font-family: inherit; cursor: pointer; }
+.account-request-bill:hover { background: var(--jp-surface-muted); }
+.account-request-top .account-request-bulk { color: var(--jp-on-primary); }
 .account-request-bill:disabled { cursor: wait; opacity: 0.7; }
 .account-request-reason { color: var(--jp-danger) !important; }
 

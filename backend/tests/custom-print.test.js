@@ -8,7 +8,7 @@ jest.mock("../src/database/supabase", () => ({
             select: () => ({
                 eq: () => ({
                     maybeSingle: async () => ({
-                        data: { value: { machineRatePaisePerHour: 9000, show: { setupFee: false } } },
+                        data: { value: { wastagePercent: 5, machineRatePaisePerHour: 9000, show: { setupFee: false } } },
                         error: null
                     })
                 })
@@ -68,11 +68,25 @@ const makeZip = (files) => {
 
 describe("custom print pricing", () => {
     test("fills in defaults for anything not saved", () => {
-        const value = pricing.normalize({ machineRatePaisePerHour: 9000, materials: [{ name: "PLA", ratePaisePerGram: 350, enabled: false }] });
+        const value = pricing.normalize({ wastagePercent: 5, machineRatePaisePerHour: 9000, materials: [{ name: "PLA", ratePaisePerGram: 350, enabled: false }] });
         expect(value.machineRatePaisePerHour).toBe(9000);
         expect(value.materials.find((m) => m.name === "PLA")).toEqual({ name: "PLA", ratePaisePerGram: 350, enabled: false });
         expect(value.materials.find((m) => m.name === "PETG").ratePaisePerGram).toBe(500);
         expect(value.show.weight).toBe(true);
+    });
+
+    test("saves from before wastage and delivery stop charging machine time and the setup fee", () => {
+        const value = pricing.normalize({
+            machineRatePaisePerHour: 6000, setupFeePaise: 9900, minimumPricePaise: 5000,
+            materials: [{ name: "PLA", ratePaisePerGram: 700, enabled: true }], show: { printTime: true }
+        });
+        expect(value).toMatchObject({ wastagePercent: 5, deliveryChargePaise: 6900, machineRatePaisePerHour: 0, setupFeePaise: 0, minimumPricePaise: 5000 });
+        expect(value.materials[0].ratePaisePerGram).toBe(700);
+        expect(value.show.printTime).toBe(false);
+
+        // Fees the seller sets from now on are kept.
+        const saved = pricing.sanitize({ ...value, setupFeePaise: 2500, wastagePercent: 0 });
+        expect(pricing.normalize(saved)).toEqual(saved);
     });
 
     test("cleans a seller's save and sorts bulk steps", () => {
@@ -90,6 +104,8 @@ describe("custom print pricing", () => {
 
     test("rejects bad values", () => {
         expect(() => pricing.sanitize({ ...pricing.DEFAULTS, setupFeePaise: -1 })).toThrow(/Setup fee/);
+        expect(() => pricing.sanitize({ ...pricing.DEFAULTS, wastagePercent: 101 })).toThrow(/Wastage/);
+        expect(() => pricing.sanitize({ ...pricing.DEFAULTS, deliveryChargePaise: -1 })).toThrow(/Delivery charge/);
         expect(() => pricing.sanitize({
             ...pricing.DEFAULTS,
             materials: pricing.DEFAULTS.materials.map((m) => ({ ...m, enabled: false }))
