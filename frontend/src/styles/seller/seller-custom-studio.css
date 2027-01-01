@@ -1232,3 +1232,12 @@
   color: var(--jp-muted);
   font-size: 12px;
 }
+
+/* Phones: fixed action buttons would cover the other columns */
+@media (max-width: 640px) {
+  .custom-table th:last-child,
+  .custom-table td:last-child {
+    position: static;
+    box-shadow: none;
+  }
+}

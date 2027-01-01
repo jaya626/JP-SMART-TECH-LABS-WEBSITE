@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useCategories } from "../../queries/catalog";
+import SmartImage from "../common/SmartImage";
 import "./CategoryGrid.css";
 
 const NO_CATEGORIES = [];
@@ -158,8 +159,9 @@ function CategoryGrid() {
                 >
                   <span className="category-card-image">
                     {category.image_url && !brokenImages.has(category.id) ? (
-                      <img
+                      <SmartImage
                         src={category.image_url}
+                        sizes="(max-width: 700px) 70vw, 420px"
                         alt=""
                         loading="lazy"
                         decoding="async"

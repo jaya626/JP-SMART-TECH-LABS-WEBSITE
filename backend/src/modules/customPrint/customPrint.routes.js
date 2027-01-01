@@ -5,6 +5,8 @@ const rateLimit = require("express-rate-limit");
 const { supabaseAdmin } = require("../../database/supabase");
 const ApiError = require("../../utils/ApiError");
 const { verifyFileSignatures } = require("../../utils/fileSignature");
+const { limitUpload } = require("../../middleware/uploadLimits");
+const { publicCache } = require("../../middleware/publicCache");
 const pricing = require("./customPrint.pricing");
 const slicer = require("./bambuSlicer");
 const queue = require("./sliceQueue");
@@ -66,7 +68,8 @@ const readSettings = (body) => {
     return { material, nozzle, layerHeight, infill };
 };
 
-router.get("/pricing", async (req, res, next) => {
+// Kept in memory for a minute; saving new rates clears it.
+router.get("/pricing", publicCache({ ttlMs: 60 * 1000 }), async (req, res, next) => {
     try {
         const { data, error } = await supabaseAdmin
             .from("store_settings")
@@ -87,9 +90,13 @@ router.get("/slicer", (req, res) => {
     res.status(200).json({ success: true, message: "Slicer status", data: slicer.capabilities() });
 });
 
-router.post("/slice", sliceLimiter, uploadStl, (req, res, next) => {
+// Checked before the upload is read: no memory is spent on a file that cannot
+// be sliced.
+const requireSlicer = (req, res, next) =>
+    next(slicer.isAvailable() ? undefined : new ApiError(503, "Bambu Studio slicing isn't set up on the server"));
+
+router.post("/slice", sliceLimiter, requireSlicer, limitUpload, uploadStl, (req, res, next) => {
     try {
-        if (!slicer.isAvailable()) throw new ApiError(503, "Bambu Studio slicing isn't set up on the server");
         if (!req.file) throw new ApiError(400, "Upload an STL file");
 
         const job = queue.startJob(req.file.buffer, readSettings(req.body));

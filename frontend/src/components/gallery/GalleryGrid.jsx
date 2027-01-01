@@ -1,3 +1,5 @@
+import SmartImage from "../common/SmartImage";
+
 // A grid of gallery photos. Each tile opens the lightbox at its index.
 // items: [{ id, src, alt, title, caption }]
 export default function GalleryGrid({ items = [], onOpen }) {
@@ -10,7 +12,7 @@ export default function GalleryGrid({ items = [], onOpen }) {
             onClick={() => onOpen?.(index)}
             aria-label={`View ${item.title || "photo"} larger`}
           >
-            <img src={item.src} alt={item.alt || item.title || ""} loading="lazy" decoding="async" />
+            <SmartImage src={item.src} sizes="(max-width: 700px) 50vw, 360px" alt={item.alt || item.title || ""} loading="lazy" />
             <span className="gallery-tile-caption">
               <strong>{item.title}</strong>
               {item.caption && <small>{item.caption}</small>}

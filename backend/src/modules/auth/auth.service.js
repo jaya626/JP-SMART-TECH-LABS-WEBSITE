@@ -16,6 +16,7 @@ const {
     sendWelcomeEmail
 } = require("../../services/email.service");
 const { forgetDevices } = require("../../services/devicePush.service");
+const { forgetToken, forgetUser } = require("../../utils/sessionCache");
 
 // A password reset link works for this long after it was requested.
 const RESET_LINK_MINUTES = 10;
@@ -610,6 +611,8 @@ const logoutCustomer = async (accessToken) => {
         "local"
     );
 
+    forgetToken(accessToken);
+
     if (error) {
         throw new ApiError(500, "Unable to sign out");
     }
@@ -873,6 +876,8 @@ const changePassword = async ({ email, accessToken, currentPassword, newPassword
         console.error("[AUTH CHANGE PASSWORD SIGNOUT ERROR]:", signOutError.message);
     }
 
+    forgetUser(check.user.id);
+
     await forgetDevices(check.user.id);
 
     return {
@@ -1010,6 +1015,8 @@ const resetPassword = async (recoveryToken, newPassword, tokenHash) => {
     if (signOutError && process.env.NODE_ENV !== "production") {
         console.error("[AUTH PASSWORD RESET SIGNOUT ERROR]:", signOutError.message);
     }
+
+    forgetUser(user.id);
 
     await forgetDevices(user.id);
 

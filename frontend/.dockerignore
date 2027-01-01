@@ -1,0 +1,7 @@
+# .env is not listed: the build needs the CAPTCHA site key from it. It holds
+# only public VITE_ values, and the finished image does not contain the file.
+node_modules
+dist
+coverage
+.vercel
+*.log

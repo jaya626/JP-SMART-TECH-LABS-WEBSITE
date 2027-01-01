@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { CATALOG_KEY } from "../lib/queryClient";
 import { getCategories } from "../services/categoryService";
@@ -78,11 +78,44 @@ export const useProductPages = (params, options = {}) =>
     ...options,
   });
 
-// One product: the raw API answer.
-export const useProduct = (productId, options = {}) =>
-  useQuery({
-    queryKey: catalogKeys.product(productId),
-    queryFn: () => getProductById(productId),
+// A product as some list already loaded it: name, price and photos, but no
+// materials, description or stock.
+const productFromLists = (client, productId) => {
+  for (const [, answer] of client.getQueriesData({ queryKey: [CATALOG_KEY] })) {
+    for (const page of answer?.pages || [answer]) {
+      const found = Array.isArray(page?.data) && page.data.find(
+        (item) => item.id === productId && item.base_price_paise !== undefined
+      );
+      if (found) return { success: true, data: found };
+    }
+  }
+  return undefined;
+};
+
+const productQuery = (productId) => ({
+  queryKey: catalogKeys.product(productId),
+  queryFn: () => getProductById(productId),
+});
+
+// One product: the raw API answer. Until it arrives, isPlaceholderData is
+// true and the data is what a list showed.
+export const useProduct = (productId, options = {}) => {
+  const client = useQueryClient();
+  return useQuery({
+    ...productQuery(productId),
     enabled: Boolean(productId),
+    placeholderData: () => productFromLists(client, productId),
     ...options,
+  });
+};
+
+export const prefetchProduct = (client, productId) =>
+  client.prefetchQuery(productQuery(productId));
+
+// Asked for as soon as the app starts, next to the page's own files.
+export const prefetchCategories = (client) =>
+  client.prefetchQuery({
+    queryKey: catalogKeys.categories(),
+    queryFn: async () => asArray(await getCategories()),
+    staleTime: 5 * 60 * 1000,
   });

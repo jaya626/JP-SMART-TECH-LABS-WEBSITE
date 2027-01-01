@@ -1594,6 +1594,11 @@
     box-sizing: border-box;
   }
 
+  /* Undo the column widths of the tablet table */
+  .seller-products-table tbody td:nth-child(n) {
+    width: 100%;
+  }
+
   .seller-products-table tbody td:first-child {
     justify-content: flex-start;
     padding-top: 0;
@@ -1727,6 +1732,7 @@
 
   .products-search,
   .product-filter {
+    flex: none;
     width: 100%;
     min-width: 0;
     box-sizing: border-box;

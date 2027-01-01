@@ -10,7 +10,7 @@ BEGIN;
 
 -- 1. Categories
 INSERT INTO public.categories (name, slug, description, image_url, is_active, sort_order)
-VALUES ('Home Decor', 'home-decor', '3D printed vases, planters and coasters that add a modern, handmade touch to living rooms, bedrooms and balconies.', 'https://kfyustbuxnbuzczasaxc.supabase.co/storage/v1/object/public/product-images/demo/categories/home-decor.jpg', TRUE, 1)
+VALUES ('Home Decor', 'home-decor', '3D printed vases, planters and coasters that add a modern, handmade touch to living rooms, bedrooms and balconies.', 'https://uuswpgcxoojwdieyvvnl.supabase.co/storage/v1/object/public/product-images/demo/categories/home-decor.jpg', TRUE, 1)
 ON CONFLICT (slug) DO UPDATE SET
     name = EXCLUDED.name,
     description = EXCLUDED.description,
@@ -18,7 +18,7 @@ ON CONFLICT (slug) DO UPDATE SET
     is_active = TRUE,
     sort_order = EXCLUDED.sort_order;
 INSERT INTO public.categories (name, slug, description, image_url, is_active, sort_order)
-VALUES ('Desk & Office Accessories', 'desk-office-accessories', 'Practical stands and organisers that keep your workspace neat. Designed for phones, headphones, pens and stationery.', 'https://kfyustbuxnbuzczasaxc.supabase.co/storage/v1/object/public/product-images/demo/categories/desk-office-accessories.jpg', TRUE, 2)
+VALUES ('Desk & Office Accessories', 'desk-office-accessories', 'Practical stands and organisers that keep your workspace neat. Designed for phones, headphones, pens and stationery.', 'https://uuswpgcxoojwdieyvvnl.supabase.co/storage/v1/object/public/product-images/demo/categories/desk-office-accessories.jpg', TRUE, 2)
 ON CONFLICT (slug) DO UPDATE SET
     name = EXCLUDED.name,
     description = EXCLUDED.description,
@@ -26,7 +26,7 @@ ON CONFLICT (slug) DO UPDATE SET
     is_active = TRUE,
     sort_order = EXCLUDED.sort_order;
 INSERT INTO public.categories (name, slug, description, image_url, is_active, sort_order)
-VALUES ('Lighting', 'lighting', 'Decorative LED lamps with 3D printed shades, including moon lamps and personalised lithophane photo lamps.', 'https://kfyustbuxnbuzczasaxc.supabase.co/storage/v1/object/public/product-images/demo/categories/lighting.jpg', TRUE, 3)
+VALUES ('Lighting', 'lighting', 'Decorative LED lamps with 3D printed shades, including moon lamps and personalised lithophane photo lamps.', 'https://uuswpgcxoojwdieyvvnl.supabase.co/storage/v1/object/public/product-images/demo/categories/lighting.jpg', TRUE, 3)
 ON CONFLICT (slug) DO UPDATE SET
     name = EXCLUDED.name,
     description = EXCLUDED.description,
@@ -34,7 +34,7 @@ ON CONFLICT (slug) DO UPDATE SET
     is_active = TRUE,
     sort_order = EXCLUDED.sort_order;
 INSERT INTO public.categories (name, slug, description, image_url, is_active, sort_order)
-VALUES ('Organizers & Utility', 'organizers-utility', 'Small everyday helpers such as cable clips, wall hooks and custom keychains, printed in strong, long-lasting materials.', 'https://kfyustbuxnbuzczasaxc.supabase.co/storage/v1/object/public/product-images/demo/categories/organizers-utility.jpg', TRUE, 4)
+VALUES ('Organizers & Utility', 'organizers-utility', 'Small everyday helpers such as cable clips, wall hooks and custom keychains, printed in strong, long-lasting materials.', 'https://uuswpgcxoojwdieyvvnl.supabase.co/storage/v1/object/public/product-images/demo/categories/organizers-utility.jpg', TRUE, 4)
 ON CONFLICT (slug) DO UPDATE SET
     name = EXCLUDED.name,
     description = EXCLUDED.description,
@@ -42,7 +42,7 @@ ON CONFLICT (slug) DO UPDATE SET
     is_active = TRUE,
     sort_order = EXCLUDED.sort_order;
 INSERT INTO public.categories (name, slug, description, image_url, is_active, sort_order)
-VALUES ('Toys, Games & Hobby', 'toys-games-hobby', 'Chess sets, fidget toys and hobby parts for gamers, makers and drone pilots.', 'https://kfyustbuxnbuzczasaxc.supabase.co/storage/v1/object/public/product-images/demo/categories/toys-games-hobby.jpg', TRUE, 5)
+VALUES ('Toys, Games & Hobby', 'toys-games-hobby', 'Chess sets, fidget toys and hobby parts for gamers, makers and drone pilots.', 'https://uuswpgcxoojwdieyvvnl.supabase.co/storage/v1/object/public/product-images/demo/categories/toys-games-hobby.jpg', TRUE, 5)
 ON CONFLICT (slug) DO UPDATE SET
     name = EXCLUDED.name,
     description = EXCLUDED.description,

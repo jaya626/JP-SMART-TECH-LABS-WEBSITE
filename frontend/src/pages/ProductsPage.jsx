@@ -16,6 +16,7 @@ import {
 
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
+import SmartImage from "../components/common/SmartImage";
 
 import { useCategories, useGstInvoices, useProductPages } from "../queries/catalog";
 import { getAuthSession, isSignedIn } from "../services/api";
@@ -993,8 +994,9 @@ export default function ProductsPage() {
                               aria-label={`View ${product.name}`}
                             >
                               {product.image ? (
-                                <img
+                                <SmartImage
                                   src={product.image}
+                                  sizes="(max-width: 800px) 50vw, 340px"
                                   alt={product.name}
                                   loading={
                                     index < 4

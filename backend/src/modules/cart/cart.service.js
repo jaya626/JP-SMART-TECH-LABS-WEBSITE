@@ -130,15 +130,10 @@ const withPreviews = async (userId, items) => {
 // GET CUSTOMER CART WITH ITEMS
 // ==========================================
 
-const getCart = async (supabase, userId) => {
-    const cart = await getOrCreateCart(supabase, userId);
-
-    const { data: items, error } = await selectWithCustomization((columns) => supabase
-        .from("cart_items")
-        .select(columns)
-        .eq("cart_id", cart.id)
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: false }), `
+// The cart and its lines come in one trip to the database.
+const CART_WITH_ITEMS = `
+        *,
+        cart_items (
             id,
             cart_id,
             product_id,
@@ -177,15 +172,29 @@ const getCart = async (supabase, userId) => {
                     name
                 )
             )
-        `);
+        )
+    `;
+
+const getCart = async (supabase, userId) => {
+    const { data: found, error } = await selectWithCustomization((columns) => supabase
+        .from("carts")
+        .select(columns)
+        .eq("user_id", userId)
+        .eq("status", "active")
+        .order("created_at", { referencedTable: "cart_items", ascending: false })
+        .order("id", { referencedTable: "cart_items", ascending: false })
+        .maybeSingle(), CART_WITH_ITEMS);
 
     if (error) {
-        console.error("[GET CART ITEMS ERROR]:", error);
-        throw new ApiError(500, "Unable to retrieve cart items");
+        console.error("[GET CART ERROR]:", error);
+        throw new ApiError(500, "Unable to retrieve your cart");
     }
 
-    const stock = await getAvailableStock((items || []).map((item) => item.product_id));
-    const describedItems = await withPreviews(userId, (items || []).map((item) => ({
+    // First visit: an empty cart is made.
+    const { cart_items: items = [], ...cart } = found || await getOrCreateCart(supabase, userId);
+
+    const stock = await getAvailableStock(items.map((item) => item.product_id));
+    const describedItems = await withPreviews(userId, items.map((item) => ({
         ...describeCartItem(item),
         available_quantity: stock[item.product_id] ?? null
     })));

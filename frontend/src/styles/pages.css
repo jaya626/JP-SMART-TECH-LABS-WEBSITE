@@ -415,6 +415,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px 22px;
+  overflow: hidden; /* hides the dot of an item that starts a new line */
   margin: 16px 0 0;
   padding: 0;
   list-style: none;

@@ -46,6 +46,7 @@ const { csrfProtection } = require("./middleware/csrf");
 // ERROR MIDDLEWARE
 // ==========================================
 
+const clientIp = require("./middleware/clientIp");
 const notFound = require("./middleware/notFound");
 const errorHandler = require("./middleware/errorHandler");
 
@@ -66,6 +67,9 @@ const trustProxy = env.TRUST_PROXY ?? (env.NODE_ENV === "production" ? 1 : 0);
 if (trustProxy) {
     app.set("trust proxy", trustProxy);
 }
+
+// Before anything that reads req.ip (rate limits, CAPTCHA).
+app.use(clientIp);
 
 // The API only returns JSON, so its responses may load nothing and may not
 // be framed: the strictest content security policy there is.
@@ -180,6 +184,25 @@ app.get(`/api/${env.API_VERSION}/health`, (req, res) => {
 // API RATE LIMITER
 // ==========================================
 
+// Catalogue answers already in memory cost almost nothing, and many phones on
+// one mobile network share an address. Those answers count towards this much
+// higher limit only, so shoppers do not use up each other's allowance.
+const isCachedAnswer = (res) => String(res.getHeader("X-Cache") || "").startsWith("HIT");
+
+const floodLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: env.API_RATE_LIMIT_MAX * 20,
+    standardHeaders: false,
+    legacyHeaders: false,
+    skip: (req) => req.path === "/health",
+    message: {
+        success: false,
+        message: "Too many requests. Please try again later."
+    }
+});
+
+app.use(`/api/${env.API_VERSION}`, floodLimiter);
+
 // General limit per visitor (IP). One page view makes 5-7 API calls, so
 // 100 was reached after about 15 pages. Login, sign-up and email routes
 // keep their own much stricter limits (auth.routes.js).
@@ -190,6 +213,8 @@ const apiLimiter = rateLimit({
     legacyHeaders: false,
 
     skip: (req) => req.path === "/health",
+    skipSuccessfulRequests: true,
+    requestWasSuccessful: (req, res) => isCachedAnswer(res),
 
     message: {
         success: false,

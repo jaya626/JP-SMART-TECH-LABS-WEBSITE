@@ -329,6 +329,14 @@ const productIdValidator = [
     validateRequest
 ];
 
+const imageIdValidator = [
+    param("imageId")
+        .custom(validateUUID)
+        .withMessage("Invalid image ID"),
+
+    validateRequest
+];
+
 // ==========================================
 // PRODUCT LIST FILTER VALIDATION
 // ==========================================
@@ -415,5 +423,6 @@ module.exports = {
     createProductValidator,
     updateProductValidator,
     productIdValidator,
+    imageIdValidator,
     listProductsValidator
 };

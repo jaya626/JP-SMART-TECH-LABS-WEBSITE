@@ -112,7 +112,7 @@
   font-weight: 600;
   text-align: left;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease, opacity 0.2s ease;
 }
 
 .account-nav-item:hover {
@@ -938,7 +938,7 @@
 
 @media (max-width: 850px) {
   .account-overview-bottom {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -1834,7 +1834,7 @@
   background: var(--jp-surface-soft);
   color: var(--jp-heading);
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease, opacity 0.2s ease;
 }
 
 .address-add-card:hover {
@@ -3584,9 +3584,11 @@ a.account-nav-item {
   margin: 0;
   padding: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 .account-request {
+  overflow-wrap: anywhere;
   border: 1px solid var(--jp-border);
   border-radius: 14px;
   padding: 16px 18px;
@@ -3623,7 +3625,8 @@ a.account-nav-item {
   font-size: 0.8rem;
   color: var(--jp-text);
 }
-.account-request-meta span { display: inline-flex; align-items: center; gap: 4px; }
+.account-request-meta span { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.account-request-meta svg { flex-shrink: 0; }
 .account-request-quote {
   background: rgba(var(--jp-primary-rgb), 0.08);
   border-radius: 10px;
@@ -3877,4 +3880,62 @@ a.account-nav-item {
 
 .customer-orders-table thead th:last-child {
   background: var(--jp-surface-soft);
+}
+
+/* Long product names wrap so the amount and status stay in view */
+.customer-orders-table td.order-product {
+  min-width: 180px;
+  white-space: normal;
+}
+
+/* Phones: each order becomes a card, so nothing is hidden behind the
+   action buttons */
+@media (max-width: 640px) {
+  .customer-orders-table,
+  .customer-orders-table tbody,
+  .customer-orders-table tr {
+    display: block;
+    white-space: normal;
+  }
+
+  .customer-orders-table thead {
+    display: none;
+  }
+
+  .customer-orders-table tr {
+    padding: 12px 16px;
+    border-top: 1px solid var(--jp-border);
+  }
+
+  .customer-orders-table td,
+  .customer-orders-table td:last-child {
+    position: static;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 6px 0;
+    border-top: 0;
+    background: none;
+    box-shadow: none;
+    overflow-wrap: anywhere;
+  }
+
+  .customer-orders-table td.order-product {
+    justify-content: flex-start;
+  }
+
+  .customer-orders-table td.order-product svg {
+    flex-shrink: 0;
+  }
+
+  .customer-orders-table td:nth-child(3)::before { content: "Date"; }
+  .customer-orders-table td:nth-child(4)::before { content: "Amount"; }
+  .customer-orders-table td:nth-child(5)::before { content: "Status"; }
+  .customer-orders-table td:nth-child(6)::before { content: "Payment"; }
+
+  .customer-orders-table td::before {
+    color: var(--jp-muted);
+    font-weight: 400;
+  }
 }

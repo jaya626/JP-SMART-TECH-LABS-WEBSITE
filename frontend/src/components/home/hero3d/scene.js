@@ -76,6 +76,9 @@ function floorFade() {
   return new THREE.CanvasTexture(c);
 }
 
+/** Lets the browser answer scrolls and taps between two pieces of work. */
+const breathe = () => new Promise((resolve) => setTimeout(resolve, 0));
+
 /** Builds the scene inside `mount`. Rejects when WebGL is not available. */
 export async function createHeroScene(mount) {
   const phone = mount.clientWidth < 768;
@@ -117,9 +120,11 @@ export async function createHeroScene(mount) {
   scene.add(key, rim, headLight, lamp);
 
   // ---------- objects ----------
+  await breathe();
   const printer = createPrinter();
   scene.add(printer.root);
 
+  await breathe();
   const lantern = createLantern(START_COLOUR.hex, !phone);
   // Hides everything above the nozzle, so the lantern appears layer by layer.
   const cut = new THREE.Plane(new THREE.Vector3(0, -1, 0), BED_Y);
@@ -326,9 +331,18 @@ export async function createHeroScene(mount) {
   };
 
   resize();
-  // Prepare the materials with and without the lamp, so it switches on smoothly.
-  await renderer.compileAsync(scene, camera);
+  // Only what the first picture needs: the lamp is off while the printer shows.
   lamp.visible = false;
+  await breathe();
   await renderer.compileAsync(scene, camera);
-  return { draw, rest, resize, dispose };
+
+  /** Prepares the materials for the lamp, so it switches on smoothly later. */
+  const prepareLamp = () => {
+    const before = lamp.visible;
+    lamp.visible = true;
+    const ready = renderer.compileAsync(scene, camera);
+    lamp.visible = before;
+    return ready;
+  };
+  return { draw, rest, resize, dispose, prepareLamp };
 }

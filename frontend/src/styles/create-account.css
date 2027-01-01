@@ -392,7 +392,7 @@
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
-  transition: all .25s ease;
+  transition: color 0.25s ease, background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease, opacity 0.25s ease;
 }
 
 .google-register-button svg {

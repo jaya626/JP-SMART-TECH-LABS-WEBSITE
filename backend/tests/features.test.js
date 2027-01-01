@@ -326,12 +326,13 @@ describe("publicCache", () => {
         expect(second.headers["x-cache"]).toBe("HIT");
     });
 
-    test("never caches signed-in requests", async () => {
+    test("signed-in visitors share the public answer, but browsers must not keep it", async () => {
         const app = makeApp();
-        await request(app).get("/items?x=2").set("Authorization", "Bearer t");
+        await request(app).get("/items?x=2");
         const second = await request(app).get("/items?x=2").set("Authorization", "Bearer t");
 
-        expect(second.body.calls).toBe(2);
+        expect(second.body.calls).toBe(1);
+        expect(second.headers["cache-control"]).toBe("no-store");
     });
 
     test("a successful write clears the cache", async () => {
@@ -498,11 +499,24 @@ describe("publicCache: headers, stampedes and targeted clearing", () => {
         expect(results.filter((r) => r.headers["x-cache"] === "HIT-SHARED")).toHaveLength(3);
     });
 
-    test("a request with a session cookie is never cached", async () => {
-        const { app, calls } = makeSlowApp(0);
-        await request(app).get("/slow?c=1").set("Cookie", "jp_at=token");
-        await request(app).get("/slow?c=1").set("Cookie", "jp_at=token");
-        expect(calls()).toBe(2);
+    test("an answer made for one customer is never given to another", async () => {
+        const app = express();
+        app.use(publicCache({ ttlMs: 60000 }));
+        const answer = async (req, res) => {
+            req.user = { id: req.headers.authorization };
+            await new Promise((r) => setTimeout(r, 30));
+            res.json({ owner: req.user.id });
+        };
+        app.get("/p1/reviews/mine", answer);
+        app.get("/p1/other", answer);
+
+        for (const path of ["/p1/reviews/mine", "/p1/other"]) {
+            const ask = (who) => request(app).get(path).set("Authorization", who);
+            const together = await Promise.all([ask("anna"), ask("bala")]);
+            expect(together.map((r) => r.body.owner)).toEqual(["anna", "bala"]);
+            expect((await ask("chitra")).body.owner).toBe("chitra");
+            expect(together[0].headers["cache-control"] || "").not.toContain("public");
+        }
     });
 
     test("cart changes keep the catalogue cache; seller changes clear it", async () => {

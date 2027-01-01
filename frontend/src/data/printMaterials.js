@@ -84,9 +84,3 @@ export const PRINT_MATERIALS = [
   },
 ];
 
-// { PLA: { rate, density }, ... } for the price calculator.
-export const MATERIAL_RATES = Object.fromEntries(
-  PRINT_MATERIALS.map(({ name, rate, density }) => [name, { rate, density }]),
-);
-
-export const LOWEST_RATE = Math.min(...PRINT_MATERIALS.map((m) => m.rate));

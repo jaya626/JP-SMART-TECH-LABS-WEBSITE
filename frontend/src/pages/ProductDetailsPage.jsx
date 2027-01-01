@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
+import SmartImage from "../components/common/SmartImage";
 
 import { useProduct } from "../queries/catalog";
 import { getApiErrorMessage, getAuthSession, isSignedIn } from "../services/api";
@@ -167,6 +168,7 @@ export default function ProductDetailsPage() {
 
   // Cached per product: opening it again (Back, related products) shows
   // it at once and refreshes it quietly.
+  // From the shop, the list's name, price and photo show while the rest loads.
   const productQuery = useProduct(currentProductId);
   const productResponse = productQuery.data;
   const product = useMemo(
@@ -334,7 +336,8 @@ export default function ProductDetailsPage() {
   const wantedQuantity = Math.max(1, Math.min(addQuantity, maxQuantity));
   const soldOut = maxQuantity === 0;
   const stockNote = stockMessage(stock);
-  const isBusy = Boolean(pendingAction);
+  // Nothing can be bought until materials and stock are known.
+  const isBusy = Boolean(pendingAction) || productQuery.isPlaceholderData;
 
   /* ---------------------------------------
      SHARE PRODUCT
@@ -814,8 +817,10 @@ export default function ProductDetailsPage() {
             <div className="product-details-image">
               {activeImage ? (
                 <div className="details-main-image">
-                  <img
+                  <SmartImage
                     src={activeImage.image_url}
+                    sizes="(max-width: 900px) 100vw, 640px"
+                    fetchPriority="high"
                     alt={activeImage.alt_text || product.name}
                   />
                 </div>
@@ -841,7 +846,7 @@ export default function ProductDetailsPage() {
                       aria-label={`Show image ${index + 1} of ${product.images.length}`}
                       aria-pressed={index === activeImageIndex}
                     >
-                      <img src={image.image_url} alt="" />
+                      <SmartImage src={image.image_url} sizes="90px" />
                     </button>
                   ))}
                 </div>

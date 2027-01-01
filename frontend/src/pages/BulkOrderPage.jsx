@@ -66,10 +66,13 @@ export default function BulkOrderPage() {
           </ul>
 
           <p className="bulk-page-note">
-            <Building2 size={16} aria-hidden="true" /> Prefer to talk? WhatsApp us on{" "}
-            <a href={CONTACT_WHATSAPP} target="_blank" rel="noopener noreferrer">
-              {WHATSAPP_NUMBER}
-            </a>.
+            <Building2 size={16} aria-hidden="true" />
+            <span>
+              Prefer to talk? WhatsApp us on{" "}
+              <a href={CONTACT_WHATSAPP} target="_blank" rel="noopener noreferrer">
+                {WHATSAPP_NUMBER}
+              </a>.
+            </span>
           </p>
         </section>
 

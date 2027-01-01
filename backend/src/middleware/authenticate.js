@@ -5,6 +5,27 @@ const {
 
 const ApiError = require("../utils/ApiError");
 const { getRequestToken } = require("../utils/session");
+const { rememberUser } = require("../utils/sessionCache");
+
+// Asks Supabase who this token belongs to.
+const loadUser = async (token) => {
+    const { data, error } = await supabaseAdmin.auth.getUser(token);
+    const user = data?.user;
+
+    // Supabase being unreachable or busy says nothing about the sign-in, so
+    // the customer must not be told it has expired.
+    if (error && (error.name === "AuthRetryableFetchError" || error.status === 429 || error.status >= 500)) {
+        throw new ApiError(503, "Unable to check your sign-in right now. Please try again.");
+    }
+
+    if (error || !user) {
+        throw new ApiError(401, "Invalid or expired authentication token");
+    }
+
+    return { id: user.id, email: user.email };
+};
+
+const isPageView = (req) => req.method === "GET" || req.method === "HEAD";
 
 const authenticate = async (req, res, next) => {
     try {
@@ -15,19 +36,12 @@ const authenticate = async (req, res, next) => {
             throw new ApiError(401, "Authentication token is required");
         }
 
-        const {
-            data: { user },
-            error
-        } = await supabaseAdmin.auth.getUser(token);
+        // Page views may use a recent check; every change is checked again.
+        const user = isPageView(req)
+            ? await rememberUser(token, () => loadUser(token))
+            : await loadUser(token);
 
-        if (error || !user) {
-            throw new ApiError(401, "Invalid or expired authentication token");
-        }
-
-        req.user = {
-            id: user.id,
-            email: user.email
-        };
+        req.user = { ...user };
 
         req.accessToken = token;
         req.supabase = createSupabaseUserClient(token);

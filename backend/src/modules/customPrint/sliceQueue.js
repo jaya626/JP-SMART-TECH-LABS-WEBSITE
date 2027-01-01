@@ -12,6 +12,8 @@ const slicer = require("./bambuSlicer");
 // ==========================================
 
 const MAX_WAITING = 30;
+// Waiting files are held in memory: 30 of 20 MB would exhaust the server.
+const MAX_WAITING_BYTES = 100 * 1024 * 1024;
 const JOB_TTL_MS = 30 * 60 * 1000;
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const CACHE_LIMIT = 500;
@@ -35,6 +37,9 @@ const prune = () => {
         if (entry.expires < now) cache.delete(key);
     }
 };
+
+const waitingBytes = () =>
+    waiting.reduce((total, id) => total + (jobs.get(id)?.buffer?.length || 0), 0);
 
 const publicJob = (job) => ({
     id: job.id,
@@ -93,7 +98,7 @@ const startJob = (buffer, settings) => {
         return publicJob(job);
     }
 
-    if (waiting.length >= MAX_WAITING) {
+    if (waiting.length >= MAX_WAITING || waitingBytes() + buffer.length > MAX_WAITING_BYTES) {
         const error = new Error("The slicer is busy. Please try again in a minute.");
         error.status = 503;
         throw error;

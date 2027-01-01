@@ -16,6 +16,8 @@
 html {
   min-height: 100%;
   scroll-behavior: smooth;
+  /* Keeps the page from moving sideways between short and long pages. */
+  scrollbar-gutter: stable;
   background: var(--jp-bg);
 }
 

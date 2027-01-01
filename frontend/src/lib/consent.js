@@ -15,10 +15,12 @@ export const CONSENT_VERSION = 2; // 2: Google Analytics added
 export const CONSENT_EVENT = "jp:consent-change";
 export const OPEN_SETTINGS_EVENT = "jp:open-cookie-settings";
 
-export const OPTIONAL_CATEGORIES = ["preferences", "analytics"];
+
+// Products, categories and offers as last seen (lib/savedCatalog.js).
+export const SAVED_CATALOG_KEY = "jp-catalog";
 
 // Storage that belongs to the "preferences" category, removed when it is refused.
-const PREFERENCE_KEYS = { local: ["jp-theme"], session: ["jp-shop-counts"] };
+const PREFERENCE_KEYS = { local: ["jp-theme", SAVED_CATALOG_KEY], session: ["jp-shop-counts"] };
 
 const hasWindow = () => typeof window !== "undefined";
 

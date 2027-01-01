@@ -383,6 +383,11 @@
   color: var(--jp-on-primary);
 }
 
+.settings-profile-upload > div:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .settings-profile-upload strong {
   color: var(--jp-heading);
   font-size: 11px;

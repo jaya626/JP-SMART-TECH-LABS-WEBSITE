@@ -50,7 +50,7 @@ export default defineConfig({
         // React and the router change rarely: keep them in their own
         // long-cached file so app updates download less.
         manualChunks: {
-          react: ["react", "react-dom", "react-router-dom"]
+          react: ["react", "react-dom", "react-dom/client", "react-router-dom"]
         }
       }
     }

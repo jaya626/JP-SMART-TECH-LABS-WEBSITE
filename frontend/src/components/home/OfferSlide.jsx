@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { isBannerShape } from "../../utils/bannerImage";
+import SmartImage from "../common/SmartImage";
 import "./OffersCarousel.css";
 
 const formatRupees = (paise) =>
@@ -53,7 +54,8 @@ function OfferImage({ src, alt, eager }) {
   const [fills, setFills] = useState(false);
 
   return (
-    <img
+    <SmartImage
+      sizes="(max-width: 1100px) 100vw, 1100px"
       className={`offer-image ${fills ? "is-fitted" : ""}`}
       src={src}
       alt={alt}

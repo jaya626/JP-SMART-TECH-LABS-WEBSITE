@@ -15,6 +15,11 @@ const server = app.listen(PORT, "0.0.0.0", () => {
     console.log("---------------------------------------");
 });
 
+// Render's proxy reuses connections to this server. Closing an idle one after
+// Node's short default could cut off a request that was just being sent.
+server.keepAliveTimeout = 120 * 1000;
+server.headersTimeout = 125 * 1000;
+
 // Render sends SIGTERM on every deploy: finish requests in progress (an order
 // being placed, for example) before stopping.
 process.on("SIGTERM", () => {

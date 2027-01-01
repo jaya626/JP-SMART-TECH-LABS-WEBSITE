@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useProducts } from "../../queries/catalog";
+import SmartImage from "../common/SmartImage";
 import "./RelatedProducts.css";
 
 const rupees = (paise) =>
@@ -31,7 +32,7 @@ export default function RelatedProducts({ productId, categoryId }) {
             <li key={item.id}>
               <Link to={`/product/${item.id}`}>
                 <span className="related-thumb">
-                  {image && <img src={image.image_url} alt="" loading="lazy" decoding="async" />}
+                  {image && <SmartImage src={image.image_url} sizes="120px" loading="lazy" />}
                 </span>
                 <span className="related-text">
                   <strong>{item.name}</strong>

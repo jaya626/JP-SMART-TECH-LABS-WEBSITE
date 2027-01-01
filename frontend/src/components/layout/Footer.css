@@ -208,8 +208,9 @@
 
 .footer-legal-links {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 18px;
+  gap: 4px 18px;
 }
 
 .footer-legal-links a {

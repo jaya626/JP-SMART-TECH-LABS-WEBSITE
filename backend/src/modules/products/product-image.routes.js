@@ -8,7 +8,7 @@ const { upload } = require("../../middleware/upload");
 const { verifyFileSignatures } = require("../../utils/fileSignature");
 
 const productImageController = require("./product-image.controller");
-const { productIdValidator } = require("./product.validators");
+const { productIdValidator, imageIdValidator } = require("./product.validators");
 
 // All product image routes require seller/admin authentication
 router.use(authenticate);
@@ -27,6 +27,7 @@ router.post(
 router.delete(
     "/:id/images/:imageId",
     productIdValidator,
+    imageIdValidator,
     productImageController.deleteProductImageById
 );
 
@@ -34,6 +35,7 @@ router.delete(
 router.patch(
     "/:id/images/:imageId/primary",
     productIdValidator,
+    imageIdValidator,
     productImageController.setPrimaryProductImage
 );
 

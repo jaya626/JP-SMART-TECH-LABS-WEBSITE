@@ -95,7 +95,27 @@
   position: absolute;
   inset: 0;
   opacity: 0;
-  transition: opacity 0.9s ease;
+  transition: opacity 0.35s ease;
+}
+
+/* A picture of the opening scene, shown until the 3D has loaded and on
+   browsers without WebGL. It is see-through, so the studio backdrop is the
+   page's own. The height fills the screen like the 3D camera does, and the
+   percentage is where the camera puts the printer across the width. */
+.hero3d-poster {
+  position: absolute;
+  inset: 0;
+  background: url("/images/hero-poster-light.webp") 66.5% 50% / auto 100% no-repeat;
+}
+
+:root[data-theme="dark"] .hero3d-poster {
+  background-image: url("/images/hero-poster-dark.webp");
+}
+
+/* Hidden only after the 3D picture on top of it has faded in */
+.hero3d-poster:has(+ .is-ready) {
+  opacity: 0;
+  transition: opacity 0.2s ease 0.35s;
 }
 
 .hero3d-stage.is-ready {
@@ -104,16 +124,6 @@
 
 .hero3d-stage canvas {
   display: block;
-}
-
-/* Browsers without WebGL get a picture of the same scene */
-.no-3d .hero3d-stage {
-  background: url("/images/hero-3d-light.webp") 72% center / cover no-repeat;
-  opacity: 1;
-}
-
-:root[data-theme="dark"] .no-3d .hero3d-stage {
-  background-image: url("/images/hero-3d-dark.webp");
 }
 
 /* ---------- glass ---------- */
@@ -456,12 +466,12 @@
 
 /* Upright screens: the scene is above, the glass panel below it */
 @media (max-width: 820px), (max-aspect-ratio: 1/1) {
-  .no-3d .hero3d-stage {
-    background: url("/images/hero-3d-light-phone.webp") center top / cover no-repeat;
+  .hero3d-poster {
+    background: url("/images/hero-poster-light-phone.webp") 39% 50% / auto 100% no-repeat;
   }
 
-  :root[data-theme="dark"] .no-3d .hero3d-stage {
-    background-image: url("/images/hero-3d-dark-phone.webp");
+  :root[data-theme="dark"] .hero3d-poster {
+    background-image: url("/images/hero-poster-dark-phone.webp");
   }
 
   .hero3d-scroll:not(.is-still) {
@@ -587,5 +597,27 @@
 
   .hero3d-panel a {
     padding-block: 7px;
+  }
+}
+
+/* Short, wide screens (small laptop windows, phones held sideways): the 3D
+   camera steps back there, so the picture is smaller too */
+@media (max-height: 680px) and (min-aspect-ratio: 5/4) {
+  .hero3d-poster {
+    background: url("/images/hero-poster-light.webp") 68% 65% / auto 87% no-repeat;
+    /* No hard edge where the picture ends before the screen does */
+    -webkit-mask-image: linear-gradient(90deg, transparent 12%, #000 30%, #000 86.5%, transparent 92%);
+    mask-image: linear-gradient(90deg, transparent 12%, #000 30%, #000 86.5%, transparent 92%);
+  }
+
+  :root[data-theme="dark"] .hero3d-poster {
+    background-image: url("/images/hero-poster-dark.webp");
+  }
+}
+
+@media (max-height: 480px) and (min-aspect-ratio: 5/4) {
+  .hero3d-poster {
+    background-position: 69% 75%;
+    background-size: auto 76%;
   }
 }

@@ -160,6 +160,23 @@ export function createPrinter() {
   add(stand, box(0.16, hubY - 0.15, 0.26, 0.05), mat.shell, STAND_X, 0.15 + (hubY - 0.15) / 2, 0);
   add(stand, box(0.46, 0.2, 0.34, 0.06), mat.dark, STAND_X, hubY, 0);
   add(stand, rod(0.06, 0.16), mat.accent, STAND_X, hubY + 0.16, 0);
+  // The four spools have the same shape, so it is built once and shared.
+  const winds = [];
+  for (let r = 0; r < 14; r++) {
+    winds.push(new THREE.TorusGeometry(0.4, 0.016, 8, 72).rotateY(Math.PI / 2).translate(-0.2 + r * 0.031, 0, 0));
+  }
+  const flanges = [-0.24, 0.24].map((x) => rod(0.47, 0.035, "x").translate(x, 0, 0));
+  const holes = [-0.24, 0.24].flatMap((x) => Array.from({ length: 6 }, (_, k) => {
+    const a = (k / 6) * Math.PI * 2;
+    return rod(0.07, 0.042, "x").translate(x, Math.cos(a) * 0.27, Math.sin(a) * 0.27);
+  }));
+  const [windShape, flangeShape, holeShape] = [winds, flanges, holes].map((shapes) => {
+    const joined = mergeGeometries(shapes);
+    shapes.forEach((g) => g.dispose());
+    return joined;
+  });
+  const coreShape = rod(0.4, 0.42, "x");
+
   const spools = ["orange", "blue", "green", "yellow"].map((id, i) => {
     const side = i % 2 ? 1 : -1;
     const y = i < 2 ? 1.88 : 0.78;
@@ -168,19 +185,10 @@ export function createPrinter() {
     const spool = new THREE.Group();
     spool.position.set(STAND_X + side * 0.38, y, 0);
     const wound = new THREE.MeshPhysicalMaterial({ color: hex(id), roughness: 0.4, clearcoat: 0.4 });
-    add(spool, rod(0.4, 0.42, "x"), wound);
-    for (let r = 0; r < 14; r++) {
-      const wind = new THREE.TorusGeometry(0.4, 0.016, 8, 72);
-      wind.rotateY(Math.PI / 2);
-      add(spool, wind, wound, -0.2 + r * 0.031, 0, 0, false);
-    }
-    for (const x of [-0.24, 0.24]) {
-      add(spool, rod(0.47, 0.035, "x"), mat.black, x);
-      for (let k = 0; k < 6; k++) {
-        const a = (k / 6) * Math.PI * 2;
-        add(spool, rod(0.07, 0.042, "x"), mat.shell, x, Math.cos(a) * 0.27, Math.sin(a) * 0.27, false);
-      }
-    }
+    add(spool, coreShape, wound);
+    add(spool, windShape, wound, 0, 0, 0, false);
+    add(spool, flangeShape, mat.black);
+    add(spool, holeShape, mat.shell, 0, 0, 0, false);
     stand.add(spool);
     return spool;
   });

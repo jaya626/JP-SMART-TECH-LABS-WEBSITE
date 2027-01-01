@@ -234,3 +234,12 @@
     padding-top: 110px !important;
   }
 }
+
+
+/* Price and old price wrap instead of being cut off in narrow cards */
+.product-card-bottom .product-price {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+}

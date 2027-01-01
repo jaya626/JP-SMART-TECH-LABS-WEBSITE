@@ -23,6 +23,7 @@ E-commerce and services platform for **JP Smart Tech Labs**: custom 3D printing,
 - [Database setup](#database-setup)
 - [Supabase Auth settings](#supabase-auth-settings)
 - [Deploying the frontend (Vercel)](#deploying-the-frontend-vercel)
+- [Run with Docker](#run-with-docker)
 - [Available scripts](#available-scripts)
 - [API reference](#api-reference)
 - [Frontend routes](#frontend-routes)
@@ -39,7 +40,9 @@ E-commerce and services platform for **JP Smart Tech Labs**: custom 3D printing,
 
 ```
 JP/
+├── compose.yaml                    # Runs the whole website in Docker
 ├── backend/
+│   ├── Dockerfile.api              # API image (Dockerfile adds Bambu Studio for slicing)
 │   ├── server.js                   # Starts the HTTP server
 │   ├── src/
 │   │   ├── app.js                  # Express app: security middleware, routes, error handling
@@ -65,6 +68,7 @@ JP/
 ├── docs/                           # Project review and test report (PDF)
 │
 └── frontend/
+    ├── Dockerfile / nginx.conf     # Website image: pages and load balancer
     ├── index.html
     ├── public/brand/               # Logo and app icons
     └── src/
@@ -171,8 +175,8 @@ Check the API is running: `GET http://localhost:5000/api/v1/health`
 | `EMAIL_FROM` | for email | Sender, e.g. `JP SMART TECH LABS <no-reply@yourdomain.com>`. Must use a domain verified in Resend; `onboarding@resend.dev` only delivers to your own Resend account (in development the email is printed in the backend terminal instead). |
 | `EMAIL_REPLY_TO` | no | Reply-to address for emails |
 | `TURNSTILE_SECRET_KEY` | no | Cloudflare Turnstile secret. When set, login requires a CAPTCHA token. |
-| `TRUST_PROXY` | no | Proxy hops in front of the API, used for client IPs in rate limiting. Default `1` in production, `0` in development. |
-| `API_RATE_LIMIT_MAX` | no | Requests allowed per IP per 15 minutes on `/api/v1` (default `600`). |
+| `TRUST_PROXY` | no | Proxy hops in front of the API, used for client IPs in rate limiting. Default `1` in production, `0` in development. On Render the visitor's address comes from Cloudflare's `CF-Connecting-IP` header instead (`middleware/clientIp.js`). |
+| `API_RATE_LIMIT_MAX` | no | Requests allowed per IP per 15 minutes on `/api/v1` (default `600`). Catalogue answers served from memory do not count, but every request counts towards a second limit 20 times as high. |
 
 ### `frontend/.env`
 
@@ -257,6 +261,40 @@ Set these in the Supabase dashboard (**Authentication**):
 - caches hashed files in `/assets` for a year and images for 30 days.
 
 The CSP lets the site call any `https:` API (the Render backend, Supabase), Razorpay checkout and Cloudflare Turnstile; add a domain there if a new third-party script is introduced.
+
+---
+
+## Run with Docker
+
+Runs the whole website on one computer: the pages, the API copies and a load balancer. The live site does not use it (Vercel serves the pages, Render runs the API).
+
+```
+Browser ──▶ web (nginx: pages + load balancer) ──▶ api copy 1 ──▶ Supabase
+                                               └─▶ api copy 2 ──▶ Supabase
+```
+
+1. Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) and start it.
+2. Fill in `backend/.env` and `frontend/.env` ([Environment variables](#environment-variables)). Docker uses the same database as `backend/.env`.
+3. In the project folder, run one of these:
+
+| To | Command |
+|---|---|
+| Start, or update after a code change | `docker compose up -d --build` |
+| Run 4 API copies | `docker compose up -d --scale api=4` |
+| See what is running | `docker compose ps` |
+| Watch the logs (`copy=` shows which API copy answered) | `docker compose logs -f` |
+| Stop | `docker compose down` |
+
+4. Open http://localhost:8080 in Chrome, Edge or Firefox. Use `localhost`, not `127.0.0.1`, or sign-in will not work.
+
+Good to know:
+
+- **Each visitor stays on one copy**, because login limits and recent sign-ins are remembered per copy. If a copy stops, its visitors move to another. From one computer you therefore always see the same copy in the logs.
+- **The number of copies does not change by itself.** Docker Compose has no autoscaling. To change the usual number, put `API_COPIES=4` in a `.env` file next to `compose.yaml` (`SITE_PORT` and `SITE_URL` can be set there too).
+- **Secrets stay out of the images.** `backend/.env` is only read when the API starts.
+- **Google sign-in** needs `http://localhost:8080` added to the allowed addresses, as in `backend/GOOGLE_SETUP.md`.
+- **Not ready for the internet as it is.** The port is open to this computer only and uses plain http. A real server also needs an HTTPS proxy in front, and nginx must then be told to trust that proxy for visitors' addresses (`set_real_ip_from`). On `jpsmarttechlabs.com` the pages always call `api.jpsmarttechlabs.com`.
+- `frontend/nginx.conf` repeats the page addresses and headers of `vercel.json`. A test fails if they differ.
 
 ---
 
@@ -459,6 +497,7 @@ Route protection in the browser (`ProtectedRoute`) only controls what the user s
 - **Google sign-in:** OAuth with PKCE; the one-time code is useless without the verifier kept by the browser tab that started the sign-in.
 - **Authorization:** the `authorize(...roles)` middleware loads the role and active status from `profiles` on each request.
 - **Database:** RLS is enabled on all tables. Customers can only reach their own rows. Orders, payments, refunds and notifications can't be written directly by clients. Migrations 029–030 remove unnecessary privileges.
+- **Recently checked sign-ins:** a customer's page views (GET) may use a Supabase check up to 2 minutes old (`utils/sessionCache.js`). Changes, payments and all seller or admin requests are checked every time, and signing out or changing the password takes effect at once. With several copies of the API, page views on the other copies follow within 2 minutes.
 - **HTTP hardening:** Helmet security headers, CORS limited to `FRONTEND_URL`, 1 MB body limit, upload type checked by file signature (magic bytes) on the server, rate limiting (`API_RATE_LIMIT_MAX`, default 600 requests per 15 minutes per IP on `/api/v1`, stricter limits on login, registration, verification and Google sign-in), and request validation with express-validator.
 - **Uploads:** memory storage, file type and extension allow-lists, size and count limits.
 - **Errors:** a central error handler. In production, unexpected errors are hidden; messages written for users are kept. Server errors are always logged.
@@ -474,7 +513,7 @@ cd backend
 npm test
 ```
 
-There are currently **261 backend tests** covering authentication (registration, email verification, Google sign-in, password reset by Resend, validators, middleware), email delivery and templates, order emails, checkout, refunds, order cancellation, custom print requests, bulk order rules, review photos and videos, own delivery, the public cache, seller services, account and cart validators. Supabase, Resend and Razorpay are mocked, so no network access is needed.
+There are currently **545 backend tests** covering authentication (registration, email verification, Google sign-in, password reset by Resend, validators, middleware), email delivery and templates, order emails, checkout, refunds, order cancellation, custom print requests, bulk order rules, review photos and videos, own delivery, the public cache, seller services, account and cart validators. Supabase, Resend and Razorpay are mocked, so no network access is needed.
 
 ```bash
 cd frontend

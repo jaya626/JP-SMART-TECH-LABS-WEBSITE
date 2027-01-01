@@ -51,5 +51,6 @@
   color: var(--jp-text);
   font-size: 14px;
 }
-.bulk-page-note a { color: var(--jp-heading); font-weight: 700; }
+.bulk-page-note svg { flex-shrink: 0; }
+.bulk-page-note a { color: var(--jp-heading); font-weight: 700; white-space: nowrap; }
 .bulk-page-loading { color: var(--jp-text); }

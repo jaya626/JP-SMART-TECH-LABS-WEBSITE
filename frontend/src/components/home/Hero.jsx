@@ -61,6 +61,10 @@ const LINK_PANELS = [
 
 const isLight = () => document.documentElement.getAttribute("data-theme") !== "dark";
 
+// Runs when the browser has a quiet moment, at the latest after `timeout` ms.
+const whenIdle = (run, timeout) =>
+  window.requestIdleCallback ? window.requestIdleCallback(run, { timeout }) : setTimeout(run, 200);
+
 const prefersReducedMotion = () =>
   typeof window !== "undefined" &&
   window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
@@ -225,6 +229,9 @@ function Hero() {
         if (reduced) drawNow();
         else rafId = requestAnimationFrame(tick);
         stage.classList.add("is-ready");
+        whenIdle(() => {
+          if (alive) s.prepareLamp().catch(() => {});
+        }, 3000);
       })
       .catch((err) => {
         // No WebGL: show the rendered picture without the scroll animation.
@@ -255,6 +262,8 @@ function Hero() {
       >
         <div className="hero3d-sticky">
           <div ref={nightRef} className="hero3d-night" aria-hidden="true" />
+          {/* A picture of the same scene, there at once; the 3D takes over. */}
+          <div className="hero3d-poster" aria-hidden="true" />
           <div ref={stageRef} className="hero3d-stage" aria-hidden="true" />
 
           <div ref={copyRef} className="hero3d-copy hero3d-glass">

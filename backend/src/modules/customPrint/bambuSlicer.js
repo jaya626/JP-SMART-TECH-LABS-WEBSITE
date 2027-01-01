@@ -250,9 +250,4 @@ const slice = async (stlBuffer, settings) => {
     }
 };
 
-// For tests and after presets change.
-const resetProfiles = () => {
-    profileCache = null;
-};
-
-module.exports = { slice, isAvailable, capabilities, readResults, parseDuration, resetProfiles, SlicerError };
+module.exports = { slice, isAvailable, capabilities, readResults, parseDuration, SlicerError };

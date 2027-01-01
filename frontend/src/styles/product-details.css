@@ -109,7 +109,7 @@
   box-shadow: 0 4px 12px rgba(var(--jp-shadow-rgb), 0.09);
   backdrop-filter: blur(12px);
   cursor: pointer;
-  transition: all .25s ease;
+  transition: color 0.25s ease, background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease, opacity 0.25s ease;
 }
 
 .details-icon-btn:hover {
@@ -239,7 +239,7 @@
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
-  transition: all .25s ease;
+  transition: color 0.25s ease, background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease, opacity 0.25s ease;
 }
 
 .details-add-cart:hover:not(:disabled) {
@@ -291,7 +291,7 @@
   font-size: 21px;
   font-weight: 700;
   cursor: pointer;
-  transition: all .2s ease;
+  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease, opacity 0.2s ease;
 }
 
 .details-quantity-control button:hover:not(:disabled) {
@@ -330,7 +330,7 @@
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
-  transition: all .25s ease;
+  transition: color 0.25s ease, background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease, opacity 0.25s ease;
 }
 
 .details-buy-now:hover:not(:disabled) {

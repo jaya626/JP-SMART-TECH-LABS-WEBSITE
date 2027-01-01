@@ -417,7 +417,7 @@
   border: 1px solid transparent;
   border-radius: 9px;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease, opacity 0.2s ease;
 }
 
 .orders-view-btn:hover {
@@ -535,7 +535,7 @@
   border: 1px solid var(--jp-border);
   border-radius: 10px;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease, opacity 0.2s ease;
 }
 
 .orders-modal-close:hover {
@@ -1179,7 +1179,7 @@
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease, opacity 0.2s ease;
 }
 
 .orders-modal-done:hover {
@@ -1598,4 +1598,13 @@
 
 .orders-table thead th:last-child {
   background: var(--jp-surface-soft);
+}
+
+/* Phones: fixed action buttons would cover the other columns */
+@media (max-width: 640px) {
+  .orders-table th:last-child,
+  .orders-table td:last-child {
+    position: static;
+    box-shadow: none;
+  }
 }

@@ -327,6 +327,7 @@
 
 .inbox-subject {
   display: inline-block;
+  min-width: 150px;
   max-width: 180px;
   color: var(--jp-text);
   font-size: 11px;
@@ -390,7 +391,7 @@
   border: 1px solid transparent;
   border-radius: 9px;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease, opacity 0.2s ease;
 }
 
 .inbox-view-btn {
@@ -520,7 +521,7 @@
   border: 1px solid var(--jp-border);
   border-radius: 10px;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease, opacity 0.2s ease;
 }
 
 .inbox-modal-close:hover {
@@ -646,7 +647,7 @@
   font-weight: 700;
   text-decoration: none;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease, opacity 0.2s ease;
 }
 
 .inbox-close-action {
@@ -726,7 +727,7 @@
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease, opacity 0.2s ease;
 }
 
 .inbox-cancel-delete {

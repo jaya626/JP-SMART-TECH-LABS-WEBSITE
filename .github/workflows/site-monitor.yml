@@ -1,0 +1,51 @@
+# Checks every 30 minutes that the backend and the Supabase database answer,
+# and emails the seller when one does not (.github/scripts/site-monitor.mjs).
+# The database check also keeps the free Supabase project active, because
+# Supabase pauses free projects after about a week without activity.
+#
+# It runs on GitHub and sends through Resend directly, so the email still
+# goes out when the backend or the database is the thing that is down.
+#
+# Repository secrets (Settings > Secrets and variables > Actions):
+#   SUPABASE_URL        same value as in backend/.env
+#   SUPABASE_ANON_KEY   same value as in backend/.env (never the service role key)
+#   RESEND_API_KEY      same value as in backend/.env, or a sending-only key
+#   SELLER_ALERT_EMAIL  who gets the alert; separate several with commas
+#
+# GitHub runs schedules only from the default branch, and turns them off in a
+# public repository after 60 days without repository activity. If that
+# happens, press "Enable workflow" in the Actions tab.
+name: Site monitor
+
+on:
+  schedule:
+    - cron: "13,43 * * * *"
+  workflow_dispatch:
+    inputs:
+      send_test:
+        description: Also send a test email to the seller
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-monitor
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the backend and Supabase
+        env:
+          BACKEND_HEALTH_URL: https://api.jpsmarttechlabs.com/api/v1/health
+          EMAIL_FROM: JP SMART TECH LABS <noreply@jpsmarttechlabs.com>
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          SELLER_ALERT_EMAIL: ${{ secrets.SELLER_ALERT_EMAIL }}
+          SEND_TEST: ${{ inputs.send_test }}
+        run: node .github/scripts/site-monitor.mjs

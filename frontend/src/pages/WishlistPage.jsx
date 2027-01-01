@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import Navbar from "../components/layout/Navbar";
 import Footer from "../components/layout/Footer";
+import SmartImage from "../components/common/SmartImage";
 
 import { getApiErrorMessage, getAuthSession, isSignedIn } from "../services/api";
 import { getCart, addCartItem } from "../services/cartService";
@@ -642,8 +643,10 @@ export default function WishlistPage() {
                           aria-label={`View ${product.name}`}
                         >
                           {product.image ? (
-                            <img
+                            <SmartImage
                               src={product.image}
+                              sizes="(max-width: 800px) 50vw, 340px"
+                              loading="lazy"
                               alt={product.imageAlt}
                             />
                           ) : (

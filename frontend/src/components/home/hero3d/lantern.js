@@ -33,10 +33,12 @@ export function createLantern(color, detail) {
   const strands = [];
   const count = 13;
   const turn = Math.PI * 0.92;
-  for (let i = 0; i < count; i++) {
-    const a = (i / count) * Math.PI * 2;
-    strands.push(new THREE.TubeGeometry(new Strand(a, turn), detail ? 120 : 90, 0.034, detail ? 8 : 7));
-    strands.push(new THREE.TubeGeometry(new Strand(a, -turn), detail ? 120 : 90, 0.034, detail ? 8 : 7));
+  // All strands are the same two shapes turned around the axis: working out
+  // the curve only twice makes the page start much faster.
+  for (const direction of [turn, -turn]) {
+    const strand = new THREE.TubeGeometry(new Strand(0, direction), detail ? 120 : 90, 0.034, detail ? 8 : 7);
+    strands.push(strand);
+    for (let i = 1; i < count; i++) strands.push(strand.clone().rotateY((i / count) * Math.PI * 2));
   }
   const ring = (r, y, thick) => {
     const g = new THREE.TorusGeometry(r, thick, 14, 120);

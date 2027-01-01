@@ -48,15 +48,10 @@ const getOrCreateWishlist = async (supabase, userId) => {
 // GET CUSTOMER WISHLIST
 // ==========================================
 
-const getWishlist = async (supabase, userId) => {
-    const wishlist = await getOrCreateWishlist(supabase, userId);
-
-    const { data: items, error } = await selectWithCustomization((columns) => supabase
-        .from("wishlist_items")
-        .select(columns)
-        .eq("wishlist_id", wishlist.id)
-        .order("created_at", { ascending: false })
-        .order("id", { ascending: false }), `
+// The wishlist and its products come in one trip to the database.
+const WISHLIST_WITH_ITEMS = `
+        *,
+        wishlist_items (
             id,
             wishlist_id,
             product_id,
@@ -83,16 +78,28 @@ const getWishlist = async (supabase, userId) => {
                     sort_order
                 )
             )
-        `);
+        )
+    `;
+
+const getWishlist = async (supabase, userId) => {
+    const { data: found, error } = await selectWithCustomization((columns) => supabase
+        .from("wishlists")
+        .select(columns)
+        .eq("user_id", userId)
+        .order("created_at", { referencedTable: "wishlist_items", ascending: false })
+        .order("id", { referencedTable: "wishlist_items", ascending: false })
+        .maybeSingle(), WISHLIST_WITH_ITEMS);
 
     if (error) {
-        console.error("[GET WISHLIST ITEMS ERROR]:", error);
-        throw new ApiError(500, "Unable to retrieve wishlist items");
+        console.error("[GET WISHLIST ERROR]:", error);
+        throw new ApiError(500, "Unable to retrieve your wishlist");
     }
+
+    const { wishlist_items: items = [], ...wishlist } = found || await getOrCreateWishlist(supabase, userId);
 
     return {
         ...wishlist,
-        items: (items || []).map((item) =>
+        items: items.map((item) =>
             item.products
                 ? {
                     ...item,

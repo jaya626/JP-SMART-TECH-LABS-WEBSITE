@@ -56,7 +56,7 @@ const sections = [
     ],
     bullets: [
       "Essential (always on): secure sign-in cookies that keep you signed in and protect your account (jp_at, jp_rt and jp_csrf, set by our API and not readable by page scripts); your guest cart and sign-in details in your browser's storage; Cloudflare Turnstile security checks; and Razorpay when you pay.",
-      "Preferences (only if you allow them): your light or dark theme, and your cart and wishlist counts for the current browser tab.",
+      "Preferences (only if you allow them): your light or dark theme, the shop's products, categories and offers as you last saw them (so they show faster next time), and your cart and wishlist counts for the current browser tab.",
       "Analytics (only if you allow them): Google Analytics, loaded through Google Tag Manager, sets the _ga cookies and tells us which pages are visited, how visitors reach us, and their device type and approximate location. If you turn it off, it stops and we delete these cookies.",
     ],
     ending:

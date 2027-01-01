@@ -195,17 +195,18 @@ describe("cart lines", () => {
     const line = (items) => ({ id: "line-1", product_id: PRODUCT, quantity: 1, price_at_addition_paise: 50000, customization: { items }, products: product([PHOTO]).data });
     const photo = (path) => ({ field_id: "f-photo", type: "image", label: "Photo", path, name: "me.jpg" });
 
+    const cartWith = (items) => ({ data: { ...cartRow.data, cart_items: items }, error: null });
+
     test("show the customer's own photo, never a path in someone else's folder", async () => {
         const fake = createFakeSupabase({
-            carts: cartRow,
-            cart_items: { data: [line([photo(`${USER}/${FILE}`)]), line([photo(`${OTHER}/${FILE}`)]), line([photo(`${USER}/../${OTHER}/${FILE}`)])], error: null }
+            carts: cartWith([line([photo(`${USER}/${FILE}`)]), line([photo(`${OTHER}/${FILE}`)]), line([photo(`${USER}/../${OTHER}/${FILE}`)])])
         });
         const { items } = await cartService.getCart(fake, USER);
         expect(items.map((item) => item.customization.items[0].preview_url)).toEqual([`https://files.test/${USER}/${FILE}`, null, null]);
     });
 
     test("a line without the details cannot be checked out", async () => {
-        const fake = createFakeSupabase({ carts: cartRow, cart_items: { data: [line([])], error: null } });
+        const fake = createFakeSupabase({ carts: cartWith([line([])]) });
         const cart = await cartService.getCart(fake, USER);
         expect(cart.items[0]).toMatchObject({ needs_customization: true, is_available: false });
         expect(cart.summary).toMatchObject({ has_unavailable_items: true, subtotal_paise: 0 });

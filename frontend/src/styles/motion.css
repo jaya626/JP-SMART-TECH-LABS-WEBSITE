@@ -1,0 +1,117 @@
+/* ==========================================
+   MOTION
+   Page turns (hooks/usePageTurn.js), cards that lean towards the mouse
+   (hooks/useCardTilt.js) and cards that rise into place while scrolling.
+   Only transform and opacity move, so the graphics card does the work and
+   everything stays sharp at any screen resolution.
+========================================== */
+
+/* ---------- 3D page turn ---------- */
+
+::view-transition {
+  pointer-events: none;
+  background: var(--jp-bg);
+}
+
+::view-transition-group(*) {
+  animation-duration: 0.5s;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+::view-transition-image-pair(root) {
+  isolation: auto;
+}
+
+/* Like a new print layer: the old page sinks back while the next one rises
+   from below and settles on top of it. Going back does the reverse. Both
+   pages stay solid, so their texts never mix. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  mix-blend-mode: normal;
+  animation-duration: 0.6s;
+  animation-timing-function: cubic-bezier(0.3, 0.9, 0.3, 1);
+  animation-fill-mode: both;
+}
+
+::view-transition-old(root) { animation-name: page-sink; }
+
+::view-transition-new(root) {
+  animation-name: page-rise;
+  transform-origin: 50% 100%;
+  box-shadow: 0 -20px 60px rgba(var(--jp-shadow-rgb), 0.28);
+}
+
+:root[data-turn="back"]::view-transition-old(root) {
+  z-index: 1;
+  animation-name: page-rise;
+  animation-direction: reverse;
+  animation-timing-function: cubic-bezier(0.7, 0, 0.7, 0.1);
+  transform-origin: 50% 100%;
+  box-shadow: 0 -20px 60px rgba(var(--jp-shadow-rgb), 0.28);
+}
+
+:root[data-turn="back"]::view-transition-new(root) {
+  animation-name: page-sink;
+  animation-direction: reverse;
+  animation-timing-function: cubic-bezier(0.7, 0, 0.7, 0.1);
+  transform-origin: 50% 50%;
+  box-shadow: none;
+}
+
+@keyframes page-sink {
+  to { opacity: 0.35; transform: perspective(1400px) translate3d(0, -3%, -320px) rotateX(9deg); }
+}
+
+@keyframes page-rise {
+  from { transform: perspective(1400px) translate3d(0, 104%, 0) rotateX(-24deg); }
+}
+
+/* The menus stay still while the page behind them turns. */
+.navbar { view-transition-name: site-navbar; }
+.seller-sidebar { view-transition-name: seller-sidebar; }
+.seller-navbar { view-transition-name: seller-navbar; }
+
+::view-transition-group(site-navbar),
+::view-transition-group(seller-sidebar),
+::view-transition-group(seller-navbar) {
+  z-index: 2;
+}
+
+/* The product's photo flies between its card and the product page. */
+::view-transition-group(product-photo) { z-index: 1; }
+
+::view-transition-old(product-photo),
+::view-transition-new(product-photo) {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* ---------- cards ---------- */
+
+.category-card,
+.svc-card,
+.mat-card,
+.gallery-tile {
+  transition: transform 0.25s ease, border-color 0.2s ease, box-shadow 0.25s ease;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .shop-page .product-card,
+    .category-card,
+    .svc-card,
+    .mat-card,
+    .gallery-tile,
+    .service-shortcut-card,
+    .related-products li {
+      animation: card-rise linear backwards;
+      animation-timeline: view();
+      animation-range: entry 0% entry 75%;
+    }
+  }
+}
+
+@keyframes card-rise {
+  from { opacity: 0.2; transform: perspective(900px) translate3d(0, 46px, -90px) rotateX(-16deg); }
+}
