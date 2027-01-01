@@ -112,7 +112,7 @@ describe("the store hears about new orders", () => {
     });
 
     test("no email when the seller switched it off", async () => {
-        mockAdmin.client = createFakeSupabase({ profiles: staff, store_settings: ok({ value: { newOrders: false, customerEnquiries: false } }) });
+        mockAdmin.client = createFakeSupabase({ profiles: staff, store_settings: ok({ value: { channels: { orders: { email: false }, inbox: { email: false } } } }) });
         await emails.notifyStoreOfNewOrder(order);
         await emails.notifyStoreOfEnquiry({ name: "A", subject: "B" });
         expect(mockSend).not.toHaveBeenCalled();

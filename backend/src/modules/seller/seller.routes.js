@@ -10,6 +10,7 @@ const engagement = require("./seller.engagement.service");
 const sales = require("./seller.sales.service");
 const store = require("./seller.store.service");
 const banners = require("./seller.banners.service");
+const notifications = require("../../services/sellerNotifications");
 const { getSellerInvoice } = require("../../services/invoice.service");
 const v = require("./seller.validators");
 const { verifyFileSignatures } = require("../../utils/fileSignature");
@@ -31,6 +32,20 @@ const handle = (message, run, status = 200) => async (req, res, next) => {
 
 // ---------- Dashboard ----------
 router.get("/dashboard", handle("Dashboard loaded", (req) => sales.getDashboard(req.supabase)));
+
+// ---------- Notifications ----------
+router.get("/notifications", handle("Notifications loaded", (req) => notifications.listNotifications(req.supabase, req.user.id)));
+router.post(
+    "/notifications/read",
+    v.readNotificationValidator,
+    handle("Notifications updated", (req) => notifications.markRead(req.supabase, req.user.id, req.body?.id))
+);
+router.get("/notifications/channels", handle("Channels loaded", async () => notifications.channelStatus()));
+router.post(
+    "/notifications/test",
+    v.testNotificationValidator,
+    handle("Test sent", (req) => notifications.sendTest(req.user, req.body.channel))
+);
 
 // ---------- Products ----------
 router.get("/products", handle("Products loaded", (req) => catalog.listProducts(req.supabase)));

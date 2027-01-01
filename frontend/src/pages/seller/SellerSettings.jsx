@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   UserRound,
   Building2,
@@ -9,7 +10,6 @@ import {
   Eye,
   EyeOff,
   CheckCircle,
-  Mail,
   LockKeyhole,
   AlertCircle,
 } from "lucide-react";
@@ -23,6 +23,7 @@ import {
 } from "../../services/sellerService";
 import { changePassword } from "../../services/authService";
 import { getApiErrorMessage } from "../../services/api";
+import NotificationSettings from "../../components/seller/NotificationSettings";
 import { SellerError, SellerLoading } from "../../components/seller/SellerState";
 
 const settingTabs = [
@@ -50,7 +51,11 @@ const initialsOf = (name) =>
     .toUpperCase();
 
 function SellerSettings() {
-  const [activeTab, setActiveTab] = useState("profile");
+  // ?tab=notifications opens that tab (used by the bell).
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = settingTabs.find((tab) => tab.id === searchParams.get("tab"))?.id || "profile";
+  const setActiveTab = (id) => setSearchParams({ tab: id }, { replace: true });
+
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
 
@@ -611,38 +616,11 @@ function SellerSettings() {
           )}
 
           {activeTab === "notifications" && (
-            <div className="settings-section">
-              <div className="settings-section-heading">
-                <h3>Notification Preferences</h3>
-                <p>
-                  Choose which emails the store sends you. They go to the
-                  sign-in email of every active seller and admin account.
-                </p>
-              </div>
-
-              <div className="settings-notification-group">
-                <div className="settings-notification-heading">
-                  <Mail size={17} />
-                  <strong>Business Notifications</strong>
-                </div>
-
-                {renderToggle(
-                  "New Orders",
-                  "An email for every new order, once it is placed or paid.",
-                  notifications.newOrders,
-                  (value) =>
-                    updateField(setNotifications, "newOrders", value)
-                )}
-
-                {renderToggle(
-                  "Customer Enquiries",
-                  "An email for new contact messages, quotes and bulk order requests.",
-                  notifications.customerEnquiries,
-                  (value) =>
-                    updateField(setNotifications, "customerEnquiries", value)
-                )}
-              </div>
-            </div>
+            <NotificationSettings
+              value={notifications}
+              onChange={setNotifications}
+              showNotice={showNotice}
+            />
           )}
 
           {activeTab === "store" && (

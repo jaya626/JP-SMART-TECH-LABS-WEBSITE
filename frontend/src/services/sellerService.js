@@ -8,6 +8,12 @@ const patch = async (url, body) => (await api.patch(url, body)).data.data;
 const put = async (url, body) => (await api.put(url, body)).data.data;
 const remove = async (url) => (await api.delete(url)).data.data;
 
+// Notifications (bell, and Settings > Notifications)
+export const getSellerNotifications = () => get("/seller/notifications");
+export const markNotificationsRead = (id) => post("/seller/notifications/read", id ? { id } : {});
+export const getNotificationChannels = () => get("/seller/notifications/channels");
+export const sendTestNotification = (channel) => post("/seller/notifications/test", { channel });
+
 // Dashboard
 export const getSellerDashboard = () => get("/seller/dashboard");
 

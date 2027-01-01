@@ -308,6 +308,16 @@ const analyticsValidator = [
 // STORE: SETTINGS / DELIVERY ZONES / PROFILE
 // ==========================================
 
+const readNotificationValidator = [
+    body("id").optional().isUUID().withMessage("Invalid notification"),
+    validateRequest
+];
+
+const testNotificationValidator = [
+    body("channel").isIn(["email", "whatsapp"]).withMessage("Choose email or WhatsApp"),
+    validateRequest
+];
+
 const settingKeyValidator = (keys) => [
     param("key").isIn(keys).withMessage("Unknown settings group"),
     body().isObject().withMessage("Settings must be an object"),
@@ -383,6 +393,8 @@ module.exports = {
     updateExpenseValidator,
     expenseIdValidator,
     analyticsValidator,
+    readNotificationValidator,
+    testNotificationValidator,
     settingKeyValidator,
     createZoneValidator,
     updateZoneValidator,

@@ -1,11 +1,11 @@
 
-import { useEffect, useState } from "react";
-import { Menu, Search, Bell, House, ShoppingBag } from "lucide-react";
+import { useState } from "react";
+import { Menu, Search, House, ShoppingBag } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import useSellerIdentity from "../../hooks/useSellerIdentity";
 import ThemeToggle from "../common/ThemeToggle";
-import { getSellerDashboard } from "../../services/sellerService";
+import SellerNotifications from "./SellerNotifications";
 
 const pageTitles = {
   "/seller/dashboard": "Dashboard Overview",
@@ -32,7 +32,7 @@ const pageKeywords = {
   "/seller/inventory": "stock",
   "/seller/analytics": "sales revenue profit expenses reports",
   "/seller/payments": "payouts refunds bank",
-  "/seller/settings": "profile password account",
+  "/seller/settings": "profile password account notifications whatsapp mail alerts",
   "/seller/custom-studio": "custom print requests quotation",
   "/seller/store-management": "delivery zones filaments payment methods",
 };
@@ -55,35 +55,8 @@ const SellerNavbar = ({ toggleSidebar }) => {
 
   const [search, setSearch] = useState("");
   const [searchMiss, setSearchMiss] = useState(false);
-  const [attention, setAttention] = useState(null);
 
   const currentTitle = pageTitles[location.pathname] || "Seller Dashboard";
-
-  // Refresh the "needs attention" count when the seller moves between pages.
-  useEffect(() => {
-    let active = true;
-
-    getSellerDashboard()
-      .then((data) => {
-        if (!active) return;
-        const counts = data?.attention || {};
-        setAttention({
-          messages: counts.new_messages || 0,
-          total:
-            (counts.new_messages || 0) +
-            (counts.pending_reviews || 0) +
-            (counts.open_custom_requests || 0) +
-            (data?.orders?.awaiting_action || 0),
-        });
-      })
-      .catch(() => {
-        if (active) setAttention(null);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [location.pathname]);
 
   const submitSearch = (event) => {
     event.preventDefault();
@@ -98,13 +71,6 @@ const SellerNavbar = ({ toggleSidebar }) => {
     setSearchMiss(false);
     navigate(path);
   };
-
-  const openAttention = () =>
-    navigate(attention?.messages ? "/seller/inbox" : "/seller/dashboard");
-
-  const attentionLabel = attention?.total
-    ? `${attention.total} item${attention.total === 1 ? "" : "s"} need attention`
-    : "Nothing needs attention";
 
   return (
     <header className="seller-navbar">
@@ -158,15 +124,7 @@ const SellerNavbar = ({ toggleSidebar }) => {
 
         <ThemeToggle />
 
-        <button
-          className="seller-notification-btn"
-          aria-label={attentionLabel}
-          title={attentionLabel}
-          onClick={openAttention}
-        >
-          <Bell size={21} />
-          {attention?.total > 0 && <span className="notification-dot" />}
-        </button>
+        <SellerNotifications />
       </div>
     </header>
   );

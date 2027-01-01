@@ -3,6 +3,7 @@ const ApiError = require("../../utils/ApiError");
 const { withImageUrls, uploadProductImage, deleteProductImage } = require("../products/product-image.service");
 const { selectWithCustomization } = require("../products/product-customization");
 const { fail, requireRow, slugify, cleanSearch } = require("./seller.helpers");
+const { notifyStockChanges } = require("../../services/sellerNotifications");
 
 // ==========================================
 // PRODUCTS (all statuses) WITH STOCK
@@ -366,12 +367,12 @@ const getMovements = async (supabase, productId, limit = 50) => {
 const ensureProduct = async (productId) => {
     const { data, error } = await supabaseAdmin
         .from("products")
-        .select("id")
+        .select("id, name")
         .eq("id", productId)
         .maybeSingle();
 
     if (error) fail(error, "Unable to load product");
-    requireRow(data, "Product not found");
+    return requireRow(data, "Product not found");
 };
 
 const getInventoryRow = async (supabase, productId) => {
@@ -389,7 +390,7 @@ const getInventoryRow = async (supabase, productId) => {
 // Adds, removes or sets stock, and records the movement.
 // mode: "add" | "remove" | "set"
 const adjustStock = async (supabase, userId, productId, { mode, quantity, reason }) => {
-    await ensureProduct(productId);
+    const product = await ensureProduct(productId);
 
     const current = await getInventoryRow(supabase, productId);
     const onHand = current?.quantity_on_hand ?? 0;
@@ -451,6 +452,16 @@ const adjustStock = async (supabase, userId, productId, { mode, quantity, reason
         });
 
     if (movementError) fail(movementError, "Stock was updated but the history entry could not be saved");
+
+    if (next < onHand && current.track_inventory !== false) {
+        notifyStockChanges([{
+            productId,
+            name: product.name,
+            before: onHand - reserved,
+            after: next - reserved,
+            threshold: current.low_stock_threshold ?? 5
+        }]);
+    }
 
     return saved;
 };

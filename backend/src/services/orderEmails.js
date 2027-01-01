@@ -1,5 +1,6 @@
 const { supabaseAdmin } = require("../database/supabase");
 const { isEmailConfigured, sendNotificationEmail } = require("./email.service");
+const { notifySellers, notifyStockAfterOrder } = require("./sellerNotifications");
 
 // ==========================================
 // ORDER NOTIFICATION EMAILS
@@ -123,99 +124,66 @@ const notifyRefund = (userId, order, amountPaise) =>
         actionPath: ORDERS_PATH
     }));
 
-// One email to every active seller. Throws on a problem: callers log it.
-const emailStore = async (email) => {
-    const { data: staff } = await supabaseAdmin
-        .from("profiles")
-        .select("full_name, email")
-        .in("role", ["seller", "admin"])
-        .eq("is_active", true);
+// ------------------------------------------
+// To the store (website, email, WhatsApp: see sellerNotifications.js)
+// ------------------------------------------
 
-    await Promise.all((staff || []).filter((person) => person.email).map((person) =>
-        sendNotificationEmail({ to: person.email, fullName: person.full_name, ...email })
-    ));
-};
+// Checkout answers use order_id, order rows use id.
+const orderReference = (order) => ({ referenceType: "order", referenceId: order.order_id || order.id || null });
 
-// Seller > Settings > Notifications. On unless the seller switched it off.
-const storeWants = async (setting) => {
-    const { data } = await supabaseAdmin
-        .from("store_settings")
-        .select("value")
-        .eq("key", "notifications")
-        .maybeSingle();
+const notifyStoreOfNewOrder = (order) => Promise.all([
+    notifySellers("orders", {
+        title: `New order ${order.order_number}`,
+        heading: "You have a new order",
+        message:
+            `Order ${order.order_number}\n\n` +
+            `Total: ${rupees(order.total_paise)}\n` +
+            `Payment: ${PAYMENT_LABELS[order.payment_method] || order.payment_method || "-"}\n\n` +
+            "Open the order to confirm it.",
+        ...orderReference(order)
+    }),
+    notifyStockAfterOrder(orderReference(order).referenceId)
+]);
 
-    return data?.value?.[setting] !== false;
-};
+// A message from the contact page (already saved).
+const notifyStoreOfEnquiry = ({ name, subject }) =>
+    notifySellers("inbox", {
+        title: "New customer enquiry",
+        heading: "A customer sent an enquiry",
+        message: `From: ${name}\nSubject: ${subject}\n\nThe full message is in your inbox.`
+    });
 
-const notifyStoreOfNewOrder = async (order) => {
-    if (!isEmailConfigured()) return;
+// A quote request or bulk order enquiry (already saved). It is in the inbox
+// too, but is announced once, as a Custom Studio request.
+const notifyStoreOfCustomRequest = ({ request, name, isBulk }) =>
+    notifySellers("custom", {
+        title: `New ${isBulk ? "bulk order enquiry" : "custom request"} ${request.request_number}`,
+        heading: isBulk ? "A customer sent a bulk order enquiry" : "A customer sent a custom request",
+        message: `From: ${name}\nRequest: ${request.title}\n\nThe details and files are in Custom Studio.`,
+        referenceType: "service_request",
+        referenceId: request.id
+    });
 
-    try {
-        if (!(await storeWants("newOrders"))) return;
-
-        await emailStore({
-            subject: `New order ${order.order_number}`,
-            heading: "You have a new order",
-            message:
-                `Order ${order.order_number}\n\n` +
-                `Total: ${rupees(order.total_paise)}\n` +
-                `Payment: ${PAYMENT_LABELS[order.payment_method] || order.payment_method || "-"}\n\n` +
-                "Open the order to confirm it.",
-            actionLabel: "Open orders",
-            actionPath: "/seller/orders"
-        });
-    } catch (error) {
-        console.error("[ORDER EMAIL] Store not told about new order:", error?.message);
-    }
-};
-
-// A contact message, quote request or bulk order enquiry (already saved).
-const notifyStoreOfEnquiry = async ({ name, subject }) => {
-    if (!isEmailConfigured()) return;
-
-    try {
-        if (!(await storeWants("customerEnquiries"))) return;
-
-        await emailStore({
-            subject: "New customer enquiry",
-            heading: "A customer sent an enquiry",
-            message: `From: ${name}\nSubject: ${subject}\n\nThe full message is in your inbox.`,
-            actionLabel: "Open inbox",
-            actionPath: "/seller/inbox"
-        });
-    } catch (error) {
-        console.error("[ORDER EMAIL] Store not told about enquiry:", error?.message);
-    }
-};
-
-// Tells the store's sellers that a customer cancelled; paid orders need a refund.
-const notifyStoreOfCancellation = async (order, reason) => {
-    if (!isEmailConfigured()) return;
-
-    try {
-        const refundLine = order.refund_due
-            ? `The order was paid online. Please issue the refund of ${rupees(order.total_paise)} ` +
-              "from the order page (Refund Payment)."
-            : "No payment was taken.";
-
-        await emailStore({
-            subject: `Order ${order.order_number} cancelled by the customer`,
-            heading: "A customer cancelled an order",
-            message:
-                `Order ${order.order_number} was cancelled by the customer.` +
-                `${reason ? `\n\nReason: ${reason}` : ""}\n\n${refundLine}`,
-            actionLabel: "Open orders",
-            actionPath: "/seller/orders"
-        });
-    } catch (error) {
-        console.error("[ORDER EMAIL] Store not told about cancellation:", error?.message);
-    }
-};
+// Paid orders need a refund.
+const notifyStoreOfCancellation = (order, reason) =>
+    notifySellers("orders", {
+        title: `Order ${order.order_number} cancelled by the customer`,
+        heading: "A customer cancelled an order",
+        message:
+            `Order ${order.order_number} was cancelled by the customer.` +
+            `${reason ? `\n\nReason: ${reason}` : ""}\n\n` +
+            (order.refund_due
+                ? `The order was paid online. Please issue the refund of ${rupees(order.total_paise)} ` +
+                  "from the order page (Refund Payment)."
+                : "No payment was taken."),
+        ...orderReference(order)
+    });
 
 module.exports = {
     rupees,
     notifyStoreOfNewOrder,
     notifyStoreOfEnquiry,
+    notifyStoreOfCustomRequest,
     notifyStoreOfCancellation,
     notifyOrderPlaced,
     notifyOrderStatus,

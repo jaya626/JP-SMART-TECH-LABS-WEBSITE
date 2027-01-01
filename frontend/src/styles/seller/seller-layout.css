@@ -365,16 +365,6 @@
   cursor: pointer;
 }
 
-.notification-dot {
-  position: absolute;
-  top: 8px;
-  right: 9px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--jp-primary);
-}
-
 .seller-content {
   padding: 28px 32px;
   min-height: calc(100vh - 88px);

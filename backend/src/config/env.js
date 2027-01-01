@@ -38,6 +38,13 @@ const env = {
     EMAIL_FROM: process.env.EMAIL_FROM,
     EMAIL_REPLY_TO: process.env.EMAIL_REPLY_TO,
 
+    // WhatsApp alerts for the seller (optional, see backend/WHATSAPP_SETUP.md).
+    WHATSAPP_ACCESS_TOKEN: process.env.WHATSAPP_ACCESS_TOKEN,
+    WHATSAPP_PHONE_NUMBER_ID: process.env.WHATSAPP_PHONE_NUMBER_ID,
+    WHATSAPP_TEMPLATE: process.env.WHATSAPP_TEMPLATE || "seller_alert",
+    WHATSAPP_TEMPLATE_LANGUAGE: process.env.WHATSAPP_TEMPLATE_LANGUAGE || "en",
+    WHATSAPP_API_VERSION: process.env.WHATSAPP_API_VERSION || "v26.0",
+
     // Number of proxy hops in front of the API (hosting load balancer).
     // Defaults to 1 in production, 0 otherwise.
     TRUST_PROXY:

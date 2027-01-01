@@ -1,6 +1,6 @@
 const { supabaseAdmin } = require("../../database/supabase");
 const ApiError = require("../../utils/ApiError");
-const { notifyStoreOfEnquiry } = require("../../services/orderEmails");
+const { notifyStoreOfEnquiry, notifyStoreOfCustomRequest } = require("../../services/orderEmails");
 
 // Public submissions are inserted with the service role: the table has no
 // INSERT policy, so visitors can never write to it directly.
@@ -110,7 +110,7 @@ const fileRequestInInbox = async ({ request, user, input }) => {
 
         if (error) console.error("[INBOX] Request not filed:", error.code, error.message);
 
-        notifyStoreOfEnquiry(row);
+        notifyStoreOfCustomRequest({ request, name: row.name, isBulk });
     } catch (error) {
         console.error("[INBOX] Request not filed:", error?.message);
     }

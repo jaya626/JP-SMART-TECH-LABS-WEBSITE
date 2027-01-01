@@ -3,6 +3,7 @@ const { supabaseAdmin } = require("../../database/supabase");
 const ApiError = require("../../utils/ApiError");
 const { fail, requireRow, isMissingTable } = require("./seller.helpers");
 const customPrintPricing = require("../customPrint/customPrint.pricing");
+const { normalizeSettings, sanitizeSettings } = require("../../services/sellerNotifications");
 
 // ==========================================
 // STORE SETTINGS
@@ -165,13 +166,11 @@ const SETTINGS = {
         }
     },
 
+    // Where each kind of seller notification goes, and the WhatsApp number.
     notifications: {
-        defaults: {
-            newOrders: true, paymentUpdates: true, orderUpdates: true,
-            customerEnquiries: true, lowStock: true, promotionalEmails: false, weeklyReports: true
-        },
-        sanitize: (v, d) =>
-            Object.fromEntries(Object.keys(d).map((key) => [key, bool(v[key], d[key])]))
+        defaults: {},
+        normalize: normalizeSettings,
+        sanitize: (v) => sanitizeSettings(v)
     },
 
     payment_methods: {

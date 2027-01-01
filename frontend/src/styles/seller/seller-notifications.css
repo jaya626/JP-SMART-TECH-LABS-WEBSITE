@@ -1,0 +1,362 @@
+/* ==========================================
+   SELLER NOTIFICATIONS
+   The bell panel and pop-up, and Settings > Notifications.
+   ========================================== */
+
+.seller-notify {
+  position: relative;
+}
+
+.seller-notify-count {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--jp-primary-fill);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.seller-notify-panel {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 60;
+  width: 370px;
+  overflow: hidden;
+  border: 1px solid var(--jp-border);
+  border-radius: 14px;
+  background: var(--jp-surface);
+  box-shadow: 0 18px 44px rgba(var(--jp-shadow-rgb), 0.2);
+}
+
+.seller-notify-panel header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--jp-border);
+}
+
+.seller-notify-panel h2 {
+  margin: 0;
+  color: var(--jp-heading);
+  font-size: 15px;
+}
+
+.seller-notify-panel header button {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--jp-blue-text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.seller-notify-panel ul {
+  max-height: min(420px, 60vh);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+
+.seller-notify-panel li + li {
+  border-top: 1px solid var(--jp-border);
+}
+
+.seller-notify-item {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) 8px;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 0;
+  background: none;
+  color: var(--jp-muted);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.seller-notify-item:hover {
+  background: var(--jp-surface-soft);
+}
+
+.seller-notify-item.unread > svg {
+  color: var(--jp-primary);
+}
+
+.seller-notify-item strong {
+  display: block;
+  color: var(--jp-heading);
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.seller-notify-item.unread strong {
+  font-weight: 800;
+}
+
+.seller-notify-text {
+  display: -webkit-box;
+  margin: 3px 0 5px;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.seller-notify-item time {
+  color: var(--jp-light-text);
+  font-size: 11px;
+}
+
+.seller-notify-dot {
+  width: 8px;
+  height: 8px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--jp-primary);
+}
+
+.seller-notify-empty {
+  margin: 0;
+  padding: 28px 24px;
+  color: var(--jp-muted);
+  font-size: 13px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.seller-notify-panel > a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 12px;
+  border-top: 1px solid var(--jp-border);
+  color: var(--jp-heading);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.seller-notify-panel > a:hover {
+  background: var(--jp-surface-soft);
+}
+
+.seller-notify button:focus-visible,
+.seller-notify a:focus-visible,
+.notify-channel button:focus-visible {
+  outline: 2px solid var(--jp-primary);
+  outline-offset: -2px;
+}
+
+.seller-notify-toast {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 60;
+  width: 320px;
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--jp-border);
+  border-left: 4px solid var(--jp-primary);
+  border-radius: 12px;
+  background: var(--jp-surface);
+  box-shadow: 0 14px 34px rgba(var(--jp-shadow-rgb), 0.2);
+}
+
+.seller-notify-toast button {
+  border: 0;
+  background: none;
+  color: var(--jp-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+.seller-notify-toast-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 4px 13px 14px;
+  text-align: left;
+}
+
+.seller-notify-toast-open svg {
+  flex: none;
+  color: var(--jp-primary);
+}
+
+.seller-notify-toast-open strong {
+  display: block;
+  color: var(--jp-heading);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.seller-notify-toast-open span span {
+  font-size: 12px;
+}
+
+.seller-notify-toast-close {
+  padding: 12px;
+  line-height: 0;
+}
+
+/* The panel uses the whole width of a phone. */
+@media (max-width: 600px) {
+  .seller-notify-panel,
+  .seller-notify-toast {
+    position: fixed;
+    top: 82px;
+    right: 12px;
+    left: 12px;
+    width: auto;
+  }
+}
+
+/* ---------- Settings > Notifications ---------- */
+
+.notify-settings .settings-section-heading p,
+.notify-channel p {
+  max-width: 70ch;
+  margin: 0;
+  color: var(--jp-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.notify-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.notify-table th,
+.notify-table td {
+  padding: 12px 8px;
+  border-bottom: 1px solid var(--jp-border);
+  text-align: center;
+}
+
+.notify-table th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.notify-table thead th {
+  color: var(--jp-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.notify-table thead th:not(:first-child) {
+  width: 92px;
+}
+
+.notify-table tbody th {
+  color: var(--jp-heading);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.notify-table tbody th span {
+  display: block;
+  margin-top: 3px;
+  color: var(--jp-muted);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.notify-table td label {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  cursor: pointer;
+}
+
+.notify-table input {
+  width: 19px;
+  height: 19px;
+  accent-color: var(--jp-primary-fill);
+  cursor: pointer;
+}
+
+.notify-channel {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+.notify-channel h4 {
+  margin: 0;
+  color: var(--jp-heading);
+  font-size: 13px;
+}
+
+.notify-channel .settings-field {
+  width: min(320px, 100%);
+}
+
+.notify-channel .settings-field label {
+  font-size: 12px;
+}
+
+.notify-channel .settings-field input {
+  font-size: 13px;
+}
+
+.notify-channel > button {
+  height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--jp-border-strong);
+  border-radius: 8px;
+  background: var(--jp-surface);
+  color: var(--jp-heading);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.notify-channel > button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.notify-channel .notify-warning {
+  color: var(--jp-warning);
+}
+
+@media (max-width: 600px) {
+  .notify-table th,
+  .notify-table td {
+    padding: 10px 2px;
+  }
+
+  .notify-table thead th:not(:first-child) {
+    width: 62px;
+    font-size: 11px;
+  }
+}

@@ -48,7 +48,7 @@ const verifyPayment = async (req, res, next) => {
         if (first) {
             const { data: order } = await req.supabase
                 .from("orders")
-                .select("order_number, total_paise, payment_method")
+                .select("id, order_number, total_paise, payment_method")
                 .eq("id", req.params.orderId)
                 .maybeSingle();
 
