@@ -208,9 +208,13 @@ describe("invoices and GST", () => {
         expect(buildInvoice(order, { defaultHsn: "9999" }, { p: { specifications: [] } }).items[0].hsn).toBe("9999");
     });
 
-    test("running number when there is one", () => {
+    test("the saved invoice number, else one built from the order ID", () => {
         expect(buildInvoice(order, {}, {}, {}, "JP/26-27/00001").invoiceNumber).toBe("JP/26-27/00001");
-        expect(buildInvoice(order, {}, {}).invoiceNumber).toBe("INV-JP1");
+        const number = (order_number, placed_at) => buildInvoice({ ...order, order_number, placed_at }, {}, {}).invoiceNumber;
+        expect(number("JP270101-48213", "2027-01-01T06:00:00Z")).toBe("INV/JP/26-27/270101-48213");
+        // The financial year changes at midnight on 1 April, India time.
+        expect(number("JP270331-00001", "2027-03-31T18:29:00Z")).toBe("INV/JP/26-27/270331-00001");
+        expect(number("JP270401-00002", "2027-03-31T18:30:00Z")).toBe("INV/JP/27-28/270401-00002");
     });
 
     test("current GST rates only", () => {

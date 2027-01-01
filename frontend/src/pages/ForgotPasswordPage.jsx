@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import "../styles/Login.css";
 
 import { getApiErrorMessage } from "../services/api";
@@ -7,6 +7,8 @@ import { requestPasswordReset } from "../services/authService";
 import BrandMark from "../components/common/BrandMark";
 
 export default function ForgotPasswordPage() {
+  // The page that asked for a login, kept for "Back to Login".
+  const returnTo = useLocation().state?.from;
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("error");
@@ -100,7 +102,7 @@ export default function ForgotPasswordPage() {
         </form>
 
         <p className="register-text">
-          Remembered your password? <Link to="/login">Back to Login</Link>
+          Remembered your password? <Link to="/login" state={{ from: returnTo }}>Back to Login</Link>
         </p>
 
         <p className="login-security">

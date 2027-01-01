@@ -159,7 +159,7 @@ export default function QuoteRequestForm({
         <p>We'll keep your request and quotation in your account.</p>
         <div className="quote-form-actions">
           <Link to="/login" state={{ from: location }} className="quote-primary">Log in</Link>
-          <Link to="/register" className="quote-secondary">Create account</Link>
+          <Link to="/register" state={{ from: location }} className="quote-secondary">Create account</Link>
         </div>
       </div>
     );

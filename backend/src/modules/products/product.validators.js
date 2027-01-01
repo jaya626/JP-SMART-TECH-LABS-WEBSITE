@@ -165,14 +165,6 @@ const createProductValidator = [
         .matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
         .withMessage("Slug must contain lowercase letters, numbers and hyphens"),
 
-    body("sku")
-        .optional()
-        .trim()
-        .isLength({ min: 2, max: 100 })
-        .withMessage("SKU must be between 2 and 100 characters"),
-
-
-
     body("basePricePaise")
         .notEmpty()
         .withMessage("Base price is required")

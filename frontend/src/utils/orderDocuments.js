@@ -159,7 +159,7 @@ export async function downloadInvoicePdf(invoice) {
       sy += 4;
     }
 
-    font(15, "bold");
+    font(12, "bold");
     text(`Invoice # ${invoice.invoiceNumber}`, right, 18, { align: "right" });
     font(8.5, "normal", MUTED);
     text(`Invoice date: ${formatDate(invoice.invoiceDate)}`, right, 24, { align: "right" });

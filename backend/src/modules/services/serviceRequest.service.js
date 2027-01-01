@@ -14,9 +14,9 @@ const LIST_SELECT = `
     submitted_at, quoted_at, completed_at, created_at
 `;
 
-// CR-261212-7K3QX: date plus 5 random characters.
+// CR-261212-7K3QX: date (India time) plus 5 random characters.
 const newRequestNumber = (now = new Date()) => {
-    const date = now.toISOString().slice(2, 10).replace(/-/g, "");
+    const date = new Date(now.getTime() + 5.5 * 60 * 60 * 1000).toISOString().slice(2, 10).replace(/-/g, "");
     const random = crypto.randomBytes(4).readUInt32BE(0).toString(36).toUpperCase().padStart(5, "0").slice(-5);
     return `CR-${date}-${random}`;
 };

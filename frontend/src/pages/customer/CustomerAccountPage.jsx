@@ -10,6 +10,7 @@ import {
   LogOut,
   CheckCircle,
   UserRound,
+  House,
   ShoppingBag,
   ShoppingCart,
   Heart,
@@ -218,6 +219,16 @@ const CustomerAccountPage = () => {
             {/* SHOP SHORTCUTS */}
 
             <nav className="account-topbar-shortcuts" aria-label="Shop shortcuts">
+              <Link
+                to="/"
+                className="account-topbar-shop account-topbar-home"
+                aria-label="Go to Home"
+                title="Go to Home"
+              >
+                <House size={17} />
+                <span>Go to Home</span>
+              </Link>
+
               <Link to="/shop" className="account-topbar-shop">
                 <ShoppingBag size={17} />
                 <span>Go to Shop</span>
@@ -337,6 +348,14 @@ const CustomerAccountPage = () => {
                   >
                     <UserRound size={17} />
                     My Profile
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => navigate("/")}
+                  >
+                    <House size={17} />
+                    Go to Home
                   </button>
 
                   <button

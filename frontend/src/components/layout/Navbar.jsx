@@ -156,6 +156,18 @@ function Navbar() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  // Scrolling the page closes the account menu. A few pixels are allowed, so
+  // a slightly moving finger does not close it at once.
+  useEffect(() => {
+    if (!profileOpen) return undefined;
+    const openedAt = window.scrollY;
+    const onScroll = () => {
+      if (Math.abs(window.scrollY - openedAt) > 8) setProfileOpen(false);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [profileOpen]);
+
   const [searchText, setSearchText] = useState("");
   const submitSearch = (event) => {
     event.preventDefault();

@@ -625,7 +625,7 @@ export default function CartPage() {
                       state={
                         isSignedIn(getAuthSession())
                           ? undefined
-                          : { from: { pathname: "/checkout" } }
+                          : { from: { pathname: "/cart" } }
                       }
                       className="jp-cart-checkout"
                       aria-disabled={pendingIds.size > 0 || clearing || isSyncing}

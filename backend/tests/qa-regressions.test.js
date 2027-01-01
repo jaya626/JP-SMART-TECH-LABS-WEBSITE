@@ -156,3 +156,21 @@ describe("rejected uploads", () => {
         expect(response.body.message).toBe("The file is too large");
     });
 });
+
+describe("creating a product", () => {
+    test("leaves the product ID to the database", async () => {
+        const fake = createFakeSupabase({
+            categories: ok({ id: "c", is_active: true }),
+            products: [ok([]), ok({ id: "p", sku: "JP70100001" })]
+        });
+        mockAdmin.client = fake;
+        const created = await products.createProduct({
+            name: "Lamp", categoryId: "c", basePricePaise: 100, sku: "JP2026PLA12BLK3101"
+        });
+
+        const insert = fake.calls.flatMap((call) => call.table === "products" ? steps(call, "insert") : [])[0][0];
+        expect(insert).not.toHaveProperty("sku");
+        expect(insert.slug).toBe("lamp");
+        expect(created.sku).toBe("JP70100001");
+    });
+});

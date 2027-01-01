@@ -1,6 +1,6 @@
 
 import { useState } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
+import { Link, NavLink, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
   Package,
@@ -14,6 +14,7 @@ import {
   Settings,
   Star,
   Store,
+  House,
   Printer,
   X,
   LogOut,
@@ -201,6 +202,22 @@ const SellerSidebar = ({ isOpen, closeSidebar }) => {
             <Store size={19} strokeWidth={1.8} />
             <span>Store Management</span>
           </NavLink>
+
+          {/* BACK TO THE WEBSITE */}
+
+          <div className="seller-panel-label seller-website-label">
+            WEBSITE
+          </div>
+
+          <Link to="/" onClick={closeSidebar} className="seller-nav-link">
+            <House size={19} strokeWidth={1.8} />
+            <span>Go to Home</span>
+          </Link>
+
+          <Link to="/shop" onClick={closeSidebar} className="seller-nav-link">
+            <ShoppingBag size={19} strokeWidth={1.8} />
+            <span>Go to Shop</span>
+          </Link>
 
         </nav>
 

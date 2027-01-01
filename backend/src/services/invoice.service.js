@@ -120,8 +120,18 @@ const specificationHsn = (specifications) => {
     return specifications?.hsn || specifications?.HSN || "";
 };
 
-// The running number given when the order was confirmed (migration 043).
-// Orders confirmed before that keep the number already on their invoice.
+// Order JP270101-48213 -> INV/JP/26-27/270101-48213. The same rule as the
+// database (migration 046), which saves the number when an order is confirmed.
+const invoiceNumberFor = (order) => {
+    // Shifted to India time, then read as UTC.
+    const date = new Date(new Date(order.placed_at || order.created_at).getTime() + 5.5 * 60 * 60 * 1000);
+    // The Indian financial year starts on 1 April.
+    const start = date.getUTCFullYear() - (date.getUTCMonth() < 3 ? 1 : 0);
+    const year = [start, start + 1].map((value) => String(value % 100).padStart(2, "0")).join("-");
+    return `INV/JP/${year}/${order.order_number.replace(/^JP-?/, "")}`;
+};
+
+// The number saved with the order; orders not confirmed yet have none.
 const loadInvoiceNumber = async (order) => {
     const { data } = await supabaseAdmin
         .from("orders")
@@ -130,7 +140,7 @@ const loadInvoiceNumber = async (order) => {
         .maybeSingle();
 
     if (data?.invoice_number) return data.invoice_number;
-    return `${order.status === "pending" ? "DRAFT" : "INV"}-${order.order_number}`;
+    return order.status === "pending" ? `DRAFT-${order.order_number}` : invoiceNumberFor(order);
 };
 
 // HSN codes and weights from the products.
@@ -146,7 +156,7 @@ const loadProducts = async (productIds) => {
     return Object.fromEntries((data || []).map((row) => [row.id, row]));
 };
 
-const buildInvoice = (order, issuer, products, customer = {}, invoiceNumber = `INV-${order.order_number}`) => {
+const buildInvoice = (order, issuer, products, customer = {}, invoiceNumber = invoiceNumberFor(order)) => {
     const address = order.shipping_address || {};
     const shipment = (order.shipments || [])[0] || null;
     const items = (order.order_items || []).map((item) => {

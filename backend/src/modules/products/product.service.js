@@ -200,7 +200,6 @@ const mapProductInput = (input) => {
         name: "name",
         categoryId: "category_id",
         slug: "slug",
-        sku: "sku",
         shortDescription: "short_description",
         description: "description",
         basePricePaise: "base_price_paise",
@@ -285,22 +284,12 @@ const createProduct = async (input) => {
         baseSlug
     );
 
-    const skuBase = input.sku
-        ? input.sku.trim()
-        : `JP-${Date.now()}`;
-
-    const sku = await generateUniqueValue(
-        "products",
-        "sku",
-        skuBase
-    );
-
     validatePrices(input.basePricePaise, input.salePricePaise);
 
     const productPayload = {
         ...mapProductInput(input),
         slug,
-        sku,
+        // The product ID (sku) is given by the database, see migration 045.
         status: input.status || "draft"
     };
 

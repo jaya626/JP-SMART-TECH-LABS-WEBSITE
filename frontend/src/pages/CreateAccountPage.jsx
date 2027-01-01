@@ -1,5 +1,5 @@
 ﻿import { useEffect, useRef, useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import {
   UserRound,
   Mail,
@@ -16,13 +16,13 @@ import Navbar from "../components/layout/Navbar";
 import TurnstileWidget, { TURNSTILE_SITE_KEY } from "../components/common/TurnstileWidget";
 import BrandMark from "../components/common/BrandMark";
 import Footer from "../components/layout/Footer";
+import { getPostLoginPath, getSafeRedirectPath } from "../utils/postLogin";
 import "../styles/create-account.css";
 
 import {
   clearAuthSession,
   getApiErrorMessage,
   getAuthSession,
-  getHomePathForRole,
   isSessionExpired,
   isUsableSession,
   saveAuthSession,
@@ -112,6 +112,8 @@ const EMPTY_FORM = {
 
 export default function CreateAccountPage() {
   const navigate = useNavigate();
+  // The page that asked for a login, kept while switching to this page.
+  const returnTo = useLocation().state?.from;
 
   const [form, setForm] = useState(EMPTY_FORM);
   const [touched, setTouched] = useState({});
@@ -260,7 +262,7 @@ export default function CreateAccountPage() {
           { remember: false }
         );
 
-        navigate("/customer-account", { replace: true });
+        navigate(getPostLoginPath(returnTo, "customer"), { replace: true });
         return;
       }
 
@@ -330,7 +332,7 @@ export default function CreateAccountPage() {
     setIsGoogleLoading(true);
 
     try {
-      await beginGoogleSignIn({ accountType: "customer" });
+      await beginGoogleSignIn({ accountType: "customer", from: getSafeRedirectPath(returnTo) });
     } catch (error) {
       showMessage(getApiErrorMessage(error));
       setIsGoogleLoading(false);
@@ -355,7 +357,7 @@ export default function CreateAccountPage() {
   ) {
     return (
       <Navigate
-        to={getHomePathForRole(existingSession.profile.role)}
+        to={getPostLoginPath(returnTo, existingSession.profile.role)}
         replace
       />
     );
@@ -370,7 +372,7 @@ export default function CreateAccountPage() {
       {emailAction === "EMAIL_EXISTS" && (
         <>
           {" "}
-          <Link to="/login">Log in</Link> or{" "}
+          <Link to="/login" state={{ from: returnTo }}>Log in</Link> or{" "}
           <Link to="/forgot-password">reset your password</Link>.
         </>
       )}
@@ -442,7 +444,7 @@ export default function CreateAccountPage() {
                       Start over
                     </button>
                     {" · "}
-                    <Link to="/login">Go to login</Link>
+                    <Link to="/login" state={{ from: returnTo }}>Go to login</Link>
                   </p>
                 </div>
 
@@ -706,7 +708,7 @@ export default function CreateAccountPage() {
 
                   <p className="account-login">
                     Already have an account?{" "}
-                    <Link to="/login">Sign in</Link>
+                    <Link to="/login" state={{ from: returnTo }}>Sign in</Link>
                   </p>
                 </>
               )}

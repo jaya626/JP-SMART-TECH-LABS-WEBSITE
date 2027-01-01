@@ -3451,6 +3451,16 @@ a.account-nav-item {
   color: #ffffff;
 }
 
+.account-topbar-home {
+  border: 1px solid var(--jp-border);
+  background: var(--jp-surface);
+}
+
+.account-topbar-home,
+.account-topbar-home:hover {
+  color: var(--jp-heading);
+}
+
 .account-topbar-count {
   position: absolute;
   top: -6px;
@@ -3613,6 +3623,10 @@ a.account-nav-item {
 /* Responsive */
 
 @media (max-width: 1024px) {
+  .account-topbar-user {
+    display: none;
+  }
+
   .account-quick-links {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

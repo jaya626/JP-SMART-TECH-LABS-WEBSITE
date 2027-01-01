@@ -22,15 +22,6 @@ const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const UPLOAD_BATCH = 5;
 
-const COLOR_CODES = {
-  white: "WHT", black: "BLK", red: "RED", blue: "BLU",
-  green: "GRN", yellow: "YLW", orange: "ORG", purple: "PUR",
-  grey: "GRY", gray: "GRY", natural: "NAT",
-  transparent: "CLR", clear: "CLR", multiple: "MUL"
-};
-
-const KNOWN_MATERIAL_CODES = ["PLA", "PETG", "TPU", "PVA", "ABS", "ASA", "NYLON", "RESIN"];
-
 const emptyForm = {
   name: "",
   productId: "",
@@ -50,42 +41,6 @@ const emptyForm = {
 
 const makeId = () =>
   `local-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-
-function colorCode(color) {
-  const normalized = (color || "").trim().toLowerCase();
-
-  if (COLOR_CODES[normalized]) return COLOR_CODES[normalized];
-
-  const letters = normalized.replace(/[^a-z]/g, "").toUpperCase();
-
-  return (letters.slice(0, 3) || "MUL").padEnd(3, "X");
-}
-
-function materialCode(name) {
-  const letters = String(name || "").toUpperCase().replace(/[^A-Z]/g, "");
-  return KNOWN_MATERIAL_CODES.find((code) => letters.startsWith(code)) || "OTH";
-}
-
-// JP + Year + Material + Month + Colour + Date + running number
-function generateProductId(materialName, color, products) {
-  const now = new Date();
-
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const date = String(now.getDate()).padStart(2, "0");
-
-  const base = `JP${year}${materialCode(materialName)}${month}${colorCode(color)}${date}`;
-
-  const used = products
-    .map((product) => product.productId || "")
-    .filter((value) => value.startsWith(base))
-    .map((value) => Number(value.slice(base.length)))
-    .filter(Number.isFinite);
-
-  const next = String(Math.max(0, ...used) + 1).padStart(2, "0");
-
-  return `${base}${next}`;
-}
 
 function displayStatus(status, stock) {
   if (status === "archived") return "Archived";
@@ -646,11 +601,7 @@ const SellerProducts = () => {
       if (editingId) {
         await updateSellerProduct(editingId, payload);
       } else {
-        const materialName = materials.find((item) => item.id === form.materialIds[0])?.name;
-        const created = await createSellerProduct({
-          ...payload,
-          sku: generateProductId(materialName, form.color, products)
-        });
+        const created = await createSellerProduct(payload);
         productId = created.id;
       }
 
@@ -1415,9 +1366,7 @@ const SellerProducts = () => {
                           value={
                             editingId
                               ? form.productId
-                              : form.name && form.color
-                              ? "Generated automatically when saved"
-                              : "Select material and enter colour"
+                              : "Generated automatically when saved"
                           }
                           readOnly
                         />
@@ -1428,8 +1377,8 @@ const SellerProducts = () => {
                       </div>
 
                       <small className="field-hint">
-                        Format: JP + Year + Material + Month + Colour + Date +
-                        Unique ID. Product ID cannot be edited.
+                        Format: JP + last digit of year + month + 5-digit number,
+                        for example JP70100001. Product ID cannot be edited.
                       </small>
                     </div>
 

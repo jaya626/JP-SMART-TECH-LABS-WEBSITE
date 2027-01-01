@@ -187,20 +187,17 @@
   font-weight: 800;
 }
 
-.seller-profile-info,
-.seller-navbar-profile-text {
+.seller-profile-info {
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 
-.seller-profile-info strong,
-.seller-navbar-profile-text strong {
+.seller-profile-info strong {
   font-size: 12px;
 }
 
-.seller-profile-info span,
-.seller-navbar-profile-text span {
+.seller-profile-info span {
   font-size: 10px;
   color: var(--jp-muted);
 }
@@ -303,6 +300,58 @@
   color: var(--jp-light-text);
 }
 
+.seller-website-label {
+  margin: 14px 0 6px;
+}
+
+.seller-site-links {
+  display: flex;
+  gap: 8px;
+}
+
+.seller-site-link {
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 13px;
+  border: 1px solid rgba(var(--jp-tint-rgb), 0.1);
+  border-radius: 11px;
+  background: var(--jp-surface);
+  color: var(--jp-heading);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.seller-site-link:hover {
+  border-color: var(--jp-primary);
+}
+
+.seller-site-link:focus-visible {
+  outline: 2px solid var(--jp-primary);
+  outline-offset: 2px;
+}
+
+/* Icons only when the bar is short of room; phones use the menu. */
+@media (max-width: 1200px) {
+  .seller-site-link {
+    width: 40px;
+    justify-content: center;
+    padding: 0;
+  }
+
+  .seller-site-link span {
+    display: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .seller-site-links {
+    display: none;
+  }
+}
+
 .seller-notification-btn {
   width: 40px;
   height: 40px;
@@ -324,12 +373,6 @@
   height: 7px;
   border-radius: 50%;
   background: var(--jp-primary);
-}
-
-.seller-navbar-profile {
-  display: flex;
-  align-items: center;
-  gap: 9px;
 }
 
 .seller-content {
@@ -408,15 +451,8 @@
     gap: 8px;
   }
 
-  .seller-search,
-  .seller-navbar-profile-text,
-  .seller-navbar-profile > svg {
+  .seller-search {
     display: none;
-  }
-
-  .seller-navbar-profile .seller-avatar {
-    width: 35px;
-    height: 35px;
   }
 
   .seller-content {

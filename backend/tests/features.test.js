@@ -95,6 +95,8 @@ describe("rpcError", () => {
 describe("service requests", () => {
     test("request numbers look like CR-YYMMDD-XXXXX", () => {
         expect(requests.newRequestNumber(new Date("2026-12-12T10:00:00Z"))).toMatch(/^CR-261212-[0-9A-Z]{5}$/);
+        // 1:30 AM on 1 January in India is still 31 December in UTC.
+        expect(requests.newRequestNumber(new Date("2026-12-31T20:00:00Z"))).toMatch(/^CR-270101-/);
     });
 
     test("file names are made safe for storage", () => {

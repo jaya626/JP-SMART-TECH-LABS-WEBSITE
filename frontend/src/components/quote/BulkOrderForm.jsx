@@ -145,7 +145,7 @@ export default function BulkOrderForm({ product = null }) {
         <p>We&apos;ll keep your enquiry and quotation in your account.</p>
         <div className="quote-form-actions">
           <Link to="/login" state={{ from: location }} className="quote-primary">Log in</Link>
-          <Link to="/register" className="quote-secondary">Create account</Link>
+          <Link to="/register" state={{ from: location }} className="quote-secondary">Create account</Link>
         </div>
       </div>
     );

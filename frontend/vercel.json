@@ -3,6 +3,28 @@
   "trailingSlash": false,
   "redirects": [
     {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "jp-smart-tech-labs-website.vercel.app"
+        }
+      ],
+      "destination": "https://www.jpsmarttechlabs.com/",
+      "permanent": true
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "host",
+          "value": "jpsmarttechlabs.com"
+        }
+      ],
+      "destination": "https://www.jpsmarttechlabs.com/",
+      "permanent": true
+    },
+    {
       "source": "/:path*",
       "has": [
         {

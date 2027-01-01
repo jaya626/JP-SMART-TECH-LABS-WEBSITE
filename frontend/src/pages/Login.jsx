@@ -7,7 +7,6 @@ import {
   clearAuthSession,
   getApiErrorMessage,
   getAuthSession,
-  getHomePathForRole,
   isCompleteSignIn,
   isSessionExpired,
   isUsableSession,
@@ -21,37 +20,15 @@ import {
   resendVerificationEmail,
 } from "../services/authService";
 import TurnstileWidget, { TURNSTILE_SITE_KEY } from "../components/common/TurnstileWidget";
+import { getPostLoginPath, getSafeRedirectPath, isSellerPath } from "../utils/postLogin";
 import BrandMark from "../components/common/BrandMark";
-
-
-// Only same-site paths are allowed as a post-login destination.
-const getSafeRedirectPath = (from) =>
-  typeof from?.pathname === "string" &&
-  from.pathname.startsWith("/") &&
-  !from.pathname.startsWith("//") &&
-  from.pathname !== "/login"
-    ? `${from.pathname}${from.search || ""}${from.hash || ""}`
-    : null;
-
-// Where to go after logging in: back to the page that sent the visitor here
-// (cart, checkout, wishlist...), or the account home when they used the
-// navbar's Log in button. Sellers only return to seller pages and customers
-// never to them.
-const getPostLoginPath = (from, role) => {
-  const requestedPath = getSafeRedirectPath(from);
-  const isSellerPath = requestedPath?.startsWith("/seller");
-
-  return requestedPath && isSellerPath === usesSellerPortal(role)
-    ? requestedPath
-    : getHomePathForRole(role);
-};
 
 export default function Login() {
   const navigate = useNavigate();
   const location = useLocation();
 
   const [role, setRole] = useState(
-    location.state?.from?.pathname?.startsWith("/seller") ? "seller" : "customer"
+    isSellerPath(location.state?.from) ? "seller" : "customer"
   );
   const [email, setEmail] = useState(location.state?.email || "");
   const [password, setPassword] = useState("");
@@ -387,7 +364,7 @@ export default function Login() {
               <span>Remember me</span>
             </label>
 
-            <Link to="/forgot-password">Forgot password?</Link>
+            <Link to="/forgot-password" state={{ from: location.state?.from }}>Forgot password?</Link>
           </div>
 
           {/* Turnstile (shown only when a site key is configured) */}
@@ -460,7 +437,7 @@ export default function Login() {
             ? "Want to sell with us? "
             : "Don't have an account? "}
 
-          <Link to={isSeller ? "/contact" : "/register"}>
+          <Link to={isSeller ? "/contact" : "/register"} state={isSeller ? undefined : { from: location.state?.from }}>
             {isSeller ? "Contact Us" : "Create Account"}
           </Link>
         </p>

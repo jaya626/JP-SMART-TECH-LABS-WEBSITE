@@ -1,5 +1,6 @@
 ﻿import { Link } from "react-router-dom";
 import {
+  House,
   ShoppingBag,
   ShoppingCart,
   MessageCircle,
@@ -30,6 +31,7 @@ const menuItems = [
 const SUPPORT_WHATSAPP_URL = whatsappLink("Hello JP Smart Tech Labs, I need help with my account.");
 
 const shopLinks = [
+  { to: "/", label: "Go to Home", icon: House },
   { to: "/shop", label: "Go to Shop", icon: ShoppingBag },
   { to: "/wishlist", label: "Wishlist", icon: Heart, countKey: "wishlist" },
   { to: "/cart", label: "Cart", icon: ShoppingCart, countKey: "cart" },

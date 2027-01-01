@@ -7,15 +7,14 @@ import "../styles/create-account.css";
 import {
   clearAuthSession,
   getApiErrorMessage,
-  getHomePathForRole,
   isCompleteSignIn,
   saveAuthSession,
-  usesSellerPortal,
 } from "../services/api";
 import {
   completeGoogleSignIn,
   takeGoogleSignInState,
 } from "../services/authService";
+import { getPostLoginPath } from "../utils/postLogin";
 
 // ==========================================
 // /auth/callback — Google sends the user back here.
@@ -48,17 +47,12 @@ const friendlyProviderError = (error, description) => {
     : "Google sign-in failed. Please try again.";
 };
 
-// Only same-site paths, never another origin.
-const safePath = (path) =>
-  typeof path === "string" && path.startsWith("/") && !path.startsWith("//")
-    ? path
-    : null;
-
 export default function AuthCallbackPage() {
   const navigate = useNavigate();
   const attempted = useRef(false);
   const [error, setError] = useState("");
-  const [isSellerFlow, setIsSellerFlow] = useState(false);
+  // Kept for "Back to login".
+  const [returnTo, setReturnTo] = useState(null);
 
   useEffect(() => {
     if (attempted.current) return;
@@ -70,7 +64,7 @@ export default function AuthCallbackPage() {
     // Remove the one-time code from the address bar and history.
     window.history.replaceState(window.history.state, "", "/auth/callback");
 
-    setIsSellerFlow(state?.accountType === "seller");
+    setReturnTo(state?.from || (state?.accountType === "seller" ? "/seller" : null));
 
     if (providerError) {
       setError(friendlyProviderError(providerError, errorDescription));
@@ -103,14 +97,7 @@ export default function AuthCallbackPage() {
         clearAuthSession({ silent: true });
         saveAuthSession(result, { remember: Boolean(state.remember) });
 
-        const requested = safePath(state.from);
-        const isSellerPath = requested?.startsWith("/seller");
-        const destination =
-          requested && isSellerPath === usesSellerPortal(profile.role)
-            ? requested
-            : getHomePathForRole(profile.role);
-
-        navigate(destination, { replace: true });
+        navigate(getPostLoginPath(state.from, profile.role), { replace: true });
       })
       .catch((requestError) => {
         clearAuthSession();
@@ -132,8 +119,7 @@ export default function AuthCallbackPage() {
             <Link
               to="/login"
               replace
-              // Opens the login page on the seller tab.
-              state={isSellerFlow ? { from: { pathname: "/seller" } } : undefined}
+              state={returnTo ? { from: returnTo } : undefined}
               className="create-account-button"
             >
               Back to login

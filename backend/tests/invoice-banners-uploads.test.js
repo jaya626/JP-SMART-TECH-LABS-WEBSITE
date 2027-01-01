@@ -177,7 +177,7 @@ describe("invoice data", () => {
     test("customer invoice has seller, buyer, HSN, GST split and words", async () => {
         const data = await invoice.getCustomerInvoice(userClient(ORDER), "u1", ORDER.id);
 
-        expect(data.invoiceNumber).toBe("INV-JP-20261212-0001");
+        expect(data.invoiceNumber).toBe("INV/JP/26-27/20261212-0001");
         expect(data.seller).toMatchObject({ name: "JP SMART TECH LABS", gstin: "33ABCDE1234F1Z5", pincode: "641001" });
         expect(data.buyer).toMatchObject({ name: "Asha Kumar", pincode: "641032", state: "Tamil Nadu" });
         expect(data.items[0]).toMatchObject({ hsn: "3926", quantity: 2, amountPaise: 99800, weightGrams: 300 });

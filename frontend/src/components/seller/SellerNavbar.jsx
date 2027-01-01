@@ -1,7 +1,7 @@
 
 import { useEffect, useState } from "react";
-import { Menu, Search, Bell } from "lucide-react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Menu, Search, Bell, House, ShoppingBag } from "lucide-react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import useSellerIdentity from "../../hooks/useSellerIdentity";
 import ThemeToggle from "../common/ThemeToggle";
@@ -145,6 +145,17 @@ const SellerNavbar = ({ toggleSidebar }) => {
           </datalist>
         </form>
 
+        <nav className="seller-site-links" aria-label="Website">
+          <Link to="/" className="seller-site-link" aria-label="Go to Home" title="Go to Home">
+            <House size={17} />
+            <span>Home</span>
+          </Link>
+          <Link to="/shop" className="seller-site-link" aria-label="Go to Shop" title="Go to Shop">
+            <ShoppingBag size={17} />
+            <span>Shop</span>
+          </Link>
+        </nav>
+
         <ThemeToggle />
 
         <button
@@ -156,14 +167,6 @@ const SellerNavbar = ({ toggleSidebar }) => {
           <Bell size={21} />
           {attention?.total > 0 && <span className="notification-dot" />}
         </button>
-
-        <div className="seller-navbar-profile" title={seller.email}>
-          <div className="seller-avatar">{seller.initials}</div>
-          <div className="seller-navbar-profile-text">
-            <strong>{seller.name}</strong>
-            <span>{seller.roleLabel}</span>
-          </div>
-        </div>
       </div>
     </header>
   );
