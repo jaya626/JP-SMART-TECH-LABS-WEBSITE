@@ -163,7 +163,8 @@
 
 .seller-notify button:focus-visible,
 .seller-notify a:focus-visible,
-.notify-channel button:focus-visible {
+.notify-channel button:focus-visible,
+.notify-buttons a:focus-visible {
   outline: 2px solid var(--jp-primary);
   outline-offset: -2px;
 }
@@ -327,7 +328,25 @@
   font-size: 13px;
 }
 
-.notify-channel > button {
+.notify-channel ol {
+  list-style: decimal;
+  margin: 0;
+  padding-left: 18px;
+  color: var(--jp-muted);
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.notify-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.notify-channel button,
+.notify-buttons a {
+  display: inline-flex;
+  align-items: center;
   height: 38px;
   padding: 0 14px;
   border: 1px solid var(--jp-border-strong);
@@ -337,10 +356,11 @@
   font: inherit;
   font-size: 12px;
   font-weight: 700;
+  text-decoration: none;
   cursor: pointer;
 }
 
-.notify-channel > button:disabled {
+.notify-channel button:disabled {
   opacity: 0.55;
   cursor: not-allowed;
 }

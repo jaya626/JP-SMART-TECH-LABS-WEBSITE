@@ -70,6 +70,7 @@ const sections = [
       "Supabase: our database, sign-in and file storage provider.",
       "Razorpay: online payments and refunds.",
       "Resend: sending our service emails.",
+      "Telegram: alerts to our own store account about new orders, messages and custom requests, if we use them. They can include your name, your order number and the subject of your message.",
       "Google: when you choose \"Sign in with Google\", and for visit statistics (Google Analytics) if you allow analytics cookies.",
       "OpenStreetMap (Nominatim): turns your location into an address, only when you use \"use my location\".",
       "Cloudflare: CAPTCHA checks, if enabled.",

@@ -11,6 +11,7 @@ const sales = require("./seller.sales.service");
 const store = require("./seller.store.service");
 const banners = require("./seller.banners.service");
 const notifications = require("../../services/sellerNotifications");
+const { findChat } = require("../../services/telegram.service");
 const { getSellerInvoice } = require("../../services/invoice.service");
 const v = require("./seller.validators");
 const { verifyFileSignatures } = require("../../utils/fileSignature");
@@ -40,7 +41,12 @@ router.post(
     v.readNotificationValidator,
     handle("Notifications updated", (req) => notifications.markRead(req.supabase, req.user.id, req.body?.id))
 );
-router.get("/notifications/channels", handle("Channels loaded", async () => notifications.channelStatus()));
+router.get("/notifications/channels", handle("Channels loaded", () => notifications.channelStatus()));
+router.post(
+    "/notifications/telegram/connect",
+    v.connectTelegramValidator,
+    handle("Telegram chat found", (req) => findChat(req.body.code))
+);
 router.post(
     "/notifications/test",
     v.testNotificationValidator,

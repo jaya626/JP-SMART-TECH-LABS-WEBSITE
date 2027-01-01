@@ -1,4 +1,4 @@
-// Where seller notifications go: website, email and WhatsApp.
+// Where seller notifications go: website, email, Telegram and WhatsApp.
 
 const mockAdmin = { client: null };
 jest.mock("../../src/database/supabase", () => ({
@@ -57,7 +57,8 @@ describe("settings", () => {
         });
         expect(value.whatsappNumber).toBe(number);
         expect(Object.keys(value.channels)).toEqual(["orders", "inbox", "inventory", "custom"]);
-        expect(value.channels.orders).toEqual({ web: true, email: false, whatsapp: true });
+        expect(value.channels.orders).toEqual({ web: true, email: false, telegram: true, whatsapp: true });
+        expect(value.telegram).toBeNull();
     });
 
     test.each([
@@ -123,6 +124,65 @@ describe("delivery", () => {
         await expect(orderEmails.notifyStoreOfEnquiry({ name: "A", subject: "B" })).resolves.toBeUndefined();
         expect(mockEmail).toHaveBeenCalled();
         expect(global.fetch).toHaveBeenCalled();
+    });
+});
+
+describe("telegram", () => {
+    const { findChat, getBotUsername } = require("../../src/services/telegram.service");
+    const telegram = { chatId: "555", name: "Seller" };
+    const answer = (result) => { global.fetch = jest.fn(async () => ({ ok: true, json: async () => ({ ok: true, result }) })); };
+
+    beforeEach(() => {
+        env.WHATSAPP_ACCESS_TOKEN = "";
+        env.TELEGRAM_BOT_TOKEN = "bot-token";
+        answer({});
+    });
+    afterEach(() => { env.TELEGRAM_BOT_TOKEN = ""; });
+
+    test("an alert goes to the connected chat with a link", async () => {
+        useStore({ telegram });
+        await orderEmails.notifyStoreOfNewOrder(order);
+        expect(global.fetch).toHaveBeenCalledTimes(1);
+        const [url, { body }] = global.fetch.mock.calls[0];
+        expect(url).toBe("https://api.telegram.org/botbot-token/sendMessage");
+        expect(JSON.parse(body)).toMatchObject({ chat_id: "555", text: expect.stringMatching(/^New order JP1[^]*\/seller\/orders$/) });
+    });
+
+    test("nothing is sent when switched off, not connected or without a token", async () => {
+        useStore({ telegram, channels: { orders: { telegram: false } } });
+        await orderEmails.notifyStoreOfNewOrder(order);
+        useStore({});
+        await orderEmails.notifyStoreOfNewOrder(order);
+        env.TELEGRAM_BOT_TOKEN = "";
+        useStore({ telegram });
+        await orderEmails.notifyStoreOfNewOrder(order);
+        expect(global.fetch).not.toHaveBeenCalled();
+        expect(mockEmail).toHaveBeenCalledTimes(3);
+    });
+
+    test("only the private chat that sent the code is connected", async () => {
+        const from = (id, text, type = "private") => ({ message: { text, chat: { id, type, first_name: "A", last_name: "B" } } });
+        answer([from(1, "/start other"), from(2, "/start abc", "group"), {}, from(3, "/start abc")]);
+        await expect(findChat("abc")).resolves.toEqual({ chatId: "3", name: "A B" });
+        await expect(findChat("zzz")).rejects.toThrow(/press Start/);
+    });
+
+    test("the saved chat is checked", () => {
+        expect(notify.sanitizeSettings({ telegram }).telegram).toEqual(telegram);
+        expect(notify.sanitizeSettings({ telegram: { chatId: "@someone" } }).telegram).toBeNull();
+        expect(notify.sanitizeSettings({ telegram: null }).telegram).toBeNull();
+    });
+
+    test("test message, and the token stays out of errors and logs", async () => {
+        useStore({});
+        await expect(notify.sendTest({}, "telegram")).rejects.toThrow(/Connect your Telegram/);
+        useStore({ telegram });
+        await expect(notify.sendTest({}, "telegram")).resolves.toEqual({ sentTo: "Seller on Telegram" });
+
+        global.fetch = jest.fn(async () => { throw new Error("failed https://api.telegram.org/botbot-token/x"); });
+        await expect(notify.sendTest({}, "telegram")).rejects.toThrow("Unable to reach Telegram right now");
+        expect(await getBotUsername()).toBeNull();
+        expect(JSON.stringify(console.error.mock.calls)).not.toContain("bot-token");
     });
 });
 

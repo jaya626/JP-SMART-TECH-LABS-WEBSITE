@@ -38,6 +38,9 @@ const env = {
     EMAIL_FROM: process.env.EMAIL_FROM,
     EMAIL_REPLY_TO: process.env.EMAIL_REPLY_TO,
 
+    // Telegram alerts for the seller (optional, see backend/TELEGRAM_SETUP.md).
+    TELEGRAM_BOT_TOKEN: process.env.TELEGRAM_BOT_TOKEN,
+
     // WhatsApp alerts for the seller (optional, see backend/WHATSAPP_SETUP.md).
     WHATSAPP_ACCESS_TOKEN: process.env.WHATSAPP_ACCESS_TOKEN,
     WHATSAPP_PHONE_NUMBER_ID: process.env.WHATSAPP_PHONE_NUMBER_ID,

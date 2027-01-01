@@ -132,15 +132,16 @@ function SellerSettings() {
     window.dispatchEvent(new CustomEvent("jp-seller-profile-updated", { detail: saved }));
   };
 
+  const saveNotifications = async (value) =>
+    setNotifications(withoutMeta(await saveStoreSetting("notifications", value)));
+
   const handleSave = async () => {
     setSaving(true);
 
     try {
       if (activeTab === "profile") await saveProfile();
       if (activeTab === "business") setBusiness(withoutMeta(await saveStoreSetting("business", business)));
-      if (activeTab === "notifications") {
-        setNotifications(withoutMeta(await saveStoreSetting("notifications", notifications)));
-      }
+      if (activeTab === "notifications") await saveNotifications(notifications);
       if (activeTab === "store") setStore(withoutMeta(await saveStoreSetting("store_profile", store)));
 
       showNotice("Settings saved.");
@@ -619,6 +620,7 @@ function SellerSettings() {
             <NotificationSettings
               value={notifications}
               onChange={setNotifications}
+              onSave={saveNotifications}
               showNotice={showNotice}
             />
           )}

@@ -125,7 +125,7 @@ const notifyRefund = (userId, order, amountPaise) =>
     }));
 
 // ------------------------------------------
-// To the store (website, email, WhatsApp: see sellerNotifications.js)
+// To the store (website, email, Telegram, WhatsApp: see sellerNotifications.js)
 // ------------------------------------------
 
 // Checkout answers use order_id, order rows use id.

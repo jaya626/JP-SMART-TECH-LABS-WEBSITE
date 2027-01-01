@@ -168,10 +168,12 @@ function App() {
         path="/payment-processing"
         element={<PaymentProcessingPage />}
       />
-      <Route
-        path="/payment-success"
-        element={<PaymentSuccessPage />}
-      />
+      <Route element={<ProtectedRoute allowedRoles={["customer"]} />}>
+        <Route
+          path="/payment-success"
+          element={<PaymentSuccessPage />}
+        />
+      </Route>
       <Route
         path="/payment-failed"
         element={<PaymentFailedPage />}

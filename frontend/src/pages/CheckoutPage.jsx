@@ -353,7 +353,37 @@ export default function CheckoutPage() {
   const finishOrder = (order) => {
     setCartCount(0);
     setPlacedOrder(order);
-    navigate("/payment-success", { replace: true, state: { order } });
+    navigate("/payment-success", {
+      replace: true,
+      state: {
+        order: {
+          order_number: order.order_number,
+          total_paise: order.total_paise,
+          payment_method: paymentMethod,
+        },
+        // What the thank you page shows; the cart is empty by then.
+        summary: {
+          items: quote.items.map((item) => ({
+            name: item.product_name,
+            quantity: item.quantity,
+            material: item.material_name,
+            image: cartImages[item.product_id],
+            total_paise: item.line_total_paise,
+          })),
+          subtotal_paise: quote.subtotal_paise,
+          discount_paise: quote.discount_paise,
+          coupon: quote.coupon?.code,
+          shipping_paise: quote.shipping_paise,
+          delivery: deliveryEstimate(quote.zone),
+          address: {
+            name: selectedAddress.full_name,
+            phone: selectedAddress.phone,
+            text: describeAddress(selectedAddress),
+          },
+          placedAt: new Date().toISOString(),
+        },
+      },
+    });
   };
 
   const payOnline = async (order) => {

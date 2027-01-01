@@ -148,7 +148,7 @@ describe("Settings before migration 033", () => {
         const settings = await getSettings(client);
 
         expect(settings.filaments).toEqual({ items: [], updatedAt: null });
-        expect(settings.notifications.channels.orders).toEqual({ web: true, email: true, whatsapp: true });
+        expect(settings.notifications.channels.orders).toEqual({ web: true, email: true, telegram: true, whatsapp: true });
     });
 
     test("saving explains that the database update is needed", async () => {

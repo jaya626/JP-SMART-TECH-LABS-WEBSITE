@@ -314,7 +314,12 @@ const readNotificationValidator = [
 ];
 
 const testNotificationValidator = [
-    body("channel").isIn(["email", "whatsapp"]).withMessage("Choose email or WhatsApp"),
+    body("channel").isIn(["email", "telegram", "whatsapp"]).withMessage("Choose email, Telegram or WhatsApp"),
+    validateRequest
+];
+
+const connectTelegramValidator = [
+    body("code").isString().matches(/^[a-f0-9]{32}$/).withMessage("Invalid connection code"),
     validateRequest
 ];
 
@@ -395,6 +400,7 @@ module.exports = {
     analyticsValidator,
     readNotificationValidator,
     testNotificationValidator,
+    connectTelegramValidator,
     settingKeyValidator,
     createZoneValidator,
     updateZoneValidator,

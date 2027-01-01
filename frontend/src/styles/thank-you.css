@@ -1,0 +1,321 @@
+/* ==========================================
+   THANK YOU PAGE (after an order)
+   ========================================== */
+
+.thanks-page {
+  padding: 130px 20px 90px;
+  background: var(--jp-bg);
+}
+
+.thanks-layout {
+  max-width: 1060px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 400px);
+  align-items: start;
+  gap: 64px;
+}
+
+/* ---------- Thank you and next steps ---------- */
+
+.thanks-tick {
+  display: block;
+  width: 104px;
+  height: 104px;
+  margin: 0 0 18px -8px;
+  fill: var(--jp-primary);
+  animation: thanks-print 1.3s steps(16) both;
+}
+
+.thanks-tick path {
+  fill: url(#thanks-layers);
+}
+
+@keyframes thanks-print {
+  from {
+    clip-path: inset(100% 0 0 0);
+  }
+
+  to {
+    clip-path: inset(0);
+  }
+}
+
+.thanks-main h1 {
+  margin: 0;
+  color: var(--jp-heading);
+  font-size: clamp(2.25rem, 5vw, 3.25rem);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.thanks-lead {
+  max-width: 46ch;
+  margin: 16px 0 0;
+  color: var(--jp-text);
+  font-size: 17px;
+  line-height: 1.6;
+}
+
+.thanks-number {
+  margin: 12px 0 0;
+  color: var(--jp-muted);
+  font-size: 15px;
+}
+
+.thanks-number strong {
+  color: var(--jp-heading);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.thanks-main h2,
+.thanks-summary h2 {
+  margin: 0;
+  color: var(--jp-heading);
+  font-size: 18px;
+}
+
+.thanks-main h2 {
+  margin-top: 40px;
+}
+
+.thanks-steps {
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.thanks-steps li {
+  position: relative;
+  min-height: 62px;
+  padding: 3px 0 20px 46px;
+  counter-increment: step;
+}
+
+.thanks-steps li::before {
+  content: counter(step);
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--jp-border-strong);
+  border-radius: 50%;
+  color: var(--jp-heading);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.thanks-steps li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 34px;
+  bottom: 4px;
+  left: 14px;
+  width: 2px;
+  background: var(--jp-border-strong);
+}
+
+.thanks-steps strong {
+  color: var(--jp-heading);
+  font-size: 15px;
+}
+
+.thanks-steps p {
+  margin: 3px 0 0;
+  color: var(--jp-muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.thanks-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.thanks-btn {
+  min-height: 48px;
+  padding: 12px 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--jp-border-strong);
+  border-radius: 9px;
+  background: var(--jp-surface);
+  color: var(--jp-heading);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.thanks-btn:hover {
+  background: var(--jp-surface-muted);
+}
+
+.thanks-btn.primary {
+  border-color: transparent;
+  background: var(--jp-primary-fill);
+  color: var(--jp-on-primary);
+}
+
+.thanks-btn.primary:hover {
+  background: var(--jp-primary-fill-hover);
+}
+
+.thanks-btn:focus-visible,
+.thanks-help a:focus-visible {
+  outline: 2px solid var(--jp-blue);
+  outline-offset: 3px;
+}
+
+.thanks-help {
+  margin: 22px 0 0;
+  color: var(--jp-muted);
+  font-size: 14px;
+}
+
+.thanks-help a {
+  color: var(--jp-blue-text);
+  font-weight: 600;
+}
+
+/* ---------- Order summary ---------- */
+
+.thanks-summary {
+  padding: 26px;
+  border: 1px solid var(--jp-border);
+  border-radius: var(--jp-radius-lg);
+  background: var(--jp-surface);
+}
+
+.thanks-items {
+  margin: 18px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+  list-style: none;
+}
+
+.thanks-items li {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  color: var(--jp-heading);
+  font-size: 14px;
+}
+
+.thanks-item-image {
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--jp-radius-sm);
+  background: var(--jp-surface-muted);
+  color: var(--jp-muted);
+}
+
+.thanks-item-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.thanks-item-name {
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.thanks-item-name small {
+  display: block;
+  color: var(--jp-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.thanks-summary dl {
+  margin: 20px 0 0;
+  padding: 18px 0 0;
+  display: grid;
+  gap: 10px;
+  border-top: 1px solid var(--jp-border);
+  font-size: 14px;
+}
+
+.thanks-summary dt {
+  color: var(--jp-muted);
+}
+
+.thanks-summary dd {
+  margin: 0;
+  color: var(--jp-heading);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.thanks-prices > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.thanks-prices .saved dd {
+  color: var(--jp-success);
+}
+
+.thanks-prices .total {
+  margin-top: 4px;
+}
+
+.thanks-prices .total dt {
+  color: var(--jp-heading);
+  font-weight: 700;
+}
+
+.thanks-prices .total dd {
+  font-size: 23px;
+  font-weight: 800;
+}
+
+@media (max-width: 900px) {
+  .thanks-page {
+    padding: 104px 16px 64px;
+  }
+
+  .thanks-layout {
+    max-width: 560px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 40px;
+  }
+
+  .thanks-tick {
+    width: 84px;
+    height: 84px;
+  }
+}
+
+@media (max-width: 480px) {
+  .thanks-btn {
+    width: 100%;
+  }
+
+  .thanks-summary {
+    padding: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thanks-tick {
+    animation: none;
+  }
+}

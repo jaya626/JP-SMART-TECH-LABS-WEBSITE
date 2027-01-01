@@ -12,6 +12,8 @@ const remove = async (url) => (await api.delete(url)).data.data;
 export const getSellerNotifications = () => get("/seller/notifications");
 export const markNotificationsRead = (id) => post("/seller/notifications/read", id ? { id } : {});
 export const getNotificationChannels = () => get("/seller/notifications/channels");
+// Finds the Telegram chat that pressed Start with this code: { chatId, name }.
+export const connectTelegram = (code) => post("/seller/notifications/telegram/connect", { code });
 export const sendTestNotification = (channel) => post("/seller/notifications/test", { channel });
 
 // Dashboard

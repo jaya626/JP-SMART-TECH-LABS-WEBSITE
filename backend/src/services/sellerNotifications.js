@@ -2,11 +2,12 @@ const { supabaseAdmin } = require("../database/supabase");
 const ApiError = require("../utils/ApiError");
 const { isEmailConfigured, sendNotificationEmail } = require("./email.service");
 const { isWhatsAppConfigured, normalizeWhatsAppNumber, sendWhatsAppAlert } = require("./whatsapp.service");
+const { isTelegramConfigured, getBotUsername, sendTelegramAlert } = require("./telegram.service");
 
 // ==========================================
 // SELLER NOTIFICATIONS
 // Tells the store about orders, inbox messages, stock and custom studio
-// requests on the website (bell), by email and on WhatsApp. The seller
+// requests on the website (bell), by email, Telegram and WhatsApp. The seller
 // chooses where each kind goes in Settings > Notifications.
 // ==========================================
 
@@ -16,11 +17,19 @@ const CATEGORIES = {
     inventory: { type: "seller_inventory", actionLabel: "Open inventory", actionPath: "/seller/inventory" },
     custom: { type: "seller_custom", actionLabel: "Open Custom Studio", actionPath: "/seller/custom-studio" }
 };
-const CHANNELS = ["web", "email", "whatsapp"];
+const CHANNELS = ["web", "email", "telegram", "whatsapp"];
 
-// Everything is on until the seller changes it; WhatsApp also needs a number.
+// The connected Telegram chat, or null.
+const telegramChat = (value) =>
+    /^-?\d{1,20}$/.test(value?.chatId ?? "")
+        ? { chatId: String(value.chatId), name: String(value.name || "Telegram").slice(0, 100) }
+        : null;
+
+// Everything is on until the seller changes it; Telegram also needs a
+// connected chat and WhatsApp a number.
 const normalizeSettings = (value) => ({
     whatsappNumber: typeof value?.whatsappNumber === "string" ? value.whatsappNumber : "",
+    telegram: telegramChat(value?.telegram),
     channels: Object.fromEntries(Object.keys(CATEGORIES).map((category) => [
         category,
         Object.fromEntries(CHANNELS.map((channel) => [channel, value?.channels?.[category]?.[channel] !== false]))
@@ -103,6 +112,11 @@ const notifySellers = async (category, notification) => {
 
         if (wants.whatsapp && settings.whatsappNumber && isWhatsAppConfigured()) {
             jobs.push(["whatsapp", sendWhatsAppAlert({ to: settings.whatsappNumber, title, message })]);
+        }
+
+        if (wants.telegram && settings.telegram && isTelegramConfigured()) {
+            const { chatId } = settings.telegram;
+            jobs.push(["telegram", sendTelegramAlert({ chatId, title, message, actionLabel, actionPath })]);
         }
 
         const results = await Promise.allSettled(jobs.map(([, job]) => job));
@@ -235,7 +249,14 @@ const markRead = async (supabase, userId, id) => {
 };
 
 // Which channels the server can send through (Settings > Notifications).
-const channelStatus = () => ({ web: true, email: isEmailConfigured(), whatsapp: isWhatsAppConfigured() });
+// telegramBot is the bot's username, for the link that connects a chat.
+const channelStatus = async () => ({
+    web: true,
+    email: isEmailConfigured(),
+    telegram: isTelegramConfigured(),
+    telegramBot: await getBotUsername(),
+    whatsapp: isWhatsAppConfigured()
+});
 
 const TEST_MESSAGE = {
     title: "Test notification",
@@ -254,7 +275,14 @@ const sendTest = async (user, channel) => {
         return { sentTo: user.email };
     }
 
-    const { whatsappNumber } = await loadSettings();
+    const { whatsappNumber, telegram } = await loadSettings();
+
+    if (channel === "telegram") {
+        if (!telegram) throw new ApiError(400, "Connect your Telegram first");
+        await sendTelegramAlert({ chatId: telegram.chatId, ...TEST_MESSAGE });
+        return { sentTo: `${telegram.name} on Telegram` };
+    }
+
     if (!whatsappNumber) throw new ApiError(400, "Save your WhatsApp number first");
     await sendWhatsAppAlert({ to: whatsappNumber, ...TEST_MESSAGE });
     return { sentTo: whatsappNumber };

@@ -166,7 +166,7 @@ const SETTINGS = {
         }
     },
 
-    // Where each kind of seller notification goes, and the WhatsApp number.
+    // Where each kind of seller notification goes, the Telegram chat and WhatsApp number.
     notifications: {
         defaults: {},
         normalize: normalizeSettings,
